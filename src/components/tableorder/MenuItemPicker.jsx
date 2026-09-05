@@ -93,7 +93,9 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
       )}
 
       {filteredItems.length === 0 ? (
-        <div className="text-center py-10 text-muted-foreground">
+        // Same fixed height as the grid, so a search that matches nothing
+        // doesn't shift the order summary up and then back down again.
+        <div className="h-[30vh] min-h-[11rem] flex flex-col items-center justify-center text-center text-muted-foreground">
           <UtensilsCrossed className="w-12 h-12 mx-auto mb-3 opacity-40" />
           <p>No matching menu items.</p>
           {(searchQuery || category !== 'all') && (
@@ -107,8 +109,13 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {filteredItems.map((item) => {
+        // The menu scrolls inside a fixed frame instead of growing with the
+        // item count, so the order summary underneath keeps its place on the
+        // screen however large the menu gets. Search and the category row sit
+        // outside the frame and stay put while the items scroll.
+        <div className="h-[30vh] min-h-[11rem] overflow-y-auto overscroll-contain custom-scrollbar -mx-1 px-1 py-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {filteredItems.map((item) => {
             const displayPrice = item.menu_item_variants?.length > 0
               ? `${settings.currency.symbol}${Math.min(...item.menu_item_variants.map((v) => v.price)).toFixed(2)}+`
               : `${settings.currency.symbol}${item.price.toFixed(2)}`;
@@ -126,7 +133,8 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
                 </div>
               </motion.button>
             );
-          })}
+            })}
+          </div>
         </div>
       )}
 
