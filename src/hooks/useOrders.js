@@ -1,0 +1,393 @@
+import { useState, useEffect, useCallback } from 'react';
+import { supabase } from '@/lib/supabase';
+import { useToast } from '@/components/ui/use-toast';
+
+const ORDER_ITEMS_SELECT = `
+  id,
+  menu_item_id,
+  item_name,
+  variant_name,
+  unit_price,
+  quantity,
+  total_price,
+  created_at
+`;
+
+// PostgREST reports an unknown column as 42703 from Postgres, or PGRST204 when
+// its own schema cache has no such field.
+const isMissingColumn = (error) =>
+  error?.code === '42703' || error?.code === 'PGRST204' || /does not exist/i.test(error?.message || '');
+
+const recomputeSubtotal = (items) => items.reduce((sum, i) => sum + i.total_price, 0);
+
+const computeTotals = (items, { discountType, discountValue, taxRate }) => {
+  const subtotal = recomputeSubtotal(items);
+  const discountAmount = discountType === 'percent'
+    ? subtotal * ((discountValue || 0) / 100)
+    : Math.min(discountValue || 0, subtotal);
+  const taxableAmount = Math.max(subtotal - discountAmount, 0);
+  const taxAmount = taxableAmount * (taxRate || 0);
+  const totalAmount = taxableAmount + taxAmount;
+  return { subtotal, discountAmount, taxAmount, totalAmount };
+};
+
+// Sequential, never-reused invoice numbers come from a Postgres sequence so the
+// allocation stays atomic under concurrent settlement. Databases that haven't
+// had supabase_pos_migration.sql applied yet fall back to the old timestamp
+// scheme rather than blocking the sale.
+const nextInvoiceNumber = async () => {
+  const { data, error } = await supabase.rpc('next_invoice_number');
+  if (error || !data) return `INV-${Date.now()}`;
+  return data;
+};
+
+const upsertCustomer = async (name, phone) => {
+  if (!phone) return null;
+  const { data: existing, error: fetchError } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('phone', phone)
+    .limit(1);
+  if (fetchError) throw fetchError;
+
+  if (existing && existing.length > 0) {
+    await supabase.from('customers').update({ name, updated_at: new Date().toISOString() }).eq('id', existing[0].id);
+    return existing[0].id;
+  }
+  const { data: created, error: insertError } = await supabase
+    .from('customers')
+    .insert({ name, phone })
+    .select('id')
+    .single();
+  if (insertError) throw insertError;
+  return created.id;
+};
+
+export const useTableOrder = (tableId, tableName) => {
+  const [order, setOrder] = useState(null);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  const fetchOrder = useCallback(async () => {
+    if (!tableId) return;
+    setLoading(true);
+    try {
+      const { data: openOrder, error } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('table_id', tableId)
+        .eq('status', 'open')
+        .maybeSingle();
+      if (error) throw error;
+
+      if (openOrder) {
+        const { data: orderItems, error: itemsError } = await supabase
+          .from('order_items')
+          .select(ORDER_ITEMS_SELECT)
+          .eq('order_id', openOrder.id)
+          .order('created_at', { ascending: true });
+        if (itemsError) throw itemsError;
+        setOrder(openOrder);
+        setItems(orderItems || []);
+      } else {
+        setOrder(null);
+        setItems([]);
+      }
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to load order: ' + error.message, variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  }, [tableId, toast]);
+
+  useEffect(() => {
+    fetchOrder();
+    if (!tableId) return;
+    const channel = supabase
+      .channel(`table_order_${tableId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, fetchOrder)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `table_id=eq.${tableId}` }, fetchOrder)
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [tableId, fetchOrder]);
+
+  const ensureOpenOrder = useCallback(async () => {
+    if (order) return order;
+    const { data: newOrder, error } = await supabase
+      .from('orders')
+      .insert({ table_id: tableId, table_name: tableName, status: 'open' })
+      .select()
+      .single();
+    if (error) throw error;
+    await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
+    setOrder(newOrder);
+    return newOrder;
+  }, [order, tableId, tableName]);
+
+  const addItem = async (menuItem, variant, quantity = 1) => {
+    try {
+      const currentOrder = await ensureOpenOrder();
+      const unitPrice = variant ? variant.price : menuItem.price;
+      const { error } = await supabase.from('order_items').insert({
+        order_id: currentOrder.id,
+        menu_item_id: menuItem.id,
+        item_name: menuItem.name,
+        variant_name: variant ? variant.name : null,
+        unit_price: unitPrice,
+        quantity,
+        total_price: unitPrice * quantity,
+      });
+      if (error) throw error;
+
+      const { data: refreshedItems } = await supabase
+        .from('order_items')
+        .select(ORDER_ITEMS_SELECT)
+        .eq('order_id', currentOrder.id)
+        .order('created_at', { ascending: true });
+      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', currentOrder.id);
+      await fetchOrder();
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to add item: ' + error.message, variant: 'destructive' });
+    }
+  };
+
+  const updateItemQuantity = async (orderItemId, newQuantity) => {
+    if (!order) return;
+    try {
+      if (newQuantity < 1) {
+        await removeItem(orderItemId);
+        return;
+      }
+      const item = items.find((i) => i.id === orderItemId);
+      if (!item) return;
+      const { error } = await supabase
+        .from('order_items')
+        .update({ quantity: newQuantity, total_price: item.unit_price * newQuantity })
+        .eq('id', orderItemId);
+      if (error) throw error;
+
+      const { data: refreshedItems } = await supabase
+        .from('order_items')
+        .select(ORDER_ITEMS_SELECT)
+        .eq('order_id', order.id)
+        .order('created_at', { ascending: true });
+      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
+      await fetchOrder();
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to update item: ' + error.message, variant: 'destructive' });
+    }
+  };
+
+  const removeItem = async (orderItemId) => {
+    if (!order) return;
+    try {
+      const { error } = await supabase.from('order_items').delete().eq('id', orderItemId);
+      if (error) throw error;
+
+      const { data: refreshedItems } = await supabase
+        .from('order_items')
+        .select(ORDER_ITEMS_SELECT)
+        .eq('order_id', order.id)
+        .order('created_at', { ascending: true });
+      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
+      await fetchOrder();
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to remove item: ' + error.message, variant: 'destructive' });
+    }
+  };
+
+  const requestBill = async () => {
+    if (!tableId) return;
+    await supabase.from('restaurant_tables').update({ status: 'bill_requested' }).eq('id', tableId);
+  };
+
+  const settleOrder = async ({ paymentMethod, amountReceived, customerName, customerPhone, discountType, discountValue, taxRate }) => {
+    if (!order) return null;
+    try {
+      const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, { discountType, discountValue, taxRate });
+      const invoiceNumber = await nextInvoiceNumber();
+
+      let customerId = null;
+      if (customerPhone) {
+        customerId = await upsertCustomer(customerName || 'Guest', customerPhone);
+      }
+
+      const payload = {
+        status: 'paid',
+        customer_id: customerId,
+        customer_name: customerName || null,
+        customer_phone: customerPhone || null,
+        subtotal,
+        discount_type: discountType || null,
+        discount_value: discountValue || 0,
+        discount_amount: discountAmount,
+        tax_amount: taxAmount,
+        total_amount: totalAmount,
+        payment_method: paymentMethod,
+        invoice_number: invoiceNumber,
+        closed_at: new Date().toISOString(),
+        amount_received: amountReceived ?? totalAmount,
+        fulfillment_status: 'completed',
+      };
+
+      const settle = (body) => supabase.from('orders').update(body).eq('id', order.id).select().single();
+
+      let { data: settled, error } = await settle(payload);
+      if (error && isMissingColumn(error)) {
+        // Database predates supabase_pos_migration.sql — drop the new fields so
+        // the sale still completes rather than stranding an open table.
+        const { amount_received, fulfillment_status, ...legacy } = payload;
+        ({ data: settled, error } = await settle(legacy));
+      }
+      if (error) throw error;
+
+      await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
+
+      setOrder(null);
+      setItems([]);
+      return { ...settled, items, customerId };
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to settle bill: ' + error.message, variant: 'destructive' });
+      return null;
+    }
+  };
+
+  return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill };
+};
+
+const ORDER_DETAILS_SELECT = `
+  id,
+  table_name,
+  invoice_number,
+  customer_id,
+  customer_name,
+  customer_phone,
+  subtotal,
+  discount_type,
+  discount_value,
+  discount_amount,
+  tax_amount,
+  total_amount,
+  payment_method,
+  whatsapp_status,
+  status,
+  created_at,
+  closed_at,
+  updated_at,
+  order_items (
+    id,
+    item_name,
+    variant_name,
+    unit_price,
+    quantity,
+    total_price
+  )
+`;
+
+export const useOrderHistory = () => {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const fetchOrders = useCallback(async ({ startDate, endDate } = {}) => {
+    setLoading(true);
+    try {
+      let query = supabase
+        .from('orders')
+        .select(ORDER_DETAILS_SELECT)
+        .eq('status', 'paid')
+        .order('closed_at', { ascending: false });
+
+      if (startDate) query = query.gte('closed_at', startDate.toISOString());
+      if (endDate) query = query.lte('closed_at', endDate.toISOString());
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setOrders(data || []);
+      return data || [];
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to load orders: ' + error.message, variant: 'destructive' });
+      setOrders([]);
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  const getOrderByInvoiceNumber = useCallback(async (invoiceNumber) => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select(ORDER_DETAILS_SELECT)
+      .eq('invoice_number', invoiceNumber)
+      .maybeSingle();
+    if (error) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      return null;
+    }
+    return data;
+  }, [toast]);
+
+  return { orders, loading, fetchOrders, getOrderByInvoiceNumber };
+};
+
+export const useOrderEdit = () => {
+  const { toast } = useToast();
+
+  const updateSettledOrder = async (orderId, { customerName, customerPhone, tableName, paymentMethod, discountType, discountValue, taxRate, items }) => {
+    try {
+      const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, { discountType, discountValue, taxRate });
+
+      let customerId = null;
+      if (customerPhone) {
+        customerId = await upsertCustomer(customerName || 'Guest', customerPhone);
+      }
+
+      const { error: deleteError } = await supabase.from('order_items').delete().eq('order_id', orderId);
+      if (deleteError) throw deleteError;
+
+      if (items.length > 0) {
+        const { error: insertError } = await supabase.from('order_items').insert(
+          items.map((item) => ({
+            order_id: orderId,
+            menu_item_id: item.menu_item_id || null,
+            item_name: item.item_name,
+            variant_name: item.variant_name || null,
+            unit_price: item.unit_price,
+            quantity: item.quantity,
+            total_price: item.total_price,
+          }))
+        );
+        if (insertError) throw insertError;
+      }
+
+      const { data: updated, error: updateError } = await supabase
+        .from('orders')
+        .update({
+          customer_id: customerId,
+          customer_name: customerName || null,
+          customer_phone: customerPhone || null,
+          table_name: tableName || null,
+          subtotal,
+          discount_type: discountType || null,
+          discount_value: discountValue || 0,
+          discount_amount: discountAmount,
+          tax_amount: taxAmount,
+          total_amount: totalAmount,
+          payment_method: paymentMethod,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orderId)
+        .select(ORDER_DETAILS_SELECT)
+        .single();
+      if (updateError) throw updateError;
+
+      return updated;
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to update invoice: ' + error.message, variant: 'destructive' });
+      return null;
+    }
+  };
+
+  return { updateSettledOrder };
+};
