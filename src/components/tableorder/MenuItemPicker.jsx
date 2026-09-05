@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { PlusCircle, Search, UtensilsCrossed } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -6,17 +6,54 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import FilterPills from '@/components/shared/FilterPills';
+
+const UNCATEGORISED = '__other__';
 
 const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [category, setCategory] = useState('all');
   const [pendingItem, setPendingItem] = useState(null);
   const [selectedVariantName, setSelectedVariantName] = useState('');
 
-  const availableItems = menuItems.filter((item) => item.is_available);
-  const filteredItems = availableItems.filter((item) =>
-    item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (item.category || '').toLowerCase().includes(searchQuery.toLowerCase())
+  const availableItems = useMemo(
+    () => menuItems.filter((item) => item.is_available),
+    [menuItems]
   );
+
+  // Only offer categories that actually have something orderable in them, so
+  // the row never contains a tab that leads to an empty list.
+  const categoryOptions = useMemo(() => {
+    const counts = new Map();
+    availableItems.forEach((item) => {
+      const key = item.category || UNCATEGORISED;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    const named = [...counts.entries()]
+      .filter(([key]) => key !== UNCATEGORISED)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, count]) => ({ value: key, label: key, count }));
+    const other = counts.get(UNCATEGORISED);
+    return [
+      { value: 'all', label: 'All', count: availableItems.length },
+      ...named,
+      ...(other ? [{ value: UNCATEGORISED, label: 'Other', count: other }] : []),
+    ];
+  }, [availableItems]);
+
+  const filteredItems = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return availableItems.filter((item) => {
+      if (category === UNCATEGORISED) {
+        if (item.category) return false;
+      } else if (category !== 'all' && item.category !== category) {
+        return false;
+      }
+      if (!term) return true;
+      return item.name.toLowerCase().includes(term)
+        || (item.category || '').toLowerCase().includes(term);
+    });
+  }, [availableItems, category, searchQuery]);
 
   const handleItemClick = (item) => {
     if (item.menu_item_variants && item.menu_item_variants.length > 0) {
@@ -46,10 +83,28 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
         <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400" />
       </div>
 
+      {categoryOptions.length > 2 && (
+        <FilterPills
+          ariaLabel="Menu category"
+          value={category}
+          onChange={setCategory}
+          options={categoryOptions}
+        />
+      )}
+
       {filteredItems.length === 0 ? (
-        <div className="text-center py-10 text-gray-500">
+        <div className="text-center py-10 text-muted-foreground">
           <UtensilsCrossed className="w-12 h-12 mx-auto mb-3 opacity-40" />
           <p>No matching menu items.</p>
+          {(searchQuery || category !== 'all') && (
+            <Button
+              variant="outline"
+              className="mt-3"
+              onClick={() => { setSearchQuery(''); setCategory('all'); }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
