@@ -1,30 +1,42 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Trash2, LayoutGrid } from 'lucide-react';
+import { Plus, Trash2, LayoutGrid, Users, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useTables } from '@/hooks/useTables';
+import PageHeader from '@/components/shared/PageHeader';
+import FilterPills from '@/components/shared/FilterPills';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+// A table's state is a place in the room, so it reads as colour on the card
+// itself rather than as a chip in a list.
 const STATUS_STYLES = {
-  free: { label: 'Free', card: 'border-green-300 dark:border-green-700', badge: 'bg-green-100 text-green-700 dark:bg-green-800/40 dark:text-green-300' },
-  occupied: { label: 'Occupied', card: 'border-blue-300 dark:border-blue-700', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-800/40 dark:text-blue-300' },
-  bill_requested: { label: 'Bill Requested', card: 'border-amber-400 dark:border-amber-600', badge: 'bg-amber-100 text-amber-700 dark:bg-amber-800/40 dark:text-amber-300' },
+  free: {
+    label: 'Free',
+    card: 'border-emerald-300 dark:border-emerald-800',
+    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    dot: 'bg-emerald-500',
+  },
+  occupied: {
+    label: 'Occupied',
+    card: 'border-blue-300 dark:border-blue-800',
+    badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+    dot: 'bg-blue-500',
+  },
+  bill_requested: {
+    label: 'Bill Requested',
+    card: 'border-amber-400 dark:border-amber-700',
+    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    dot: 'bg-amber-500',
+  },
 };
 
 const Tables = () => {
@@ -32,9 +44,24 @@ const Tables = () => {
   const { toast } = useToast();
   const { settings } = useShopSettings();
   const navigate = useNavigate();
+
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newTableName, setNewTableName] = useState('');
   const [newTableCapacity, setNewTableCapacity] = useState('4');
+  const [filter, setFilter] = useState('all');
+  const [pendingDelete, setPendingDelete] = useState(null);
+
+  const counts = useMemo(() => ({
+    all: tables.length,
+    free: tables.filter((t) => t.status === 'free').length,
+    occupied: tables.filter((t) => t.status === 'occupied').length,
+    bill_requested: tables.filter((t) => t.status === 'bill_requested').length,
+  }), [tables]);
+
+  const visible = useMemo(
+    () => (filter === 'all' ? tables : tables.filter((t) => t.status === filter)),
+    [tables, filter]
+  );
 
   const openAddDialog = () => {
     setNewTableName(`Table ${tables.length + 1}`);
@@ -61,94 +88,113 @@ const Tables = () => {
     }
   };
 
-  const handleDeleteTable = async (tableId, name) => {
-    const success = await deleteTable(tableId);
-    if (success) {
-      toast({ title: 'Table Removed', description: `${name} has been removed.` });
-    }
+  const handleDeleteTable = async (table) => {
+    const success = await deleteTable(table.id);
+    if (success) toast({ title: 'Table Removed', description: `${table.name} has been removed.` });
+    setPendingDelete(null);
   };
 
-  const neumorphismClass = settings.darkMode ? 'neumorphism-dark' : 'neumorphism';
-
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between">
-        <div>
-          <h1 className="text-4xl font-bold tracking-tight">Tables</h1>
-          <p className={`${settings.darkMode ? 'text-gray-400' : 'text-gray-500'} mt-2 text-lg`}>Tap a table to take or settle its order.</p>
-        </div>
-        <Button onClick={openAddDialog} className="flex items-center space-x-2 mt-4 sm:mt-0" size="lg">
-          <Plus className="w-5 h-5" />
-          <span>Add Table</span>
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Tables"
+        subtitle="Tap a table to take or settle its order"
+        actionLabel="Add Table"
+        onAction={openAddDialog}
+      />
 
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-28 rounded-xl bg-muted animate-pulse" />
-          ))}
+      <FilterPills
+        ariaLabel="Table status"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'all', label: 'All', count: counts.all },
+          { value: 'free', label: 'Free', count: counts.free },
+          { value: 'occupied', label: 'Occupied', count: counts.occupied },
+          { value: 'bill_requested', label: 'Bill Requested', count: counts.bill_requested },
+        ]}
+      />
+
+      {loading && (
+        <div className="grid grid-cols-2 gap-3">
+          {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="h-28 rounded-2xl bg-muted animate-pulse" />)}
         </div>
-      ) : tables.length === 0 ? (
-        <div className={`text-center py-12 ${neumorphismClass} rounded-xl`}>
-          <LayoutGrid className="w-16 h-16 mx-auto mb-4 text-primary/50" />
-          <h3 className="text-xl font-semibold mb-2">No Tables Yet</h3>
-          <p className={`${settings.darkMode ? 'text-gray-400' : 'text-gray-500'} mb-4`}>Add your first table to start taking orders.</p>
-          <Button onClick={openAddDialog}>
-            <Plus className="w-4 h-4 mr-2" /> Add Your First Table
-          </Button>
+      )}
+
+      {!loading && visible.length === 0 && (
+        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+          <LayoutGrid className="w-10 h-10 mx-auto text-primary/50 mb-3" />
+          <p className="font-semibold">{tables.length === 0 ? 'No tables yet' : 'No tables in this state'}</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {tables.length === 0 ? 'Add your first table to start taking orders.' : 'Try another filter.'}
+          </p>
+          {tables.length === 0 ? (
+            <Button className="mt-4" onClick={openAddDialog}>
+              <Plus className="w-4 h-4 mr-2" /> Add Your First Table
+            </Button>
+          ) : (
+            <Button variant="outline" className="mt-4" onClick={() => setFilter('all')}>Show all tables</Button>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          <AnimatePresence>
-            {tables.map((table) => {
+      )}
+
+      {!loading && visible.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <AnimatePresence initial={false}>
+            {visible.map((table) => {
               const style = STATUS_STYLES[table.status] || STATUS_STYLES.free;
               return (
-                <motion.div
+                <motion.button
                   key={table.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  className={`relative ${neumorphismClass} rounded-xl border-2 ${style.card} p-4 cursor-pointer transition-transform hover:scale-[1.02]`}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.12 }}
                   onClick={() => navigate(`/tables/${table.id}`)}
+                  className={`relative text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
                 >
                   {table.status === 'free' && (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <button
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute top-2 right-2 p-1 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
-                          aria-label="Remove table"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Remove {table.name}?</AlertDialogTitle>
-                          <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handleDeleteTable(table.id, table.name)} className="bg-red-600 hover:bg-red-700">Remove</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Remove ${table.name}`}
+                      onClick={(event) => { event.stopPropagation(); setPendingDelete(table); }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setPendingDelete(table);
+                        }
+                      }}
+                      className="absolute top-2 right-2 p-1.5 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </span>
                   )}
-                  <p className="font-semibold text-lg truncate">{table.name}</p>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className={`w-2 h-2 rounded-full ${style.dot}`} />
+                    <p className="font-bold text-base truncate pr-6">{table.name}</p>
+                  </div>
+
                   {table.capacity ? (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {table.capacity} seat{table.capacity === 1 ? '' : 's'}
+                    <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                      <Users className="w-3 h-3" /> {table.capacity} seat{table.capacity === 1 ? '' : 's'}
                     </p>
                   ) : null}
-                  <span className={`inline-block mt-2 text-xs px-2 py-0.5 rounded-full font-medium ${style.badge}`}>{style.label}</span>
-                  {table.openOrder && (
-                    <p className="mt-2 text-sm font-medium text-muted-foreground">
-                      {settings.currency.symbol}{table.openOrder.total_amount?.toFixed(2) ?? '0.00'}
-                    </p>
-                  )}
-                </motion.div>
+
+                  <div className="mt-auto pt-2">
+                    <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
+                      {style.label}
+                    </span>
+                    {table.openOrder && (
+                      <p className="mt-1.5 text-sm font-bold tabular-nums flex items-center gap-1">
+                        <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
+                        {settings.currency.symbol}{Number(table.openOrder.total_amount || 0).toFixed(2)}
+                      </p>
+                    )}
+                  </div>
+                </motion.button>
               );
             })}
           </AnimatePresence>
@@ -156,7 +202,7 @@ const Tables = () => {
       )}
 
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[400px] rounded-2xl">
           <DialogHeader>
             <DialogTitle>Add Table</DialogTitle>
           </DialogHeader>
@@ -167,15 +213,7 @@ const Tables = () => {
             </div>
             <div>
               <Label htmlFor="tableCapacity">Capacity (seats)</Label>
-              <Input
-                id="tableCapacity"
-                type="number"
-                min="1"
-                step="1"
-                value={newTableCapacity}
-                onChange={(e) => setNewTableCapacity(e.target.value)}
-                className="mt-1"
-              />
+              <Input id="tableCapacity" type="number" min="1" step="1" value={newTableCapacity} onChange={(e) => setNewTableCapacity(e.target.value)} className="mt-1" />
             </div>
           </div>
           <DialogFooter>
@@ -184,6 +222,23 @@ const Tables = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {pendingDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the table from the floor plan. Past orders that used it keep their record.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleDeleteTable(pendingDelete)} className="bg-red-600 hover:bg-red-700">
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
