@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { PlusCircle, Search, UtensilsCrossed } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { PlusCircle, UtensilsCrossed } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import SearchInput from '@/components/shared/SearchInput';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -72,16 +72,11 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Input
-          type="text"
-          placeholder="Search menu..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
-        <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400" />
-      </div>
+      <SearchInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="Search menu..."
+      />
 
       {categoryOptions.length > 2 && (
         <FilterPills

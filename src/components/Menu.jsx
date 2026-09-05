@@ -2,11 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Edit2, Trash2, UtensilsCrossed, Search, MoreVertical,
+  Plus, Edit2, Trash2, UtensilsCrossed, MoreVertical,
   EyeOff, Eye, ImageOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import SearchInput from '@/components/shared/SearchInput';
 import { useMenu } from '@/hooks/useMenu';
 import MenuItemForm from '@/components/MenuItemForm';
 import { useToast } from '@/components/ui/use-toast';
@@ -133,15 +133,12 @@ const Menu = () => {
         </Button>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="h-11 pl-10 rounded-xl bg-card"
-          placeholder="Search menu items…"
-        />
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Search menu items…"
+        inputClassName="h-11 rounded-xl bg-card"
+      />
 
       <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
         {categoryTabs.map((tab) => (

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ClipboardList, Search, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
+import { ArrowLeft, ClipboardList, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useOrderList } from '@/hooks/useOrderList';
+import SearchInput from '@/components/shared/SearchInput';
 
 const FILTERS = ['All', 'Dine In', 'Take Away', 'Paid', 'Open'];
 
@@ -46,15 +47,12 @@ const Orders = () => {
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="h-11 pl-10 rounded-xl bg-card"
-          placeholder="Search invoice, customer or phone…"
-        />
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Search invoice, customer or phone…"
+        inputClassName="h-11 rounded-xl bg-card"
+      />
 
       <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
         {FILTERS.map((name) => (

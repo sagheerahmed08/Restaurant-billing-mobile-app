@@ -3,9 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
-import { User, Phone, ShoppingBag, Edit, Search, Hash, Mail, Trash2 } from 'lucide-react';
+import { User, Phone, ShoppingBag, Edit, Hash, Mail, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import SearchInput from '@/components/shared/SearchInput';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import {
@@ -190,21 +191,19 @@ const Customers = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h1 className="text-3xl font-bold">Customers</h1>
         <div className="flex gap-2 items-center w-full sm:w-auto">
-           <Input 
-            type="text"
-            placeholder="Search invoice"
+          <SearchInput
             value={invoiceSearchTerm}
-            onChange={(e) => setInvoiceSearchTerm(e.target.value)}
-            className="max-w-xs"
+            onChange={setInvoiceSearchTerm}
+            placeholder="Search invoice"
+            className="max-w-xs w-full"
           />
           <Button onClick={handleSearchInvoice} variant="outline" size="icon"><Hash className="w-4 h-4"/></Button>
         </div>
       </div>
-      <Input 
-        type="text"
-        placeholder="Search customers by name, phone, or email"
+      <SearchInput
         value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
+        onChange={setSearchTerm}
+        placeholder="Search customers by name, phone, or email"
         className="max-w-md"
       />
       {filteredCustomers.length === 0 ? (
