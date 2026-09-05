@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -125,20 +125,54 @@ export const useTableOrder = (tableId, tableName) => {
     return newOrder;
   }, [order, tableId, tableName]);
 
-  const addItem = async (menuItem, variant, quantity = 1) => {
+  const performAddItem = async (menuItem, variant, quantity = 1) => {
     try {
       const currentOrder = await ensureOpenOrder();
       const unitPrice = variant ? variant.price : menuItem.price;
-      const { error } = await supabase.from('order_items').insert({
-        order_id: currentOrder.id,
-        menu_item_id: menuItem.id,
-        item_name: menuItem.name,
-        variant_name: variant ? variant.name : null,
-        unit_price: unitPrice,
-        quantity,
-        total_price: unitPrice * quantity,
-      });
-      if (error) throw error;
+      const variantName = variant ? variant.name : null;
+
+      // Adding the same item again should raise the quantity of the line that
+      // is already there, not stack a second identical row.
+      //
+      // The match includes unit_price on purpose: if the menu price changed
+      // while this tab was open, the cheaper and dearer helpings are genuinely
+      // different lines and merging them would misprice the bill.
+      //
+      // Read from the database rather than the local `items` state so a line
+      // added on another device still merges.
+      let existingQuery = supabase
+        .from('order_items')
+        .select('id, quantity')
+        .eq('order_id', currentOrder.id)
+        .eq('menu_item_id', menuItem.id)
+        .eq('unit_price', unitPrice);
+      existingQuery = variantName === null
+        ? existingQuery.is('variant_name', null)
+        : existingQuery.eq('variant_name', variantName);
+
+      const { data: existing, error: lookupError } = await existingQuery.limit(1);
+      if (lookupError) throw lookupError;
+
+      if (existing && existing.length > 0) {
+        const line = existing[0];
+        const newQuantity = line.quantity + quantity;
+        const { error: bumpError } = await supabase
+          .from('order_items')
+          .update({ quantity: newQuantity, total_price: unitPrice * newQuantity })
+          .eq('id', line.id);
+        if (bumpError) throw bumpError;
+      } else {
+        const { error } = await supabase.from('order_items').insert({
+          order_id: currentOrder.id,
+          menu_item_id: menuItem.id,
+          item_name: menuItem.name,
+          variant_name: variantName,
+          unit_price: unitPrice,
+          quantity,
+          total_price: unitPrice * quantity,
+        });
+        if (error) throw error;
+      }
 
       const { data: refreshedItems } = await supabase
         .from('order_items')
@@ -150,6 +184,17 @@ export const useTableOrder = (tableId, tableName) => {
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to add item: ' + error.message, variant: 'destructive' });
     }
+  };
+
+  // Staff tap fast. Two adds racing each other would both look up the line
+  // before either had written one, and insert a duplicate anyway — so run them
+  // one after another rather than in parallel.
+  const addQueue = useRef(Promise.resolve());
+  const addItem = (menuItem, variant, quantity = 1) => {
+    addQueue.current = addQueue.current
+      .catch(() => {})
+      .then(() => performAddItem(menuItem, variant, quantity));
+    return addQueue.current;
   };
 
   const updateItemQuantity = async (orderItemId, newQuantity) => {
