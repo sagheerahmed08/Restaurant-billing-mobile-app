@@ -1,32 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Edit2, Trash2, UtensilsCrossed } from 'lucide-react';
+import {
+  Plus, Edit2, Trash2, UtensilsCrossed, Search, MoreVertical,
+  EyeOff, Eye, ImageOff,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { useMenu } from '@/hooks/useMenu';
 import MenuItemForm from '@/components/MenuItemForm';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+const AVAILABILITY = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+
 const Menu = () => {
-  const { menuItems, categories, addCategory, deleteCategory, addMenuItem, updateMenuItem, deleteMenuItem, toggleAvailability } = useMenu();
+  const {
+    menuItems, categories, addCategory, deleteCategory,
+    addMenuItem, updateMenuItem, deleteMenuItem, toggleAvailability,
+  } = useMenu();
   const { toast } = useToast();
   const { settings } = useShopSettings();
+  const location = useLocation();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const location = useLocation();
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [availability, setAvailability] = useState('all');
 
   useEffect(() => {
     if (location.state?.openAdd) {
@@ -46,164 +59,236 @@ const Menu = () => {
       }
       setIsFormOpen(false);
       setEditingItem(null);
-    } catch (error) {
+    } catch {
       // toast already shown by hook
     }
   };
 
-  const handleEdit = (item) => {
-    setEditingItem(item);
-    setIsFormOpen(true);
-  };
-
-  const handleDelete = async (itemId) => {
+  const handleDelete = async (item) => {
     try {
-      const success = await deleteMenuItem(itemId);
-      if (success) {
-        toast({ title: 'Item Deleted', description: 'Menu item has been successfully removed.' });
-      }
-    } catch (error) {
+      const success = await deleteMenuItem(item.id);
+      if (success) toast({ title: 'Item Deleted', description: `"${item.name}" has been removed.` });
+    } catch {
       // toast already shown by hook
+    } finally {
+      setPendingDelete(null);
     }
   };
 
-  const neumorphismClass = settings.darkMode ? 'neumorphism-dark' : 'neumorphism';
-  const cardHoverClass = settings.darkMode
-    ? 'hover:bg-gray-700/50 hover:shadow-gray-600/30'
-    : 'hover:bg-gray-100/70 hover:shadow-gray-300/50';
-  const buttonHoverClass = settings.darkMode ? 'hover:bg-gray-600' : 'hover:bg-gray-100';
-  const deleteButtonHoverClass = settings.darkMode ? 'hover:bg-red-700/30' : 'hover:bg-red-100';
+  // Counts come from the category + availability filters but ignore the search
+  // term, so the tab labels stay stable while someone is typing.
+  const scopedByAvailability = useMemo(() => menuItems.filter((item) => {
+    if (availability === 'active') return item.is_available;
+    if (availability === 'inactive') return !item.is_available;
+    return true;
+  }), [menuItems, availability]);
 
-  const itemsByCategory = categories.reduce((acc, cat) => {
-    acc[cat.name] = menuItems.filter((item) => item.category === cat.name);
-    return acc;
-  }, {});
-  const uncategorized = menuItems.filter((item) => !categories.some((c) => c.name === item.category));
+  const categoryTabs = useMemo(() => {
+    const named = categories.map((cat) => ({
+      name: cat.name,
+      count: scopedByAvailability.filter((item) => item.category === cat.name).length,
+    }));
+    const otherCount = scopedByAvailability.filter(
+      (item) => !categories.some((c) => c.name === item.category)
+    ).length;
+    return [
+      { name: 'All', count: scopedByAvailability.length },
+      ...named,
+      ...(otherCount > 0 ? [{ name: 'Other', count: otherCount }] : []),
+    ];
+  }, [categories, scopedByAvailability]);
 
-  const renderItemCard = (item) => {
-    const displayPrice = item.menu_item_variants?.length > 0
-      ? `${settings.currency.symbol}${Math.min(...item.menu_item_variants.map((v) => v.price)).toFixed(2)}+`
-      : `${settings.currency.symbol}${item.price.toFixed(2)}`;
+  const visibleItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return scopedByAvailability.filter((item) => {
+      if (category === 'Other') {
+        if (categories.some((c) => c.name === item.category)) return false;
+      } else if (category !== 'All' && item.category !== category) {
+        return false;
+      }
+      if (!term) return true;
+      return [item.name, item.description, item.category]
+        .filter(Boolean).join(' ').toLowerCase().includes(term);
+    });
+  }, [scopedByAvailability, category, categories, search]);
 
-    return (
-      <motion.div
-        key={item.id}
-        layout
-        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.95 }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className={`${neumorphismClass} rounded-xl p-5 space-y-3 transition-all duration-300 ${cardHoverClass} ${!item.is_available ? 'opacity-60' : ''}`}
-      >
-        <div className="flex items-start justify-between">
-          <div className="max-w-[calc(100%-5rem)] flex items-start gap-3">
-            {item.image_url && (
-              <img
-                src={item.image_url}
-                alt=""
-                loading="lazy"
-                className="w-12 h-12 rounded-xl object-cover border border-border shrink-0"
-                onError={(e) => { e.currentTarget.remove(); }}
-              />
-            )}
-            <div className="min-w-0">
-            <h3 className={`text-lg font-semibold truncate ${settings.darkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</h3>
-            {item.description && (
-              <p className={`text-xs mt-0.5 line-clamp-2 ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{item.description}</p>
-            )}
-            </div>
-          </div>
-          <div className="flex space-x-1">
-            <Button variant="ghost" size="icon" onClick={() => handleEdit(item)} className={`w-8 h-8 rounded-full ${buttonHoverClass} ${settings.darkMode ? 'text-gray-300 hover:text-primary' : 'text-gray-500 hover:text-primary'}`} aria-label="Edit item">
-              <Edit2 className="w-4 h-4" />
-            </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon" className={`w-8 h-8 rounded-full ${deleteButtonHoverClass} ${settings.darkMode ? 'text-red-400 hover:text-red-300' : 'text-red-500 hover:text-red-600'}`} aria-label="Delete item">
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This permanently removes "{item.name}" and its variants. Deletion is blocked if it's part of existing orders.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => handleDelete(item.id)} className="bg-red-600 hover:bg-red-700">Yes, delete</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <p className={`text-xl font-bold ${settings.darkMode ? 'text-primary-foreground' : 'text-primary'}`}>{displayPrice}</p>
-          <div className="flex items-center space-x-2">
-            <span className={`text-xs ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{item.is_available ? 'Available' : 'Unavailable'}</span>
-            <Switch checked={item.is_available} onCheckedChange={(checked) => toggleAvailability(item.id, checked)} />
-          </div>
-        </div>
-
-        {item.menu_item_variants?.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {item.menu_item_variants.map((v) => (
-              <span key={v.id} className={`text-xs px-1.5 py-0.5 rounded-full ${settings.darkMode ? 'bg-gray-600 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
-                {v.name}: {settings.currency.symbol}{v.price.toFixed(2)}
-              </span>
-            ))}
-          </div>
-        )}
-      </motion.div>
-    );
+  const priceLabel = (item) => {
+    const variants = item.menu_item_variants || [];
+    return variants.length > 0
+      ? `${settings.currency.symbol}${Math.min(...variants.map((v) => v.price)).toFixed(2)}+`
+      : `${settings.currency.symbol}${Number(item.price).toFixed(2)}`;
   };
+
+  const isFiltering = search.trim() || category !== 'All' || availability !== 'all';
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between">
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight">Menu</h1>
-          <p className={`${settings.darkMode ? 'text-gray-400' : 'text-gray-500'} mt-2 text-lg`}>Manage categories, items, and pricing.</p>
+          <h1 className="text-[26px] font-bold tracking-tight">Menu</h1>
+          <p className="text-sm text-muted-foreground">Manage your menu items</p>
         </div>
-        <Button onClick={() => { setEditingItem(null); setIsFormOpen(true); }} className="flex items-center space-x-2 mt-4 sm:mt-0" size="lg">
-          <Plus className="w-5 h-5" />
-          <span>Add Menu Item</span>
+        <Button onClick={() => { setEditingItem(null); setIsFormOpen(true); }} className="h-10 rounded-xl shrink-0">
+          <Plus className="w-4 h-4 mr-1" /> Add Item
         </Button>
       </div>
 
-      {menuItems.length === 0 && (
-        <div className={`text-center py-12 ${neumorphismClass} rounded-xl`}>
-          <UtensilsCrossed className="w-16 h-16 mx-auto mb-4 text-primary/50" />
-          <h3 className="text-xl font-semibold mb-2">No Menu Items Yet</h3>
-          <p className={`${settings.darkMode ? 'text-gray-400' : 'text-gray-500'} mb-4`}>Start building your menu.</p>
-          <Button onClick={() => { setEditingItem(null); setIsFormOpen(true); }}>
-            <Plus className="w-4 h-4 mr-2" /> Add Your First Item
-          </Button>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="h-11 pl-10 rounded-xl bg-card"
+          placeholder="Search menu items…"
+        />
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {categoryTabs.map((tab) => (
+          <button
+            key={tab.name}
+            onClick={() => setCategory(tab.name)}
+            className={`shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
+              category === tab.name ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground'
+            }`}
+          >
+            {tab.name} ({tab.count})
+          </button>
+        ))}
+      </div>
+
+      <div className="flex gap-2">
+        {AVAILABILITY.map((option) => (
+          <button
+            key={option.value}
+            onClick={() => setAvailability(option.value)}
+            className={`px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
+              availability === option.value ? 'bg-foreground text-background' : 'bg-muted/60 text-muted-foreground'
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {visibleItems.length === 0 && (
+        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+          <UtensilsCrossed className="w-10 h-10 mx-auto text-primary/50 mb-3" />
+          <p className="font-semibold">{menuItems.length === 0 ? 'No menu items yet' : 'Nothing matches'}</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {menuItems.length === 0 ? 'Start building your menu.' : 'Try another search, category or filter.'}
+          </p>
+          {menuItems.length === 0 ? (
+            <Button className="mt-4" onClick={() => { setEditingItem(null); setIsFormOpen(true); }}>
+              <Plus className="w-4 h-4 mr-2" /> Add Your First Item
+            </Button>
+          ) : isFiltering ? (
+            <Button
+              variant="outline" className="mt-4"
+              onClick={() => { setSearch(''); setCategory('All'); setAvailability('all'); }}
+            >
+              Clear filters
+            </Button>
+          ) : null}
         </div>
       )}
 
-      <AnimatePresence>
-        {categories.map((cat) => (
-          itemsByCategory[cat.name]?.length > 0 && (
-            <div key={cat.id} className="space-y-4">
-              <h2 className={`text-xl font-bold ${settings.darkMode ? 'text-gray-200' : 'text-gray-700'}`}>{cat.name}</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {itemsByCategory[cat.name].map(renderItemCard)}
+      <div className="space-y-2">
+        <AnimatePresence initial={false}>
+          {visibleItems.map((item) => (
+            <motion.div
+              key={item.id}
+              // No `layout` here on purpose: its spring transition ignores the
+              // duration below and keeps filtered-out rows on screen for over a
+              // second, so the empty state and stale rows show at the same time.
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.12 }}
+              className={`rounded-2xl bg-card border border-border shadow-sm p-3 flex items-center gap-3 ${
+                item.is_available ? '' : 'opacity-60'
+              }`}
+            >
+              {item.image_url ? (
+                <img
+                  src={item.image_url}
+                  alt=""
+                  loading="lazy"
+                  className="w-12 h-12 rounded-xl object-cover border border-border shrink-0"
+                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                  <ImageOff className="w-4 h-4 text-muted-foreground" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-sm truncate">{item.name}</p>
+                <p className="text-sm font-bold text-primary tabular-nums">{priceLabel(item)}</p>
+                {item.menu_item_variants?.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                    {item.menu_item_variants.map((v) => `${v.name} ${settings.currency.symbol}${Number(v.price).toFixed(2)}`).join(' · ')}
+                  </p>
+                )}
               </div>
-            </div>
-          )
-        ))}
-        {uncategorized.length > 0 && (
-          <div className="space-y-4">
-            <h2 className={`text-xl font-bold ${settings.darkMode ? 'text-gray-200' : 'text-gray-700'}`}>Other</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {uncategorized.map(renderItemCard)}
-            </div>
-          </div>
-        )}
-      </AnimatePresence>
+
+              <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${
+                item.is_available ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground'
+              }`}>
+                {item.is_available ? 'Active' : 'Inactive'}
+              </span>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
+                    aria-label={`Actions for ${item.name}`}
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => { setEditingItem(item); setIsFormOpen(true); }}>
+                    <Edit2 className="w-4 h-4 mr-2" /> Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => toggleAvailability(item.id, !item.is_available)}>
+                    {item.is_available
+                      ? <><EyeOff className="w-4 h-4 mr-2" /> Deactivate</>
+                      : <><Eye className="w-4 h-4 mr-2" /> Activate</>}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setPendingDelete(item)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" /> Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* Kept outside the row so closing the dropdown doesn't unmount the dialog. */}
+      <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{pendingDelete?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the item and its variants. Deletion is blocked if it already
+              appears on an order — deactivate it instead to hide it from new orders.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleDelete(pendingDelete)} className="bg-red-600 hover:bg-red-700">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <MenuItemForm
         isOpen={isFormOpen}
