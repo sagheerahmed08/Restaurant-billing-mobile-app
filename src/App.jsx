@@ -66,12 +66,16 @@ const RequireStaff = ({ children }) => {
   return children;
 };
 
+// AuthProvider sits above ShopSettingsProvider so that settings can refetch
+// once a session exists. Under the locked-down RLS the first anonymous read
+// returns nothing, and without the refetch the app would keep showing default
+// shop details until a manual reload.
 function App() {
   return (
-    <ShopSettingsProvider>
-      <ThemeWrapper>
-        <Router {...routerProps}>
-          <AuthProvider>
+    <Router {...routerProps}>
+      <AuthProvider>
+        <ShopSettingsProvider>
+          <ThemeWrapper>
           <RequireStaff>
           <Layout>
             <Routes>
@@ -95,10 +99,10 @@ function App() {
           </Layout>
           </RequireStaff>
           <Toaster />
-          </AuthProvider>
-        </Router>
-      </ThemeWrapper>
-    </ShopSettingsProvider>
+          </ThemeWrapper>
+        </ShopSettingsProvider>
+      </AuthProvider>
+    </Router>
   );
 }
 

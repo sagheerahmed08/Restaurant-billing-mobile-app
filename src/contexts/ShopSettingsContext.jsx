@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/contexts/AuthContext';
 
 const ShopSettingsContext = createContext();
 
@@ -26,6 +27,13 @@ const defaultSettings = {
 export const ShopSettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState(defaultSettings);
   const [loading, setLoading] = useState(true);
+  // Once RLS requires a session, the first anonymous read comes back empty.
+  // Re-running the fetch when the user id changes picks the real settings up
+  // straight after sign-in instead of waiting for a page reload.
+  const { user, authRequired } = useAuth() || {};
+  // With RLS on and nobody signed in, "no rows" means "not allowed to see them"
+  // rather than "none exist" — seeding defaults then would just fail noisily.
+  const canSeedDefaults = !authRequired || Boolean(user);
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -61,10 +69,12 @@ export const ShopSettingsProvider = ({ children }) => {
               ? { ...defaultSettings.paymentMethods, ...data.payment_methods }
               : defaultSettings.paymentMethods,
           });
+        } else if (!canSeedDefaults) {
+          setSettings(defaultSettings);
         } else {
           const { error: insertError } = await supabase
             .from('shop_settings')
-            .insert([{ 
+            .insert([{
               shopname: defaultSettings.shopName,
               address: defaultSettings.address,
               phone: defaultSettings.phone,
@@ -93,7 +103,7 @@ export const ShopSettingsProvider = ({ children }) => {
     };
 
     fetchSettings();
-  }, []);
+  }, [user?.id, canSeedDefaults]);
 
   const updateSetting = async (key, value) => {
     const newSettings = { ...settings, [key]: value };

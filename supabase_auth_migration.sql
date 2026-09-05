@@ -132,6 +132,10 @@ end $$;
 -- amount after the fact; only an owner may correct one.
 
 drop policy if exists staff_all_orders on orders;
+drop policy if exists orders_select on orders;
+drop policy if exists orders_insert on orders;
+drop policy if exists orders_update on orders;
+drop policy if exists orders_delete on orders;
 
 create policy orders_select on orders
   for select using (is_active_staff());
@@ -139,16 +143,24 @@ create policy orders_select on orders
 create policy orders_insert on orders
   for insert with check (is_active_staff());
 
+-- USING gates which EXISTING rows may be updated: an order that is already
+-- paid is off limits unless you are the owner. WITH CHECK must NOT repeat that
+-- test against the NEW row — settling a bill sets status to 'paid', so doing so
+-- would make it impossible for a cashier to ever close a table.
 create policy orders_update on orders
   for update
   using (is_active_staff() and (status <> 'paid' or is_owner()))
-  with check (is_active_staff() and (status <> 'paid' or is_owner()));
+  with check (is_active_staff());
 
+-- Deleting an unpaid order is a normal rollback path (e.g. a takeaway whose
+-- line items failed to insert). Only settled invoices need owner rights.
 create policy orders_delete on orders
-  for delete using (is_owner());
+  for delete using (is_active_staff() and (status <> 'paid' or is_owner()));
 
 -- Line items on a settled order are equally immutable.
 drop policy if exists staff_all_order_items on order_items;
+drop policy if exists order_items_select on order_items;
+drop policy if exists order_items_write on order_items;
 
 create policy order_items_select on order_items
   for select using (is_active_staff());
