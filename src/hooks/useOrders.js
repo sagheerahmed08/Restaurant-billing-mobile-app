@@ -256,6 +256,83 @@ export const useTableOrder = (tableId, tableName) => {
   return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill };
 };
 
+/**
+ * Takeaway orders are built at the counter rather than accumulated on a table,
+ * so the cart lives in component state and is written once here. Totals,
+ * customer upsert and invoice numbering are shared with the dine-in path above
+ * so both produce identical records.
+ *
+ * `payment` null sends the order to the kitchen unpaid; passing
+ * { paymentMethod, amountReceived } settles it in the same write.
+ */
+export const useTakeawayOrder = () => {
+  const { toast } = useToast();
+
+  const createOrder = async ({
+    items, customerName, customerPhone, discountType, discountValue, taxRate, payment,
+  }) => {
+    if (!items.length) return null;
+    try {
+      const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, {
+        discountType, discountValue, taxRate,
+      });
+
+      let customerId = null;
+      if (customerPhone) customerId = await upsertCustomer(customerName || 'Walk-in customer', customerPhone);
+
+      const invoiceNumber = await nextInvoiceNumber();
+      const settled = Boolean(payment);
+
+      const payload = {
+        order_type: 'takeaway',
+        status: settled ? 'paid' : 'open',
+        fulfillment_status: settled ? 'completed' : 'pending',
+        invoice_number: invoiceNumber,
+        customer_id: customerId,
+        customer_name: customerName || 'Walk-in customer',
+        customer_phone: customerPhone || null,
+        subtotal,
+        discount_type: discountType || null,
+        discount_value: discountValue || 0,
+        discount_amount: discountAmount,
+        tax_amount: taxAmount,
+        total_amount: totalAmount,
+        payment_method: settled ? payment.paymentMethod : null,
+        amount_received: settled ? payment.amountReceived : null,
+        closed_at: settled ? new Date().toISOString() : null,
+      };
+
+      const { data: order, error: orderError } = await supabase
+        .from('orders').insert(payload).select().single();
+      if (orderError) throw orderError;
+
+      const { error: itemsError } = await supabase.from('order_items').insert(
+        items.map((item) => ({
+          order_id: order.id,
+          menu_item_id: item.menu_item_id || null,
+          item_name: item.item_name,
+          variant_name: item.variant_name || null,
+          unit_price: item.unit_price,
+          quantity: item.quantity,
+          total_price: item.total_price,
+        }))
+      );
+      if (itemsError) {
+        // Never leave a total with nothing behind it.
+        await supabase.from('orders').delete().eq('id', order.id);
+        throw itemsError;
+      }
+
+      return { ...order, items };
+    } catch (error) {
+      toast({ title: 'Couldn’t create order', description: error.message, variant: 'destructive' });
+      return null;
+    }
+  };
+
+  return { createOrder };
+};
+
 const ORDER_DETAILS_SELECT = `
   id,
   table_name,

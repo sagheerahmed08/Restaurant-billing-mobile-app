@@ -14,6 +14,10 @@ const SettlePanel = ({
   settings,
   onSettle,
   disabled,
+  // Takeaway needs a second exit: send the order to the kitchen without taking
+  // payment. Dine-in omits these and renders the single Settle button.
+  secondaryLabel,
+  onSecondary,
 }) => {
   return (
     <div className="space-y-5">
@@ -72,9 +76,16 @@ const SettlePanel = ({
         </div>
       </div>
 
-      <Button className="w-full" size="lg" onClick={onSettle} disabled={disabled}>
-        Settle Order
-      </Button>
+      <div className="space-y-2">
+        <Button className="w-full" size="lg" onClick={onSettle} disabled={disabled}>
+          Settle Order
+        </Button>
+        {secondaryLabel && (
+          <Button className="w-full" size="lg" variant="outline" onClick={onSecondary} disabled={disabled}>
+            {secondaryLabel}
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

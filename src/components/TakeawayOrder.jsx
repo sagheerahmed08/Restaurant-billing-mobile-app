@@ -1,71 +1,195 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Minus, Plus, Search, ShoppingBag } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useMenu } from '@/hooks/useMenu';
+import { useTakeawayOrder } from '@/hooks/useOrders';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useToast } from '@/components/ui/use-toast';
+import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
+import OrderItemsList from '@/components/tableorder/OrderItemsList';
+import SettlePanel from '@/components/tableorder/SettlePanel';
+import PaymentModal from '@/components/PaymentModal';
+
+// Same menu item at a different variant is a separate line, matching how the
+// dine-in order stores its rows.
+const lineId = (menuItem, variant) => `${menuItem.id}__${variant?.name || ''}`;
 
 const TakeawayOrder = () => {
   const navigate = useNavigate();
-  const { menuItems, loading } = useMenu();
+  const { menuItems } = useMenu();
   const { settings } = useShopSettings();
   const { toast } = useToast();
-  const [search, setSearch] = useState('');
-  const [cart, setCart] = useState([]);
+  const { createOrder } = useTakeawayOrder();
+
+  const [step, setStep] = useState('order'); // 'order' | 'payment'
+  const [items, setItems] = useState([]);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [discountType, setDiscountType] = useState('flat');
+  const [discountValue, setDiscountValue] = useState('');
+  const [showPayment, setShowPayment] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const visibleItems = useMemo(() => menuItems.filter((item) => item.is_available && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, search]);
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = subtotal * Number(settings.taxRate || 0);
-  const total = subtotal + tax;
-
-  const changeQty = (item, delta) => setCart((current) => {
-    const found = current.find((entry) => entry.id === item.id);
-    if (!found && delta > 0) return [...current, { id: item.id, name: item.name, price: Number(item.price), quantity: 1 }];
-    return current.map((entry) => entry.id === item.id ? { ...entry, quantity: entry.quantity + delta } : entry).filter((entry) => entry.quantity > 0);
-  });
-
-  const createOrder = async () => {
-    if (!cart.length) return toast({ title: 'Add an item first', description: 'A takeaway order needs at least one menu item.', variant: 'destructive' });
-    setSaving(true);
-    const invoiceNumber = `TA-${Date.now()}`;
-    try {
-      let customerId = null;
-      if (customerPhone.trim()) {
-        const { data: existing, error: customerReadError } = await supabase.from('customers').select('id').eq('phone', customerPhone.trim()).maybeSingle();
-        if (customerReadError) throw customerReadError;
-        if (existing) customerId = existing.id;
-        else {
-          const { data: created, error: customerError } = await supabase.from('customers').insert({ name: customerName.trim() || 'Walk-in customer', phone: customerPhone.trim() }).select('id').single();
-          if (customerError) throw customerError;
-          customerId = created.id;
-        }
+  const addItem = (menuItem, variant) => {
+    const id = lineId(menuItem, variant);
+    const unitPrice = Number(variant ? variant.price : menuItem.price);
+    setItems((current) => {
+      const found = current.find((line) => line.id === id);
+      if (found) {
+        return current.map((line) => line.id === id
+          ? { ...line, quantity: line.quantity + 1, total_price: line.unit_price * (line.quantity + 1) }
+          : line);
       }
-      const { data: order, error: orderError } = await supabase.from('orders').insert({ order_type: 'takeaway', fulfillment_status: 'preparing', status: 'open', invoice_number: invoiceNumber, customer_id: customerId, customer_name: customerName.trim() || 'Walk-in customer', customer_phone: customerPhone.trim() || null, subtotal, tax_amount: tax, total_amount: total }).select('id').single();
-      if (orderError) throw orderError;
-      const { error: itemsError } = await supabase.from('order_items').insert(cart.map((item) => ({ order_id: order.id, menu_item_id: item.id, item_name: item.name, unit_price: item.price, quantity: item.quantity, total_price: item.price * item.quantity })));
-      if (itemsError) { await supabase.from('orders').delete().eq('id', order.id); throw itemsError; }
-      toast({ title: 'Takeaway created', description: `${invoiceNumber} is now preparing.` });
-      navigate('/takeaway');
-    } catch (error) {
-      toast({ title: 'Couldn’t create order', description: error.message, variant: 'destructive' });
-    } finally { setSaving(false); }
+      return [...current, {
+        id,
+        menu_item_id: menuItem.id,
+        item_name: menuItem.name,
+        variant_name: variant ? variant.name : null,
+        unit_price: unitPrice,
+        quantity: 1,
+        total_price: unitPrice,
+      }];
+    });
   };
 
-  return <div className="space-y-5">
-    <div className="flex items-center gap-3"><button onClick={() => navigate('/takeaway')} aria-label="Back to takeaway" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm"><ArrowLeft className="w-4 h-4" /></button><div><h1 className="text-[25px] font-bold">New Takeaway</h1><p className="text-sm text-muted-foreground">Build an order for pickup</p></div></div>
-    <div className="rounded-2xl bg-card border border-border p-4 space-y-3"><p className="font-semibold text-sm">Customer <span className="text-muted-foreground font-normal">(optional)</span></p><div className="grid grid-cols-2 gap-2"><Input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Name / Walk-in" /><Input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="Phone" inputMode="tel" /></div></div>
-    <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10 h-11 rounded-xl" placeholder="Search menu items..." /></div>
-    <div className="space-y-2">{loading && <div className="h-20 rounded-2xl bg-muted animate-pulse" />}{!loading && visibleItems.map((item) => { const quantity = cart.find((entry) => entry.id === item.id)?.quantity || 0; return <div key={item.id} className="rounded-2xl bg-card border border-border p-3 flex items-center gap-3">{item.image_url
-      ? <img src={item.image_url} alt="" loading="lazy" className="w-11 h-11 shrink-0 rounded-xl object-cover border border-border" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
-      : <div className="w-11 h-11 shrink-0 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center"><ShoppingBag className="w-5 h-5" /></div>}<div className="min-w-0 flex-1"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-sm text-muted-foreground">{settings.currency.symbol}{Number(item.price).toFixed(2)}</p></div><div className="flex items-center gap-2"><button aria-label={`Remove ${item.name}`} onClick={() => changeQty(item, -1)} disabled={!quantity} className="w-9 h-9 rounded-xl border border-border flex items-center justify-center disabled:opacity-40"><Minus className="w-4 h-4" /></button><span className="w-4 text-center text-sm font-bold">{quantity}</span><button aria-label={`Add ${item.name}`} onClick={() => changeQty(item, 1)} className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center"><Plus className="w-4 h-4" /></button></div></div>; })}</div>
-    <div className="sticky bottom-24 rounded-2xl bg-card border border-border shadow-lg p-4 space-y-2"><div className="flex justify-between text-sm text-muted-foreground"><span>{cart.reduce((sum, item) => sum + item.quantity, 0)} items</span><span>Subtotal {settings.currency.symbol}{subtotal.toFixed(2)}</span></div><div className="flex justify-between text-sm text-muted-foreground"><span>Tax</span><span>{settings.currency.symbol}{tax.toFixed(2)}</span></div><div className="flex justify-between font-bold pt-1"><span>Total</span><span>{settings.currency.symbol}{total.toFixed(2)}</span></div><Button className="w-full h-11 mt-2" onClick={createOrder} disabled={saving}>{saving ? 'Creating…' : 'Create Order'}</Button></div>
-  </div>;
+  const updateItemQuantity = (id, quantity) => {
+    if (quantity < 1) return removeItem(id);
+    setItems((current) => current.map((line) => line.id === id
+      ? { ...line, quantity, total_price: line.unit_price * quantity }
+      : line));
+  };
+
+  const removeItem = (id) => setItems((current) => current.filter((line) => line.id !== id));
+
+  const subtotal = items.reduce((sum, line) => sum + line.total_price, 0);
+  const discountAmount = discountType === 'percent'
+    ? subtotal * ((parseFloat(discountValue) || 0) / 100)
+    : Math.min(parseFloat(discountValue) || 0, subtotal);
+  const taxableAmount = Math.max(subtotal - discountAmount, 0);
+  const taxAmount = taxableAmount * (settings.taxRate || 0);
+  const total = taxableAmount + taxAmount;
+
+  // Emptying the cart on the payment step should walk back, as it does on a table.
+  useEffect(() => {
+    if (items.length === 0 && step === 'payment') setStep('order');
+  }, [items.length, step]);
+
+  const orderPayload = useMemo(() => ({
+    items,
+    customerName: customerName.trim(),
+    customerPhone: customerPhone.trim(),
+    discountType,
+    discountValue: parseFloat(discountValue) || 0,
+    taxRate: settings.taxRate,
+  }), [items, customerName, customerPhone, discountType, discountValue, settings.taxRate]);
+
+  const sendToKitchen = async () => {
+    setSaving(true);
+    const order = await createOrder({ ...orderPayload, payment: null });
+    setSaving(false);
+    if (order) {
+      toast({ title: 'Order sent', description: `${order.invoice_number} is now pending in the kitchen.` });
+      navigate('/takeaway');
+    }
+  };
+
+  const confirmPayment = async ({ paymentMethod, amountReceived, change }) => {
+    setSaving(true);
+    const order = await createOrder({ ...orderPayload, payment: { paymentMethod, amountReceived } });
+    setSaving(false);
+    if (order) {
+      setShowPayment(false);
+      toast({
+        title: 'Payment Received',
+        description: change > 0
+          ? `${order.invoice_number} · Change ${settings.currency.symbol}${change.toFixed(2)}`
+          : `${order.invoice_number} settled.`,
+      });
+      navigate('/takeaway');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => (step === 'payment' ? setStep('order') : navigate('/takeaway'))}
+          aria-label={step === 'payment' ? 'Back to order' : 'Back to takeaway'}
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <div>
+          <h1 className="text-2xl font-bold">New Takeaway</h1>
+          <p className="text-sm text-muted-foreground">
+            {step === 'payment'
+              ? 'Payment'
+              : (items.length === 0 ? 'No items yet' : `${items.length} item${items.length > 1 ? 's' : ''} in order`)}
+          </p>
+        </div>
+      </div>
+
+      {step === 'order' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <div className={`${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-5`}>
+              <h2 className="text-lg font-bold mb-4">Add Items</h2>
+              <MenuItemPicker menuItems={menuItems} onAdd={addItem} settings={settings} />
+            </div>
+          </div>
+
+          <div className={`${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6 space-y-4`}>
+            <h2 className="text-lg font-bold">Order</h2>
+            {items.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <ShoppingBag className="w-10 h-10 mx-auto mb-3 opacity-40" />
+                <p>No items yet</p>
+              </div>
+            ) : (
+              <>
+                <OrderItemsList
+                  items={items}
+                  updateItemQuantity={updateItemQuantity}
+                  removeItem={removeItem}
+                  settings={settings}
+                />
+                <Button className="w-full" size="lg" onClick={() => setStep('payment')}>
+                  Next: Payment <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className={`max-w-lg mx-auto ${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6`}>
+          <h2 className="text-lg font-bold mb-4">Customer &amp; Payment</h2>
+          <SettlePanel
+            customerName={customerName} setCustomerName={setCustomerName}
+            customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}
+            discountType={discountType} setDiscountType={setDiscountType}
+            discountValue={discountValue} setDiscountValue={setDiscountValue}
+            subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount}
+            taxRate={settings.taxRate || 0} total={total}
+            settings={settings}
+            onSettle={() => setShowPayment(true)}
+            disabled={saving}
+            secondaryLabel="Send to Kitchen (pay later)"
+            onSecondary={sendToKitchen}
+          />
+        </div>
+      )}
+
+      <PaymentModal
+        open={showPayment}
+        onOpenChange={setShowPayment}
+        total={total}
+        onConfirm={confirmPayment}
+        busy={saving}
+      />
+    </div>
+  );
 };
 
 export default TakeawayOrder;
