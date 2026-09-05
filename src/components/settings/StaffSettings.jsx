@@ -39,6 +39,16 @@ const StaffSettings = () => {
   useEffect(() => { fetchStaff(); }, [fetchStaff]);
 
   const changeRole = async (member, role) => {
+    // Demoting yourself removes the only account that can grant the role back,
+    // leaving the restaurant with no owner and no in-app way to recover.
+    if (member.id === user?.id) {
+      toast({
+        title: 'That’s you',
+        description: 'Ask another owner to change your role — demoting yourself would lock everyone out of staff management.',
+        variant: 'destructive',
+      });
+      return;
+    }
     const { error: updateError } = await supabase.from('staff').update({ role }).eq('id', member.id);
     if (updateError) {
       toast({ title: 'Couldn’t change role', description: updateError.message, variant: 'destructive' });
@@ -133,8 +143,8 @@ const StaffSettings = () => {
               <button
                 key={role.value}
                 onClick={() => changeRole(member, role.value)}
-                disabled={!isOwner || member.role === role.value}
-                title={role.hint}
+                disabled={!isOwner || member.role === role.value || member.id === user?.id}
+                title={member.id === user?.id ? 'You can’t change your own role' : role.hint}
                 className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-60 ${
                   member.role === role.value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
                 }`}

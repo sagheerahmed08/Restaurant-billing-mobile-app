@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useToast } from '@/components/ui/use-toast';
+import PaymentModal from '@/components/PaymentModal';
 
 const STATUS_STYLE = {
   pending: 'bg-slate-100 text-slate-600',
@@ -20,6 +21,8 @@ const Takeaway = () => {
   const { toast } = useToast();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [settling, setSettling] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -45,7 +48,27 @@ const Takeaway = () => {
     else await fetchOrders();
   };
 
-  const settle = async (order) => updateOrder(order, { status: 'paid', fulfillment_status: 'completed', payment_method: 'CASH', closed_at: new Date().toISOString() });
+  // Settling goes through the same payment sheet as a dine-in bill, so the
+  // method, tendered amount and change are recorded rather than assumed cash.
+  const confirmPayment = async ({ paymentMethod, amountReceived, change }) => {
+    if (!settling) return;
+    setSaving(true);
+    await updateOrder(settling, {
+      status: 'paid',
+      fulfillment_status: 'completed',
+      payment_method: paymentMethod,
+      amount_received: amountReceived,
+      closed_at: new Date().toISOString(),
+    });
+    setSaving(false);
+    setSettling(null);
+    toast({
+      title: 'Payment Received',
+      description: change > 0
+        ? `${settling.invoice_number} · Change ${settings.currency.symbol}${change.toFixed(2)}`
+        : `${settling.invoice_number} settled.`,
+    });
+  };
 
   return <div className="space-y-5">
     <div className="flex items-center justify-between gap-3">
@@ -63,9 +86,17 @@ const Takeaway = () => {
       const isPaid = order.status === 'paid';
       return <div key={order.id} className="rounded-2xl bg-card border border-border shadow-sm p-4">
         <div className="flex gap-3"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><CookingPot className="w-5 h-5" /></div><button onClick={() => navigate(`/orders/invoice/${order.invoice_number}`)} className="text-left flex-1 min-w-0"><div className="flex justify-between gap-3"><p className="font-bold text-sm">{order.invoice_number}</p><p className="font-bold text-sm">{settings.currency.symbol}{Number(order.total_amount).toFixed(2)}</p></div><p className="text-xs text-muted-foreground mt-1">{order.customer_name || 'Walk-in customer'} · {itemCount} item{itemCount === 1 ? '' : 's'} · {new Date(order.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p></button><ChevronRight className="w-4 h-4 text-muted-foreground mt-2" /></div>
-        <div className="mt-3 flex items-center justify-between"><span className={`capitalize px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[status] || STATUS_STYLE.pending}`}>{isPaid ? 'Paid' : status}</span>{!isPaid && <div className="flex gap-2">{status !== 'ready' && <Button variant="outline" className="h-8 text-xs" onClick={() => updateOrder(order, { fulfillment_status: status === 'pending' ? 'preparing' : 'ready' })}>{status === 'pending' ? 'Start' : 'Mark Ready'}</Button>}<Button className="h-8 text-xs" onClick={() => settle(order)}><CircleDollarSign className="w-3.5 h-3.5 mr-1" /> Settle</Button></div>}{isPaid && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}</div>
+        <div className="mt-3 flex items-center justify-between"><span className={`capitalize px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[status] || STATUS_STYLE.pending}`}>{isPaid ? 'Paid' : status}</span>{!isPaid && <div className="flex gap-2">{status !== 'ready' && <Button variant="outline" className="h-8 text-xs" onClick={() => updateOrder(order, { fulfillment_status: status === 'pending' ? 'preparing' : 'ready' })}>{status === 'pending' ? 'Start' : 'Mark Ready'}</Button>}<Button className="h-8 text-xs" onClick={() => setSettling(order)}><CircleDollarSign className="w-3.5 h-3.5 mr-1" /> Settle</Button></div>}{isPaid && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}</div>
       </div>;
     })}
+
+    <PaymentModal
+      open={Boolean(settling)}
+      onOpenChange={(open) => { if (!open) setSettling(null); }}
+      total={Number(settling?.total_amount || 0)}
+      onConfirm={confirmPayment}
+      busy={saving}
+    />
   </div>;
 };
 
