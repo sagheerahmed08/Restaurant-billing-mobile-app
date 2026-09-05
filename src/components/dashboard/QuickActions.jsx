@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UtensilsCrossed, ClipboardList, Grid2x2, BarChart3 } from 'lucide-react';
+import { UtensilsCrossed, ClipboardList, Users, BarChart3 } from 'lucide-react';
 
 const QuickActions = () => {
   const navigate = useNavigate();
@@ -19,10 +19,12 @@ const QuickActions = () => {
       onClick: () => navigate('/orders'),
     },
     {
-      icon: Grid2x2,
-      label: 'Table Management',
+      // Tables already has its own tab in the bottom nav; Customers has no
+      // other route in, so it earns the slot here.
+      icon: Users,
+      label: 'Customers',
       className: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
-      onClick: () => navigate('/tables'),
+      onClick: () => navigate('/customers'),
     },
     {
       icon: BarChart3,
