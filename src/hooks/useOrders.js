@@ -255,6 +255,53 @@ export const useTableOrder = (tableId, tableName) => {
     await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
   };
 
+  /*
+    Close an order without taking payment — a walk-out, a duplicate, a table
+    laid by mistake.
+
+    The row is marked cancelled rather than deleted: an order that existed and
+    was abandoned is a thing that happened, and the kitchen may already have
+    cooked against it. Every screen that shows live work filters on
+    status = 'open', so cancelling drops it out of the tables grid, the
+    takeaway queue and this table's own lookup without any of them needing to
+    know about it, while the day's history keeps the record.
+
+    The status guard makes a bill that someone else just settled unclosable,
+    rather than quietly discarding a completed sale.
+  */
+  const closeOrder = async () => {
+    if (!order) return false;
+    const { data, error } = await supabase
+      .from('orders')
+      .update({
+        status: 'cancelled',
+        fulfillment_status: 'cancelled',
+        closed_at: new Date().toISOString(),
+      })
+      .eq('id', order.id)
+      .eq('status', 'open')
+      .select('id');
+    if (error) {
+      toast({ title: 'Error', description: 'Failed to close the order: ' + error.message, variant: 'destructive' });
+      return false;
+    }
+    if ((data || []).length === 0) {
+      toast({
+        title: 'Already settled',
+        description: 'This bill was closed on another device.',
+        variant: 'destructive',
+      });
+      await fetchOrder();
+      return false;
+    }
+    if (tableId) {
+      await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
+    }
+    setOrder(null);
+    setItems([]);
+    return true;
+  };
+
   const settleOrder = async ({ paymentMethod, amountReceived, customerName, customerPhone, discountType, discountValue, taxRate }) => {
     if (!order) return null;
     try {
@@ -320,7 +367,7 @@ export const useTableOrder = (tableId, tableName) => {
     }
   };
 
-  return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest };
+  return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest, closeOrder };
 };
 
 /**

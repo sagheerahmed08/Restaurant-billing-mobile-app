@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShoppingCart, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
 import OrderItemsList from '@/components/tableorder/OrderItemsList';
@@ -24,6 +24,7 @@ const OrderWorkspace = ({
   total,
   onNext,
   nextLabel = 'Next: Payment',
+  onCloseOrder,
 }) => {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -55,13 +56,26 @@ const OrderWorkspace = ({
       </section>
 
       <section className="space-y-2">
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-bold">Order</h2>
-          {itemCount > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {itemCount} item{itemCount === 1 ? '' : 's'}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {itemCount > 0 && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {itemCount} item{itemCount === 1 ? '' : 's'}
+              </span>
+            )}
+            {/* Sits beside the count rather than next to Next: Payment — it is
+                the way out of the order, not a step through it. */}
+            {onCloseOrder && (
+              <Button
+                variant="ghost"
+                onClick={onCloseOrder}
+                className="h-8 px-2.5 text-xs rounded-lg text-destructive hover:text-destructive hover:bg-destructive/10"
+              >
+                <X className="w-3.5 h-3.5 mr-1" /> Close order
+              </Button>
+            )}
+          </div>
         </div>
 
         {items.length === 0 ? (

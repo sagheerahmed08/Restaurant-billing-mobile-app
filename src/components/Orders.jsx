@@ -9,7 +9,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useOrderList } from '@/hooks/useOrderList';
 import SearchInput from '@/components/shared/SearchInput';
 
-const FILTERS = ['All', 'Dine In', 'Take Away', 'Paid', 'Open'];
+const FILTERS = ['All', 'Dine In', 'Take Away', 'Paid', 'Open', 'Cancelled'];
 
 const RANGES = [
   { type: 'all', label: 'Any date' },

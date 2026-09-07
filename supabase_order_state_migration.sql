@@ -12,6 +12,7 @@
 --
 -- What stays allowed:
 --   * open -> paid                        settling a bill
+--   * open -> cancelled                   closing an order without charging
 --   * pending -> preparing -> ready -> completed, and any forward skip
 --     (settling jumps straight to completed from wherever the order was)
 --   * anything still in progress -> cancelled
@@ -19,6 +20,7 @@
 --
 -- What is refused:
 --   * paid -> open                        reopening a settled bill
+--   * cancelled -> open                   reviving an order closed without charge
 --   * completed or cancelled -> anything  both are final
 --   * ready -> preparing, and every other backwards step
 
@@ -54,6 +56,11 @@ begin
   if old.status = 'paid' and new.status is distinct from 'paid' then
     raise exception
       'Order % is already settled and cannot be reopened. Ask an owner to correct it.', label;
+  end if;
+
+  if old.status = 'cancelled' and new.status is distinct from 'cancelled' then
+    raise exception
+      'Order % was closed without charge and cannot be reopened. Start a new order.', label;
   end if;
 
   -- Kitchen state -----------------------------------------------------------

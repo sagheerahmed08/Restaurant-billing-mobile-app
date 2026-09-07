@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Bell, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useMenu } from '@/hooks/useMenu';
@@ -20,7 +24,8 @@ const TableOrder = () => {
   const { menuItems } = useMenu();
   const [tableName, setTableName] = useState('');
   const [tableStatus, setTableStatus] = useState(null);
-  const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest } = useTableOrder(tableId, tableName);
+  const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest, closeOrder } = useTableOrder(tableId, tableName);
+  const [confirmClose, setConfirmClose] = useState(false);
 
   const [step, setStep] = useState('order'); // 'order' | 'payment'
   const [customerName, setCustomerName] = useState('');
@@ -78,6 +83,15 @@ const TableOrder = () => {
     setTableStatus('bill_requested');
     await requestBill();
     toast({ title: 'Bill requested', description: `${tableName} is now waiting to settle.` });
+  };
+
+  const handleCloseOrder = async () => {
+    setConfirmClose(false);
+    const closed = await closeOrder();
+    if (closed) {
+      toast({ title: 'Order closed', description: `${tableName} is free again. Nothing was charged.` });
+      navigate('/tables');
+    }
   };
 
   const handleSettle = () => {
@@ -174,6 +188,7 @@ const TableOrder = () => {
           settings={settings}
           total={total}
           onNext={() => setStep('payment')}
+          onCloseOrder={order ? () => setConfirmClose(true) : undefined}
         />
       ) : (
         <PaymentWorkspace
@@ -199,6 +214,24 @@ const TableOrder = () => {
         onConfirm={handleConfirmPayment}
         busy={isSettling}
       />
+
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close {tableName} without charging?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {itemCount} item{itemCount === 1 ? '' : 's'} worth {settings.currency.symbol}{total.toFixed(2)} will
+              not be billed. The table is freed and the order is kept in history as cancelled.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCloseOrder} className="bg-red-600 hover:bg-red-700">
+              Close order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

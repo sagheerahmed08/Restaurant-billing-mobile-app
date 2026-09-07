@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronRight, CookingPot, Plus, CheckCircle2, CircleDollarSign, Clock, Bell,
+  ChevronRight, CookingPot, Plus, CheckCircle2, CircleDollarSign, Clock, Bell, X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useToast } from '@/components/ui/use-toast';
 import PaymentModal from '@/components/PaymentModal';
@@ -54,6 +58,7 @@ const Takeaway = () => {
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
   const [settling, setSettling] = useState(null);
+  const [closing, setClosing] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const fetchOrders = useCallback(async () => {
@@ -118,6 +123,18 @@ const Takeaway = () => {
     if (!next) return;
     const ok = await updateOrder(order, { fulfillment_status: next }, { requireOpen: true });
     if (ok) toast({ title: `Marked ${next}`, description: order.invoice_number });
+  };
+
+  // Same reasoning as the dine-in screen: cancelled, not deleted. The queue
+  // filters on status, so it leaves the counter without leaving the books.
+  const closeOrder = async (order) => {
+    setClosing(null);
+    const ok = await updateOrder(order, {
+      status: 'cancelled',
+      fulfillment_status: 'cancelled',
+      closed_at: new Date().toISOString(),
+    }, { requireOpen: true });
+    if (ok) toast({ title: 'Order closed', description: `${order.invoice_number} was not charged.` });
   };
 
   const confirmPayment = async ({ paymentMethod, amountReceived, change }) => {
@@ -232,6 +249,14 @@ const Takeaway = () => {
 
               {!isPaid && (
                 <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    aria-label={`Close ${order.invoice_number || 'order'} without charging`}
+                    className="h-9 w-9 p-0 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => setClosing(order)}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
                   {nextStep && (
                     <Button variant="outline" className="h-9 text-xs rounded-xl" onClick={() => advance(order)}>
                       <Bell className="w-3.5 h-3.5 mr-1" />
@@ -247,6 +272,24 @@ const Takeaway = () => {
           </div>
         );
       })}
+
+      <AlertDialog open={Boolean(closing)} onOpenChange={(open) => { if (!open) setClosing(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close {closing?.invoice_number} without charging?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {settings.currency.symbol}{Number(closing?.total_amount || 0).toFixed(2)} will not be billed.
+              The order leaves the queue and is kept in history as cancelled.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogAction onClick={() => closeOrder(closing)} className="bg-red-600 hover:bg-red-700">
+              Close order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <PaymentModal
         open={Boolean(settling)}

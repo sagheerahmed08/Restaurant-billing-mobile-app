@@ -19,6 +19,9 @@ const applyFilters = (query, { search, filter, range, customDate }) => {
   if (filter === 'Take Away') query = query.eq('order_type', 'takeaway');
   if (filter === 'Paid') query = query.eq('status', 'paid');
   if (filter === 'Open') query = query.eq('status', 'open');
+  // Orders closed without charge. They are out of every live view, so history
+  // is the only place left to look for one.
+  if (filter === 'Cancelled') query = query.eq('status', 'cancelled');
 
   const { startDate, endDate } = getStartAndEndDatesForFilter(range, { customDate });
   if (startDate && endDate) {
