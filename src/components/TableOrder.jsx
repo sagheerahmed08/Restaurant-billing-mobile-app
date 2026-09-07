@@ -144,8 +144,8 @@ const TableOrder = () => {
             <ReceiptText className="w-4 h-4 text-primary" />
             <h2 className="text-sm font-bold">Invoice Preview</h2>
           </div>
-          <div className="rounded-xl border border-border bg-neutral-100 dark:bg-neutral-800 p-3 max-h-[46vh] overflow-y-auto custom-scrollbar">
-            <div className="mx-auto w-fit shadow-sm">
+          <div className="rounded-xl border border-border bg-neutral-100 dark:bg-neutral-800 p-3 max-h-[46vh] overflow-y-auto custom-scrollbar flex justify-center">
+            <div className="w-full max-w-[80mm] shadow-sm">
               <Invoice
                 variant="compact"
                 items={settledInvoice.items}

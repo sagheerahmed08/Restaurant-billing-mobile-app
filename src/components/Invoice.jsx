@@ -17,7 +17,13 @@ const Invoice = React.forwardRef(({
   const full = variant !== 'compact';
 
   return (
-    <div ref={ref} className={`p-4 font-mono text-xs bg-white text-black w-[80mm]`}>
+    // The printed copy must stay exactly 80mm to match the thermal roll. The
+    // on-screen preview is a separate render, so it can shrink to fit a narrow
+    // phone instead of overflowing its container and looking left-aligned.
+    <div
+      ref={ref}
+      className={`p-4 font-mono text-xs bg-white text-black ${full ? 'w-[80mm]' : 'w-full max-w-[80mm] mx-auto'}`}
+    >
       {full && (
         <>
           <div className="text-center mb-3">
