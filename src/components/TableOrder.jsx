@@ -47,6 +47,17 @@ const TableOrder = () => {
   const taxAmount = taxableAmount * (settings.taxRate || 0);
   const total = taxableAmount + taxAmount;
 
+  const handleRequestBill = async () => {
+    if (items.length === 0) {
+      toast({ title: 'Nothing to bill', description: 'Add items to the order first.', variant: 'destructive' });
+      return;
+    }
+    await requestBill();
+    // The alert itself is derived from the table's status, so it reaches every
+    // terminal; this only confirms the tap to whoever pressed it.
+    toast({ title: 'Bill requested', description: `${tableName} is now waiting to settle.` });
+  };
+
   const handleSettle = () => {
     if (items.length === 0) {
       toast({ title: 'No Items', description: 'Add items to the order before settling.', variant: 'destructive' });
@@ -122,7 +133,7 @@ const TableOrder = () => {
           subtitle={itemCount === 0 ? 'No items in order' : `${itemCount} item${itemCount === 1 ? '' : 's'} in order`}
           onBack={() => navigate('/tables')}
           headerAction={(
-            <Button variant="outline" className="h-9 rounded-xl shrink-0" onClick={requestBill}>
+            <Button variant="outline" className="h-9 rounded-xl shrink-0" onClick={handleRequestBill}>
               <Bell className="w-4 h-4 mr-1.5" /> Request Bill
             </Button>
           )}
