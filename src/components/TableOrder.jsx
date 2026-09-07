@@ -143,18 +143,11 @@ const TableOrder = () => {
           <div className="flex items-center gap-2">
             <ReceiptText className="w-4 h-4 text-primary" />
             <h2 className="text-sm font-bold">Invoice Preview</h2>
-            <span className="text-xs text-muted-foreground ml-auto">as printed</span>
           </div>
-          {/*
-            The ref lives on this visible receipt rather than a hidden duplicate,
-            so the preview is literally the element that gets printed and the two
-            can't drift apart. Printing clones the node, so being on screen and
-            inside a scroll container doesn't affect the output.
-          */}
           <div className="rounded-xl border border-border bg-neutral-100 dark:bg-neutral-800 p-3 max-h-[46vh] overflow-y-auto custom-scrollbar">
             <div className="mx-auto w-fit shadow-sm">
               <Invoice
-                ref={invoiceRef}
+                variant="compact"
                 items={settledInvoice.items}
                 customerInfo={{ name: settledInvoice.customer_name, phone: settledInvoice.customer_phone }}
                 tableName={settledInvoice.table_name}
@@ -168,6 +161,27 @@ const TableOrder = () => {
             </div>
           </div>
         </section>
+
+        {/*
+          The printed copy keeps the shop header, GSTIN, return policy and
+          closing line that the preview omits, so what comes out of the printer
+          is still a complete invoice. Kept off screen rather than rendered
+          twice visibly.
+        */}
+        <div style={{ display: 'none' }} aria-hidden="true">
+          <Invoice
+            ref={invoiceRef}
+            items={settledInvoice.items}
+            customerInfo={{ name: settledInvoice.customer_name, phone: settledInvoice.customer_phone }}
+            tableName={settledInvoice.table_name}
+            subtotal={settledInvoice.subtotal}
+            discount={settledInvoice.discount_amount}
+            tax={settledInvoice.tax_amount}
+            total={settledInvoice.total_amount}
+            invoiceNumber={settledInvoice.invoice_number}
+            paymentMethod={settledInvoice.payment_method}
+          />
+        </div>
 
         <div className="space-y-2">
           <Button className="w-full h-12 rounded-xl text-base" onClick={handlePrint}>

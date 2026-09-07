@@ -1,30 +1,45 @@
 import React from 'react';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 
-const Invoice = React.forwardRef(({ items, customerInfo, tableName, subtotal, discount, tax, total, invoiceNumber, paymentMethod }, ref) => {
+/**
+ * `variant` "full" is the printed receipt and keeps the shop header, return
+ * policy and closing line — a bill without the shop name and GSTIN is not a
+ * valid invoice. "compact" is the on-screen preview, which drops those blocks
+ * because the person looking at it already knows which restaurant they are in
+ * and is checking the lines and the total.
+ */
+const Invoice = React.forwardRef(({
+  items, customerInfo, tableName, subtotal, discount, tax, total,
+  invoiceNumber, paymentMethod, variant = 'full',
+}, ref) => {
   const { settings } = useShopSettings();
   const shopAddressLines = settings.address?.split(', ') || [];
+  const full = variant !== 'compact';
 
   return (
     <div ref={ref} className={`p-4 font-mono text-xs bg-white text-black w-[80mm]`}>
-      <div className="text-center mb-3">
-        <h1 className="text-lg font-bold uppercase">{settings.shopName}</h1>
-        {shopAddressLines.map((line, index) => (
-          <p key={index}>{line}</p>
-        ))}
-        {settings.phone && <p>Phone: {settings.phone}</p>}
-        {settings.email && <p>Email: {settings.email}</p>}
-        {settings.gstNo && <p>GSTIN: {settings.gstNo}</p>}
-        {Object.entries(settings.customFields || {}).length > 0 && (
-          <div className="mb-2">
-            {Object.entries(settings.customFields).map(([key, value]) => (
-              <p key={key}>{key}: {value}</p>
+      {full && (
+        <>
+          <div className="text-center mb-3">
+            <h1 className="text-lg font-bold uppercase">{settings.shopName}</h1>
+            {shopAddressLines.map((line, index) => (
+              <p key={index}>{line}</p>
             ))}
+            {settings.phone && <p>Phone: {settings.phone}</p>}
+            {settings.email && <p>Email: {settings.email}</p>}
+            {settings.gstNo && <p>GSTIN: {settings.gstNo}</p>}
+            {Object.entries(settings.customFields || {}).length > 0 && (
+              <div className="mb-2">
+                {Object.entries(settings.customFields).map(([key, value]) => (
+                  <p key={key}>{key}: {value}</p>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      <hr className="my-2 border-black border-dashed" />
+          <hr className="my-2 border-black border-dashed" />
+        </>
+      )}
 
       <div className="mb-2">
         <p>Invoice No: {invoiceNumber}</p>
@@ -91,7 +106,7 @@ const Invoice = React.forwardRef(({ items, customerInfo, tableName, subtotal, di
         <p>Payment Method: {paymentMethod}</p>
       </div>
 
-      {settings.returnPolicy && (
+      {full && settings.returnPolicy && (
         <>
           <hr className="my-2 border-black border-dashed" />
           <p>Return Policy:</p>
@@ -101,9 +116,11 @@ const Invoice = React.forwardRef(({ items, customerInfo, tableName, subtotal, di
         </>
       )}
 
-      <div className="text-center mt-3">
-        <p>Thank you for dining with us!</p>
-      </div>
+      {full && (
+        <div className="text-center mt-3">
+          <p>Thank you for dining with us!</p>
+        </div>
+      )}
     </div>
   );
 });
