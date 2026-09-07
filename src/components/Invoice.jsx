@@ -72,11 +72,17 @@ const Invoice = React.forwardRef(({
       */}
       <table className="w-full mb-2 table-fixed">
         <thead>
+          {/*
+            Money columns get the width they actually need. At 15% of an 80mm
+            roll the Rate column is about 41px, but a price like ₹200.00 needs
+            roughly 50px in this mono face, so it spilled into the Total beside
+            it. The name column absorbs the difference and wraps instead.
+          */}
           <tr>
-            <th className="text-left w-[50%]">Item</th>
-            <th className="text-center w-[15%]">Qty</th>
-            <th className="text-right w-[15%]">Rate</th>
-            <th className="text-right w-[20%]">Total</th>
+            <th className="text-left w-[38%]">Item</th>
+            <th className="text-center w-[12%]">Qty</th>
+            <th className="text-right w-[24%]">Rate</th>
+            <th className="text-right w-[26%]">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -84,9 +90,9 @@ const Invoice = React.forwardRef(({
             <tr key={item.id}>
               {/* break-words so a name with no spaces still wraps in its column */}
               <td className="break-words pr-1 align-top">{item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}</td>
-              <td className="text-center align-top">{item.quantity}</td>
-              <td className="text-right align-top">{settings.currency.symbol}{item.unit_price.toFixed(2)}</td>
-              <td className="text-right align-top">{settings.currency.symbol}{item.total_price.toFixed(2)}</td>
+              <td className="text-center align-top whitespace-nowrap">{item.quantity}</td>
+              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{item.unit_price.toFixed(2)}</td>
+              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{item.total_price.toFixed(2)}</td>
             </tr>
           ))}
         </tbody>
