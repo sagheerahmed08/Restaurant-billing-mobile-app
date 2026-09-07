@@ -11,7 +11,7 @@ const PageHeader = ({ title, subtitle, actionLabel, onAction, actionIcon: Icon =
   <div className="flex items-start justify-between gap-3">
     <div className="min-w-0">
       <h1 className="text-[26px] font-bold tracking-tight">{title}</h1>
-      {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
+      {subtitle && <p className="text-sm text-muted-foreground leading-snug">{subtitle}</p>}
     </div>
     {actionLabel && (
       <Button onClick={onAction} className="h-10 rounded-xl shrink-0">

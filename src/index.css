@@ -169,6 +169,51 @@
     background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.18), transparent);
   }
 
+
+  /* Was referenced in five places but never defined, so every horizontal filter
+     row was showing a native scrollbar and reserving a strip of height for it. */
+  .no-scrollbar {
+    scrollbar-width: none;          /* Firefox */
+    -ms-overflow-style: none;       /* old Edge */
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  /* One definition for every horizontally scrolling pill row, so Tables, Menu,
+     Orders and Reports space them identically. The negative margin lets the row
+     bleed to the screen edge while its first and last pill stay aligned with
+     the page gutter - which is what tells you it scrolls. */
+  .scroll-row {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    overscroll-behavior-x: contain;
+  }
+  .scroll-row::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+  .scroll-row > * {
+    scroll-snap-align: start;
+  }
+
+  /* One visible focus style app-wide, in the brand blue, so keyboard users get
+     something intentional instead of the browser default. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
   /* Press feedback for anything touchable. Kept to a 2% dip: staff tap these
      hundreds of times a shift and anything larger reads as lag. */
   .press {

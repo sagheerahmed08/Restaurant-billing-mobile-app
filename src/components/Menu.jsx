@@ -140,7 +140,7 @@ const Menu = () => {
         inputClassName="h-11 rounded-xl bg-card"
       />
 
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="scroll-row">
         {categoryTabs.map((tab) => (
           <button
             key={tab.name}

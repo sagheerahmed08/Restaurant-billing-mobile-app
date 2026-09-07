@@ -54,7 +54,7 @@ const Orders = () => {
         inputClassName="h-11 rounded-xl bg-card"
       />
 
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="scroll-row">
         {FILTERS.map((name) => (
           <button
             key={name}
@@ -68,7 +68,7 @@ const Orders = () => {
         ))}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="scroll-row">
         {RANGES.map((option) => (
           <button
             key={option.type}

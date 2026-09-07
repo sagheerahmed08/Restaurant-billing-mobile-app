@@ -75,7 +75,7 @@ const Reports = () => {
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="scroll-row">
         {RANGES.map((option) => (
           <button
             key={option.type}

@@ -8,7 +8,7 @@ import React from 'react';
  * is worse than no filter, because it silently lies about what is on screen.
  */
 const FilterPills = ({ options, value, onChange, ariaLabel }) => (
-  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist" aria-label={ariaLabel}>
+  <div className="scroll-row" role="tablist" aria-label={ariaLabel}>
     {options.map((option) => {
       const active = value === option.value;
       return (
