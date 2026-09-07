@@ -284,7 +284,12 @@ export const useTableOrder = (tableId, tableName) => {
         fulfillment_status: 'completed',
       };
 
-      const settle = (body) => supabase.from('orders').update(body).eq('id', order.id).select().single();
+      // The status guard rides along in the update itself, so two terminals
+      // settling the same table can't both succeed: the second matches no row
+      // instead of overwriting the first cashier's payment record. maybeSingle
+      // is what makes "no row" a null rather than an error.
+      const settle = (body) => supabase
+        .from('orders').update(body).eq('id', order.id).eq('status', 'open').select().maybeSingle();
 
       let { data: settled, error } = await settle(payload);
       if (error && isMissingColumn(error)) {
@@ -294,6 +299,15 @@ export const useTableOrder = (tableId, tableName) => {
         ({ data: settled, error } = await settle(legacy));
       }
       if (error) throw error;
+      if (!settled) {
+        toast({
+          title: 'Already settled',
+          description: 'This bill was closed on another device. Reloading it now.',
+          variant: 'destructive',
+        });
+        await fetchOrder();
+        return null;
+      }
 
       await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
 

@@ -15,6 +15,19 @@ import StatusBadge from '@/components/shared/StatusBadge';
 // Kitchen states, in the order an order moves through them.
 const FLOW = ['pending', 'preparing', 'ready'];
 
+/**
+ * The stage after `current`, or null when there isn't one.
+ *
+ * Anything outside the kitchen flow — completed, cancelled, whatever a later
+ * migration adds — has no next stage. Reading FLOW[indexOf(x) + 1] directly
+ * turns a -1 miss into FLOW[0], which quietly walks a finished order back to
+ * the start of the queue.
+ */
+const nextStage = (current) => {
+  const index = FLOW.indexOf(current);
+  return index === -1 ? null : FLOW[index + 1] || null;
+};
+
 const STATUS_STYLE = {
   pending: 'bg-slate-100 text-slate-600 dark:bg-slate-700/50 dark:text-slate-300',
   preparing: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
@@ -69,10 +82,29 @@ const Takeaway = () => {
   const completed = useMemo(() => orders.filter((order) => order.status === 'paid'), [orders]);
   const visible = tab === 'active' ? active : completed;
 
-  const updateOrder = async (order, changes) => {
-    const { error: updateError } = await supabase.from('orders').update(changes).eq('id', order.id);
+  /*
+    `requireOpen` makes the write conditional on the order still being open, in
+    the same statement that performs it. A queue that is a few seconds stale is
+    normal on a busy counter, so without it a second tap — or a second terminal
+    — settles a bill that is already paid, overwriting the first cashier's
+    record of what was taken and from which tender.
+  */
+  const updateOrder = async (order, changes, { requireOpen = false } = {}) => {
+    let query = supabase.from('orders').update(changes).eq('id', order.id);
+    if (requireOpen) query = query.eq('status', 'open');
+
+    const { data, error: updateError } = await query.select('id');
     if (updateError) {
       toast({ title: 'Update failed', description: updateError.message, variant: 'destructive' });
+      return false;
+    }
+    if (requireOpen && (data || []).length === 0) {
+      toast({
+        title: 'Already settled',
+        description: `${order.invoice_number} was closed on another device.`,
+        variant: 'destructive',
+      });
+      await fetchOrders();
       return false;
     }
     await fetchOrders();
@@ -82,10 +114,9 @@ const Takeaway = () => {
   // Only ever step forward through the kitchen flow — an order that is ready
   // shouldn't be able to slide back to pending by a mistaken tap.
   const advance = async (order) => {
-    const current = order.fulfillment_status || 'pending';
-    const next = FLOW[FLOW.indexOf(current) + 1];
+    const next = nextStage(order.fulfillment_status || 'pending');
     if (!next) return;
-    const ok = await updateOrder(order, { fulfillment_status: next });
+    const ok = await updateOrder(order, { fulfillment_status: next }, { requireOpen: true });
     if (ok) toast({ title: `Marked ${next}`, description: order.invoice_number });
   };
 
@@ -98,7 +129,7 @@ const Takeaway = () => {
       payment_method: paymentMethod,
       amount_received: amountReceived,
       closed_at: new Date().toISOString(),
-    });
+    }, { requireOpen: true });
     setSaving(false);
     if (!ok) return;
     const invoice = settling.invoice_number;
@@ -163,7 +194,7 @@ const Takeaway = () => {
         const itemCount = order.order_items?.[0]?.count || 0;
         const status = order.fulfillment_status || 'pending';
         const isPaid = order.status === 'paid';
-        const nextStep = FLOW[FLOW.indexOf(status) + 1];
+        const nextStep = nextStage(status);
 
         return (
           <div key={order.id} className="rounded-2xl bg-card border border-border shadow-sm p-4 space-y-3">
