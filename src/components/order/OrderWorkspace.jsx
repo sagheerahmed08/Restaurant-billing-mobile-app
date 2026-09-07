@@ -48,8 +48,9 @@ const OrderWorkspace = ({
         {headerAction}
       </header>
 
-      <section className="space-y-2">
-        <h2 className="text-base font-bold">Add Items</h2>
+      {/* No heading here: the search field and item grid are self-evident, and
+          the row it occupied is better spent on the menu. */}
+      <section aria-label="Add items">
         <MenuItemPicker menuItems={menuItems} onAdd={onAddItem} settings={settings} />
       </section>
 
