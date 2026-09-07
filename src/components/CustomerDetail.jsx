@@ -3,10 +3,11 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
-import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import Invoice from '@/components/Invoice';
 import { useAppPrint } from '@/lib/print';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import BackButton from '@/components/shared/BackButton';
 import CustomerInfoCard from '@/components/customer_detail/CustomerInfoCard';
 import CustomerEditModal from '@/components/customer_detail/CustomerEditModal';
 import PurchaseHistory from '@/components/customer_detail/PurchaseHistory';
@@ -108,24 +109,35 @@ const CustomerDetail = () => {
   };
 
   if (loading) {
-    return <div className="text-center py-10">Loading customer details...</div>;
+    return (
+      <div className="space-y-3">
+        {[1, 2, 3].map((n) => <div key={n} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
+      </div>
+    );
   }
 
   if (!customer) {
-    return <div className="text-center py-10">Customer not found.</div>;
+    return (
+      <div className="rounded-2xl bg-card border border-border p-10 text-center max-w-lg mx-auto">
+        <p className="font-semibold">Customer not found</p>
+        <p className="text-sm text-muted-foreground mt-1">They may have been deleted.</p>
+        <Link to="/customers"><Button variant="outline" className="mt-4">Back to Customers</Button></Link>
+      </div>
+    );
   }
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-8"
+      className="space-y-4"
     >
-      <div className="flex justify-between items-center">
-        <Link to="/customers" className="flex items-center text-primary hover:underline">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Customers
-        </Link>
+      <div className="flex items-center gap-3">
+        <BackButton fallback="/customers" label="Back to customers" />
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-bold tracking-tight truncate">Customer</h1>
+          <p className="text-sm text-muted-foreground truncate">Profile and order history</p>
+        </div>
       </div>
 
       {isEditingCustomer && customer && (
@@ -140,6 +152,8 @@ const CustomerDetail = () => {
         customer={customer}
         settings={settings}
         onEdit={() => setIsEditingCustomer(true)}
+        orderCount={orders.length}
+        totalSpent={orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0)}
       />
 
       <PurchaseHistory
