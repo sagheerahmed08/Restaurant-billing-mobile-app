@@ -191,12 +191,28 @@ const Tables = () => {
                     <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
                       {style.label}
                     </span>
-                    {table.openOrder && (
-                      <p className="mt-1.5 text-sm font-bold tabular-nums flex items-center gap-1">
-                        <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
-                        {settings.currency.symbol}{Number(table.openOrder.total_amount || 0).toFixed(2)}
-                      </p>
-                    )}
+                    {table.openOrder && (() => {
+                      // Running total including tax, so the card agrees with the
+                      // figure on the order screen. A discount is only applied at
+                      // settlement, so this is an estimate until then.
+                      const sub = Number(table.openOrder.subtotal || 0);
+                      const live = sub * (1 + Number(settings.taxRate || 0));
+                      // Sum quantities: two of one dish is two items, not one line.
+                      const lines = (table.openOrder.order_items || []).reduce((n, i) => n + (i.quantity || 0), 0);
+                      return (
+                        <div className="mt-1.5">
+                          <p className="text-sm font-bold tabular-nums flex items-center gap-1">
+                            <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
+                            {settings.currency.symbol}{live.toFixed(2)}
+                          </p>
+                          {lines > 0 && (
+                            <p className="text-[10px] text-muted-foreground">
+                              {lines} item{lines === 1 ? '' : 's'} · running
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </motion.button>
               );

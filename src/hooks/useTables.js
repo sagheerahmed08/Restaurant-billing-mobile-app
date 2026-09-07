@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -7,12 +7,23 @@ export const useTables = () => {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
+  // Skeletons are for the first load only. Live updates refetch constantly on a
+  // busy floor, and flipping back to loading each time made the whole grid
+  // flash out from under staff who were reading it.
+  const hasLoaded = useRef(false);
+
   const fetchTables = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       const [tablesRes, openOrdersRes] = await Promise.all([
         supabase.from('restaurant_tables').select('*').order('name', { ascending: true }),
-        supabase.from('orders').select('id, table_id, total_amount, created_at').eq('status', 'open'),
+        // subtotal, not total_amount: total_amount is only written when the bill is
+        // settled, so a running order reports it as 0. subtotal is rewritten on
+        // every add, quantity change and removal, so it is the live figure.
+        supabase
+          .from('orders')
+          .select('id, table_id, subtotal, total_amount, created_at, order_items(quantity)')
+          .eq('status', 'open'),
       ]);
       if (tablesRes.error) throw tablesRes.error;
       if (openOrdersRes.error) throw openOrdersRes.error;
@@ -25,6 +36,7 @@ export const useTables = () => {
       toast({ title: 'Error', description: 'Failed to load tables: ' + error.message, variant: 'destructive' });
       setTables([]);
     } finally {
+      hasLoaded.current = true;
       setLoading(false);
     }
   }, [toast]);
