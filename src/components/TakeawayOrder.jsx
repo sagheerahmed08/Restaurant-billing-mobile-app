@@ -6,8 +6,8 @@ import { useMenu } from '@/hooks/useMenu';
 import { useTakeawayOrder } from '@/hooks/useOrders';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useToast } from '@/components/ui/use-toast';
-import SettlePanel from '@/components/tableorder/SettlePanel';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
+import PaymentWorkspace from '@/components/order/PaymentWorkspace';
 import PaymentModal from '@/components/PaymentModal';
 
 // Same menu item at a different variant is a separate line, matching how the
@@ -128,27 +128,22 @@ const TakeawayOrder = () => {
           onNext={() => setStep('payment')}
         />
       ) : (
-        <div className={`max-w-lg mx-auto ${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6`}>
-          <div className="flex items-center gap-2 mb-4">
-            <Button variant="ghost" size="icon" onClick={() => setStep('order')} aria-label="Back to order">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <h2 className="text-lg font-bold">Customer &amp; Payment</h2>
-          </div>
-          <SettlePanel
-            customerName={customerName} setCustomerName={setCustomerName}
-            customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}
-            discountType={discountType} setDiscountType={setDiscountType}
-            discountValue={discountValue} setDiscountValue={setDiscountValue}
-            subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount}
-            taxRate={settings.taxRate || 0} total={total}
-            settings={settings}
-            onSettle={() => setShowPayment(true)}
-            disabled={saving}
-            secondaryLabel="Send to Kitchen (pay later)"
-            onSecondary={sendToKitchen}
-          />
-        </div>
+        <PaymentWorkspace
+          title="Payment"
+          subtitle={`Take Away · ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+          onBack={() => setStep('order')}
+          customerName={customerName} setCustomerName={setCustomerName}
+          customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}
+          discountType={discountType} setDiscountType={setDiscountType}
+          discountValue={discountValue} setDiscountValue={setDiscountValue}
+          subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount}
+          taxRate={settings.taxRate || 0} total={total}
+          settings={settings}
+          onSettle={() => setShowPayment(true)}
+          disabled={saving}
+          secondaryLabel="Send to Kitchen (pay later)"
+          onSecondary={sendToKitchen}
+        />
       )}
 
       <PaymentModal

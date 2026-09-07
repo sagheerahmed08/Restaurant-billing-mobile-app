@@ -11,8 +11,8 @@ import { useAppPrint } from '@/lib/print';
 import { sendWhatsAppBill } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
 import Invoice from '@/components/Invoice';
-import SettlePanel from '@/components/tableorder/SettlePanel';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
+import PaymentWorkspace from '@/components/order/PaymentWorkspace';
 import PaymentModal from '@/components/PaymentModal';
 
 const TableOrder = () => {
@@ -184,24 +184,20 @@ const TableOrder = () => {
           onNext={() => setStep('payment')}
         />
       ) : (
-        <div className={`max-w-lg mx-auto ${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6`}>
-          <div className="flex items-center gap-2 mb-4">
-            <Button variant="ghost" size="icon" onClick={() => setStep('order')} aria-label="Back to order">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <h2 className="text-lg font-bold">Customer &amp; Payment</h2>
-          </div>
-          <SettlePanel
-            customerName={customerName} setCustomerName={setCustomerName}
-            customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}
-            discountType={discountType} setDiscountType={setDiscountType}
-            discountValue={discountValue} setDiscountValue={setDiscountValue}
-            subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount} taxRate={settings.taxRate || 0} total={total}
-            settings={settings}
-            onSettle={handleSettle}
-            disabled={isSettling}
-          />
-        </div>
+        <PaymentWorkspace
+          title="Payment"
+          subtitle={`${tableName || 'Table'} · ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+          onBack={() => setStep('order')}
+          customerName={customerName} setCustomerName={setCustomerName}
+          customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}
+          discountType={discountType} setDiscountType={setDiscountType}
+          discountValue={discountValue} setDiscountValue={setDiscountValue}
+          subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount}
+          taxRate={settings.taxRate || 0} total={total}
+          settings={settings}
+          onSettle={handleSettle}
+          disabled={isSettling}
+        />
       )}
 
       <PaymentModal
