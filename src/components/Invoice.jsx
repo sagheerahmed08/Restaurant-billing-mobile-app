@@ -20,6 +20,13 @@ const Invoice = React.forwardRef(({
   // The printed copy follows this terminal's paper and type size; the on-screen
   // preview stays fluid so it fits a phone whatever the printer is set to.
   const { width, font } = paperClasses(printer.paperSize, printer.fontScale);
+  // 58mm leaves roughly 187px of printable width. Four columns cannot fit that:
+  // the money columns collide and item names shred into one word per line. Narrow
+  // paper gets a stacked row per item instead, which is how thermal receipts are
+  // normally laid out at this size.
+  const narrow = printer.paperSize === '58mm';
+  // Preview mirrors the chosen paper so what's on screen matches what prints.
+  const previewWidth = { '58mm': 'max-w-[58mm]', a4: 'max-w-[210mm]' }[printer.paperSize] || 'max-w-[80mm]';
 
   return (
     // The printed copy must stay exactly 80mm to match the thermal roll. The
@@ -27,7 +34,7 @@ const Invoice = React.forwardRef(({
     // phone instead of overflowing its container and looking left-aligned.
     <div
       ref={ref}
-      className={`p-4 font-mono bg-white text-black ${font} ${full ? width : 'w-full max-w-[80mm] mx-auto'}`}
+      className={`${narrow ? 'p-2' : 'p-4'} font-mono bg-white text-black ${font} ${full ? width : `w-full ${previewWidth} mx-auto`}`}
     >
       {full && (
         <>
@@ -70,12 +77,31 @@ const Invoice = React.forwardRef(({
 
       <hr className="my-2 border-black border-dashed" />
 
-      {/*
-        table-fixed keeps the columns at these widths whatever the item names
-        are. Without it a single long unbroken name stretches the table past
-        the 80mm roll, pushing Rate and Total off the paper.
-      */}
-      <table className="w-full mb-2 table-fixed">
+      {narrow ? (
+        // Name on its own line, then quantity x rate on the left with the line
+        // total on the right - no column can be squeezed out.
+        <div className="mb-2 space-y-1">
+          {items.map((item) => (
+            <div key={item.id}>
+              <p className="[overflow-wrap:anywhere]">
+                {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
+              </p>
+              <div className="flex justify-between gap-2">
+                <span className="whitespace-nowrap">
+                  {item.quantity} x {settings.currency.symbol}{item.unit_price.toFixed(2)}
+                </span>
+                <span className="whitespace-nowrap">
+                  {settings.currency.symbol}{item.total_price.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        // table-fixed keeps the columns at these widths whatever the item names
+        // are. Without it a single long unbroken name stretches the table past
+        // the roll, pushing Rate and Total off the paper.
+        <table className="w-full mb-2 table-fixed">
         <thead>
           {/*
             Money columns get the width they actually need. At 15% of an 80mm
@@ -102,6 +128,7 @@ const Invoice = React.forwardRef(({
           ))}
         </tbody>
       </table>
+      )}
 
       <hr className="my-2 border-black border-dashed" />
 
