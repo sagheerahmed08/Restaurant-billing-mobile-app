@@ -11,9 +11,8 @@ import { useAppPrint } from '@/lib/print';
 import { sendWhatsAppBill } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
 import Invoice from '@/components/Invoice';
-import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
-import OrderItemsList from '@/components/tableorder/OrderItemsList';
 import SettlePanel from '@/components/tableorder/SettlePanel';
+import OrderWorkspace from '@/components/order/OrderWorkspace';
 import PaymentModal from '@/components/PaymentModal';
 
 const TableOrder = () => {
@@ -161,61 +160,37 @@ const TableOrder = () => {
     );
   }
 
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => (step === 'payment' ? setStep('order') : navigate('/tables'))}
-            aria-label={step === 'payment' ? 'Back to order' : 'Back to tables'}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold">{tableName || 'Table'}</h1>
-            <p className="text-sm text-muted-foreground">
-              {step === 'payment' ? 'Payment' : (items.length === 0 ? 'No items yet' : `${items.length} item${items.length > 1 ? 's' : ''} in order`)}
-            </p>
-          </div>
-        </div>
-        {step === 'order' && (
-          <Button variant="outline" onClick={requestBill}>
-            <Bell className="w-4 h-4 mr-2" /> Request Bill
-          </Button>
-        )}
-      </div>
-
       {step === 'order' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <div className={`${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-5`}>
-              <h2 className="text-lg font-bold mb-4">Add Items</h2>
-              <MenuItemPicker menuItems={menuItems} onAdd={addItem} settings={settings} />
-            </div>
-          </div>
-
-          <div className={`${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6 space-y-4`}>
-            <h2 className="text-lg font-bold">Order</h2>
-            {items.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <ShoppingCart className="w-10 h-10 mx-auto mb-3 opacity-40" />
-                <p>No items yet</p>
-              </div>
-            ) : (
-              <>
-                <OrderItemsList items={items} updateItemQuantity={updateItemQuantity} removeItem={removeItem} settings={settings} />
-                <Button className="w-full" size="lg" onClick={() => setStep('payment')}>
-                  Next: Payment <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+        <OrderWorkspace
+          title={tableName || 'Table'}
+          subtitle={itemCount === 0 ? 'No items in order' : `${itemCount} item${itemCount === 1 ? '' : 's'} in order`}
+          onBack={() => navigate('/tables')}
+          headerAction={(
+            <Button variant="outline" className="h-9 rounded-xl shrink-0" onClick={requestBill}>
+              <Bell className="w-4 h-4 mr-1.5" /> Request Bill
+            </Button>
+          )}
+          menuItems={menuItems}
+          onAddItem={addItem}
+          items={items}
+          updateItemQuantity={updateItemQuantity}
+          removeItem={removeItem}
+          settings={settings}
+          total={total}
+          onNext={() => setStep('payment')}
+        />
       ) : (
         <div className={`max-w-lg mx-auto ${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-6`}>
-          <h2 className="text-lg font-bold mb-4">Customer & Payment</h2>
+          <div className="flex items-center gap-2 mb-4">
+            <Button variant="ghost" size="icon" onClick={() => setStep('order')} aria-label="Back to order">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <h2 className="text-lg font-bold">Customer &amp; Payment</h2>
+          </div>
           <SettlePanel
             customerName={customerName} setCustomerName={setCustomerName}
             customerPhone={customerPhone} setCustomerPhone={setCustomerPhone}

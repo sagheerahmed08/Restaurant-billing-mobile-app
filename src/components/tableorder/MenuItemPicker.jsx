@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { PlusCircle, UtensilsCrossed } from 'lucide-react';
+import { Plus, UtensilsCrossed, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -10,11 +9,19 @@ import FilterPills from '@/components/shared/FilterPills';
 
 const UNCATEGORISED = '__other__';
 
+// The menu shows exactly four rows. Sizing it in px from the card height rather
+// than a viewport fraction keeps that true on any screen: a vh value that fits
+// four rows on a phone shows five on a laptop and two on a short window.
+const CARD_H = 68;
+const ROW_GAP = 12;
+const GRID_H = CARD_H * 4 + ROW_GAP * 3; // 308px
+
 const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [pendingItem, setPendingItem] = useState(null);
   const [selectedVariantName, setSelectedVariantName] = useState('');
+  const [justAdded, setJustAdded] = useState(null);
 
   const availableItems = useMemo(
     () => menuItems.filter((item) => item.is_available),
@@ -55,27 +62,39 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
     });
   }, [availableItems, category, searchQuery]);
 
+  // Brief highlight on the card instead of a toast per tap: adding six items
+  // shouldn't mean dismissing six notifications.
+  const flash = (id) => {
+    setJustAdded(id);
+    setTimeout(() => setJustAdded((current) => (current === id ? null : current)), 260);
+  };
+
   const handleItemClick = (item) => {
     if (item.menu_item_variants && item.menu_item_variants.length > 0) {
       setPendingItem(item);
       setSelectedVariantName(item.menu_item_variants[0].name);
     } else {
       onAdd(item, null);
+      flash(item.id);
     }
   };
 
   const confirmVariant = () => {
     const variant = pendingItem.menu_item_variants.find((v) => v.name === selectedVariantName);
     onAdd(pendingItem, variant);
+    flash(pendingItem.id);
     setPendingItem(null);
   };
 
+  const isFiltered = searchQuery.trim() || category !== 'all';
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <SearchInput
         value={searchQuery}
         onChange={setSearchQuery}
         placeholder="Search menu..."
+        inputClassName="h-10 rounded-xl bg-card"
       />
 
       {categoryOptions.length > 2 && (
@@ -88,14 +107,19 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
       )}
 
       {filteredItems.length === 0 ? (
-        // Same fixed height as the grid, so a search that matches nothing
-        // doesn't shift the order summary up and then back down again.
-        <div className="h-[38vh] min-h-[13rem] flex flex-col items-center justify-center text-center text-muted-foreground">
-          <UtensilsCrossed className="w-12 h-12 mx-auto mb-3 opacity-40" />
-          <p>No matching menu items.</p>
-          {(searchQuery || category !== 'all') && (
+        // Matches the grid height so filtering to nothing doesn't shift the
+        // order section up and back down again.
+        <div
+          className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-xl border border-border/60 bg-card/40"
+          style={{ height: GRID_H }}
+        >
+          <SearchX className="w-9 h-9 mb-2 opacity-40" />
+          <p className="text-sm font-medium">No menu items found</p>
+          <p className="text-xs mt-0.5">Try a different search term.</p>
+          {isFiltered && (
             <Button
               variant="outline"
+              size="sm"
               className="mt-3"
               onClick={() => { setSearchQuery(''); setCategory('all'); }}
             >
@@ -104,37 +128,42 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
           )}
         </div>
       ) : (
-        // The menu scrolls inside a fixed frame instead of growing with the
-        // item count, so the order summary underneath keeps its place on the
-        // screen however large the menu gets. Search and the category row sit
-        // outside the frame and stay put while the items scroll.
-        <div className="h-[38vh] min-h-[13rem] overflow-y-auto overscroll-contain custom-scrollbar -mx-1 px-1 py-0.5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div
+          className="overflow-y-auto overscroll-contain custom-scrollbar pr-1.5"
+          style={{ height: GRID_H }}
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: ROW_GAP }}>
             {filteredItems.map((item) => {
-            const displayPrice = item.menu_item_variants?.length > 0
-              ? `${settings.currency.symbol}${Math.min(...item.menu_item_variants.map((v) => v.price)).toFixed(2)}+`
-              : `${settings.currency.symbol}${item.price.toFixed(2)}`;
-            return (
-              <motion.button
-                key={item.id}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleItemClick(item)}
-                className={`text-left p-3 rounded-lg border transition-all ${settings.darkMode ? 'border-gray-700 hover:bg-gray-700/50' : 'border-gray-200 hover:bg-gray-100/70'}`}
-              >
-                <p className={`font-medium truncate ${settings.darkMode ? 'text-gray-100' : 'text-gray-800'}`}>{item.name}</p>
-                <div className="flex items-center justify-between mt-1">
-                  <span className={`text-sm font-semibold ${settings.darkMode ? 'text-primary-foreground' : 'text-primary'}`}>{displayPrice}</span>
-                  <PlusCircle className="w-4 h-4 text-primary" />
-                </div>
-              </motion.button>
-            );
+              const variants = item.menu_item_variants || [];
+              const price = variants.length > 0
+                ? `${settings.currency.symbol}${Math.min(...variants.map((v) => v.price)).toFixed(2)}+`
+                : `${settings.currency.symbol}${Number(item.price).toFixed(2)}`;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleItemClick(item)}
+                  aria-label={`Add ${item.name}`}
+                  style={{ height: CARD_H }}
+                  className={`text-left rounded-xl border bg-card px-2.5 py-2 flex flex-col justify-between transition-colors active:scale-[.98] ${
+                    justAdded === item.id ? 'border-primary bg-primary/10' : 'border-border'
+                  }`}
+                >
+                  <p className="font-medium text-sm leading-tight truncate">{item.name}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm font-semibold text-primary tabular-nums truncate">{price}</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                      <Plus className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </button>
+              );
             })}
           </div>
         </div>
       )}
 
       <Dialog open={!!pendingItem} onOpenChange={(open) => !open && setPendingItem(null)}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[400px] rounded-2xl">
           <DialogHeader>
             <DialogTitle>Select Variant for {pendingItem?.name}</DialogTitle>
           </DialogHeader>
@@ -144,15 +173,17 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
                 <Label
                   key={v.name}
                   htmlFor={`variant-${v.name}`}
-                  className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all
-                    ${settings.darkMode ? 'border-gray-700 hover:bg-gray-700/50' : 'border-gray-200 hover:bg-gray-100/70'}
-                    ${selectedVariantName === v.name ? (settings.darkMode ? 'bg-gray-700 border-primary ring-1 ring-primary' : 'bg-primary/10 border-primary ring-1 ring-primary') : ''}`}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors min-h-[44px] ${
+                    selectedVariantName === v.name
+                      ? 'bg-primary/10 border-primary ring-1 ring-primary'
+                      : 'border-border hover:bg-muted/50'
+                  }`}
                 >
                   <div className="flex items-center space-x-3">
                     <RadioGroupItem value={v.name} id={`variant-${v.name}`} className="sr-only" />
                     <span className="font-medium">{v.name}</span>
                   </div>
-                  <span className="text-sm">{settings.currency.symbol}{v.price.toFixed(2)}</span>
+                  <span className="text-sm tabular-nums">{settings.currency.symbol}{Number(v.price).toFixed(2)}</span>
                 </Label>
               ))}
             </RadioGroup>
