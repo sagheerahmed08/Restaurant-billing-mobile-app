@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
 import BackButton from '@/components/shared/BackButton';
+import StatusBadge from '@/components/shared/StatusBadge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -142,9 +143,10 @@ const Orders = () => {
               </p>
             </div>
             <div className="flex flex-col items-end gap-1 shrink-0">
-              <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                {isPaid ? 'Paid' : (order.fulfillment_status || 'Open')}
-              </span>
+              <StatusBadge
+                status={isPaid ? 'paid' : (order.fulfillment_status || 'open')}
+                label={isPaid ? 'Paid' : undefined}
+              />
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </div>
           </button>

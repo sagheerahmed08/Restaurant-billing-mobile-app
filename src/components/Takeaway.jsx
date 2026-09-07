@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/use-toast';
 import PaymentModal from '@/components/PaymentModal';
 import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
+import StatusBadge from '@/components/shared/StatusBadge';
 
 // Kitchen states, in the order an order moves through them.
 const FLOW = ['pending', 'preparing', 'ready'];
@@ -196,9 +197,7 @@ const Takeaway = () => {
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className={`capitalize px-2.5 py-1 rounded-full text-[11px] font-bold ${STATUS_STYLE[status] || STATUS_STYLE.pending}`}>
-                {isPaid ? 'Paid' : status}
-              </span>
+              <StatusBadge status={isPaid ? 'paid' : status} label={isPaid ? 'Paid' : undefined} dot />
 
               {!isPaid && (
                 <div className="flex gap-2">

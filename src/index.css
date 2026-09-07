@@ -5,12 +5,19 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%; 
-    --foreground: 222.2 84% 4.9%; 
+    /* Liquid Glass, light. The ground is a faintly tinted off-white so the
+       translucent surfaces above it have something to refract. */
+    --background: 213 33% 97%;
+    --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
+    /* Opacity of glass surfaces. Kept high enough that dense data - invoices,
+       reports - stays readable; glass must not cost legibility at a counter. */
+    --glass-surface: 0.72;
+    --glass-strong: 0.88;
+    --glass-blur: 20px;
     --primary: 221.2 83.2% 53.3%; /* Default Blue */
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
@@ -21,8 +28,8 @@
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
     --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
   }
@@ -45,12 +52,17 @@
   }
  
   .dark {
-    --background: 224 71.4% 4.1%; 
-    --foreground: 210 20% 98%; 
-    --card: 224 71.4% 4.1%;
+    /* Deep charcoal rather than inverted white, with surfaces that read as lit
+       glass sitting on it. */
+    --background: 220 24% 6%;
+    --foreground: 210 20% 98%;
+    --card: 217 30% 16%;
     --card-foreground: 210 20% 98%;
-    --popover: 224 71.4% 4.1%;
+    --popover: 217 30% 14%;
     --popover-foreground: 210 20% 98%;
+    --glass-surface: 0.55;
+    --glass-strong: 0.8;
+    --glass-blur: 22px;
     --primary: 217.2 91.2% 59.8%; /* Default Dark Blue */
     --primary-foreground: 210 20% 98%;
     --secondary: 215 27.9% 16.9%;
@@ -61,8 +73,8 @@
     --accent-foreground: 210 20% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 20% 98%;
-    --border: 215 27.9% 16.9%;
-    --input: 215 27.9% 16.9%;
+    --border: 213 20% 34%;
+    --input: 213 20% 34%;
     --ring: 217.2 91.2% 59.8%;
   }
 
@@ -90,10 +102,80 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', sans-serif; 
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    /* Two very faint tints fixed behind the app. They give the translucent
+       surfaces something to refract instead of flat white, which is what makes
+       the glass read as glass. Deliberately weak - this is a POS, not a
+       showcase, and the background must never compete with the data. */
+    background-image:
+      radial-gradient(60rem 40rem at 12% -8%, hsl(221 83% 53% / 0.07), transparent 60%),
+      radial-gradient(50rem 36rem at 108% 8%, hsl(268 70% 58% / 0.06), transparent 60%);
+    background-attachment: fixed;
   }
   body, .bg-background, .text-foreground, .bg-card, .text-card-foreground, .border-border, .neumorphism, .glass-morphism {
     transition: background-color 0.3s ease-in-out, color 0.3s ease-in-out, border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+  }
+}
+
+@layer components {
+  /*
+    The whole app already renders surfaces with `bg-card border border-border`,
+    so the Liquid Glass treatment is applied here, once, rather than by editing
+    every screen. Anything using bg-card becomes glass automatically.
+  */
+  /* Doubled class on purpose. Tailwind bakes the alpha into .bg-card at build
+     time, so setting --tw-bg-opacity does nothing, and a single-class rule here
+     would lose to the generated utility anyway. .bg-card.bg-card outranks it
+     without depending on stylesheet order. */
+  .bg-card.bg-card {
+    background-color: hsl(var(--card) / var(--glass-surface));
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    box-shadow:
+      0 1px 2px hsl(220 40% 20% / 0.04),
+      0 8px 24px -12px hsl(220 40% 20% / 0.12);
+  }
+
+  /* Menus, dialogs and the nav sit above content, so they are more opaque -
+     text over a moving background underneath is where glass usually fails. */
+  .bg-popover.bg-popover {
+    background-color: hsl(var(--popover) / var(--glass-strong));
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+  }
+
+  .dark .bg-card,
+  .dark .bg-popover {
+    box-shadow:
+      0 1px 2px hsl(220 60% 2% / 0.5),
+      0 10px 30px -12px hsl(220 60% 2% / 0.6);
+  }
+
+  /* A single hairline of light along the top edge, which is what separates
+     "translucent panel" from "lit glass". */
+  .glass-sheen {
+    position: relative;
+  }
+  .glass-sheen::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.6), transparent);
+    pointer-events: none;
+  }
+  .dark .glass-sheen::before {
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.18), transparent);
+  }
+
+  /* Press feedback for anything touchable. Kept to a 2% dip: staff tap these
+     hundreds of times a shift and anything larger reads as lag. */
+  .press {
+    transition: transform 120ms ease, filter 120ms ease;
+  }
+  .press:active {
+    transform: scale(0.98);
   }
 }
 

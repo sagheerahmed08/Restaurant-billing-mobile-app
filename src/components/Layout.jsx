@@ -21,8 +21,10 @@ const Layout = ({ children }) => {
     return location.pathname.startsWith(path);
   };
 
+  // No gradient on this wrapper: the layered tints now live on <body>, so it
+  // stays transparent and lets them show through the whole app.
   return (
-    <div className="min-h-screen bg-background text-foreground dark:bg-gradient-to-b dark:from-background dark:to-background bg-gradient-to-b from-primary/[0.04] via-background to-background">
+    <div className="min-h-screen text-foreground">
       {/*
         Bottom padding is the nav's own footprint plus a small gap, rather than
         a round pb-32 that left ~50px of dead space under the last card. The
@@ -35,7 +37,7 @@ const Layout = ({ children }) => {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-md bg-card/95 backdrop-blur-lg border border-border shadow-[0_8px_30px_rgba(0,0,0,0.12)] rounded-[28px] px-1.5 py-2 flex items-center justify-between">
+        <div className="glass-sheen pointer-events-auto w-full max-w-md bg-popover border border-border shadow-[0_12px_40px_-8px_hsl(220_40%_20%/0.25)] dark:shadow-[0_12px_40px_-8px_hsl(220_60%_2%/0.7)] rounded-[28px] px-1.5 py-2 flex items-center justify-between">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
@@ -43,13 +45,13 @@ const Layout = ({ children }) => {
               <Link
                 key={item.path}
                 to={item.path}
-                className="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl"
+                className="press relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl"
                 aria-label={item.label}
               >
                 {active && (
                   <motion.div
                     layoutId="bottomNavActive"
-                    className="absolute inset-x-1 inset-y-0.5 bg-primary/10 rounded-2xl"
+                    className="absolute inset-x-1 inset-y-0.5 bg-primary/15 border border-primary/25 rounded-2xl shadow-[0_2px_10px_-2px_hsl(var(--primary)/0.45)]"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
