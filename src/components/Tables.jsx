@@ -28,15 +28,15 @@ const STATUS_STYLES = {
   },
   occupied: {
     label: 'Occupied',
-    card: 'border-blue-300 dark:border-blue-800',
-    badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-    dot: 'bg-blue-500',
+    card: 'border-amber-300 dark:border-amber-700',
+    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    dot: 'bg-amber-500',
   },
   bill_requested: {
     label: 'Bill Requested',
-    card: 'border-amber-400 dark:border-amber-700',
-    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-    dot: 'bg-amber-500',
+    card: 'border-red-300 dark:border-red-800',
+    badge: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+    dot: 'bg-red-500',
   },
 };
 
@@ -108,11 +108,14 @@ const Tables = () => {
         ariaLabel="Table status"
         value={filter}
         onChange={setFilter}
+        compact
         options={[
-          { value: 'all', label: 'All', count: counts.all },
-          { value: 'free', label: 'Free', count: counts.free },
-          { value: 'occupied', label: 'Occupied', count: counts.occupied },
-          { value: 'bill_requested', label: 'Bill Requested', count: counts.bill_requested },
+          { value: 'all', label: 'All', count: counts.all, tone: 'blue' },
+          { value: 'free', label: 'Free', count: counts.free, tone: 'green' },
+          { value: 'occupied', label: 'Occupied', count: counts.occupied, tone: 'amber' },
+          // Shortened so all four fit one line at 375px; the cards spell the
+          // status out in full.
+          { value: 'bill_requested', label: 'Bill Req', count: counts.bill_requested, tone: 'red' },
         ]}
       />
 
