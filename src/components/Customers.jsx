@@ -7,6 +7,7 @@ import { User, Phone, ShoppingBag, Edit, Hash, Mail, Trash2 } from 'lucide-react
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
+import BackButton from '@/components/shared/BackButton';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import {
@@ -189,7 +190,10 @@ const Customers = () => {
       className="space-y-8"
     >
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-3xl font-bold">Customers</h1>
+        <div className="flex items-center gap-3">
+          <BackButton fallback="/settings" label="Back" />
+          <h1 className="text-3xl font-bold">Customers</h1>
+        </div>
         <div className="flex gap-2 items-center w-full sm:w-auto">
           <SearchInput
             value={invoiceSearchTerm}

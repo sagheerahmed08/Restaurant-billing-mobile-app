@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, ShoppingBag, Receipt, UserPlus, UtensilsCrossed, CookingPot } from 'lucide-react';
+import { TrendingUp, ShoppingBag, Receipt, UserPlus, UtensilsCrossed, CookingPot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useReports } from '@/hooks/useReports';
 import SalesChart from '@/components/reports/SalesChart';
+import BackButton from '@/components/shared/BackButton';
 
 const RANGES = [
   { type: 'today', label: 'Today' },
@@ -50,7 +50,6 @@ const BreakdownRow = ({ label, count, value, total, symbol, tone }) => {
 };
 
 const Reports = () => {
-  const navigate = useNavigate();
   const { settings } = useShopSettings();
   const symbol = settings.currency.symbol;
 
@@ -69,13 +68,7 @@ const Reports = () => {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate('/')}
-          aria-label="Back to dashboard"
-          className="shrink-0 w-10 h-10 rounded-full bg-card border border-border shadow-sm flex items-center justify-center active:scale-95 transition-transform"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/" label="Back" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Reports</h1>
           <p className="text-sm text-muted-foreground">{range.label} · settled orders only</p>

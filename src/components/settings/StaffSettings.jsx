@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ShieldCheck, UserRound } from 'lucide-react';
+import { ShieldCheck, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import BackButton from '@/components/shared/BackButton';
 
 const ROLES = [
   { value: 'owner', label: 'Owner', hint: 'Full access, can correct paid invoices' },
@@ -14,7 +14,6 @@ const ROLES = [
 ];
 
 const StaffSettings = () => {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const { isOwner, user, authRequired } = useAuth();
   const [staff, setStaff] = useState([]);
@@ -75,9 +74,7 @@ const StaffSettings = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/settings')} aria-label="Back to settings" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/settings" label="Back to settings" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Users &amp; Staff</h1>
           <p className="text-sm text-muted-foreground">Who can use this POS</p>

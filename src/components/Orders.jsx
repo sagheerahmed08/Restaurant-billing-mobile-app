@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ClipboardList, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
+import { ClipboardList, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
+import BackButton from '@/components/shared/BackButton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -36,9 +37,7 @@ const Orders = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/')} aria-label="Back to dashboard" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/" label="Back" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Orders</h1>
           <p className="text-sm text-muted-foreground">

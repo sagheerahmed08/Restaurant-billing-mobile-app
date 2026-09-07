@@ -1,10 +1,10 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Palette, Check } from 'lucide-react';
+import { Moon, Sun, Palette, Check } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import BackButton from '@/components/shared/BackButton';
 
 const THEMES = [
   { name: 'Default', value: 'default', swatch: 'bg-blue-500' },
@@ -14,7 +14,6 @@ const THEMES = [
 ];
 
 const AppearanceSettings = () => {
-  const navigate = useNavigate();
   const { settings, updateSetting } = useShopSettings();
   const { toast } = useToast();
 
@@ -32,9 +31,7 @@ const AppearanceSettings = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/settings')} aria-label="Back to settings" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/settings" label="Back to settings" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">App Preferences</h1>
           <p className="text-sm text-muted-foreground">Theme and appearance</p>

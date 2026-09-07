@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, MessageCircle, PlusCircle, Trash2 } from 'lucide-react';
+import { MessageCircle, PlusCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import BackButton from '@/components/shared/BackButton';
 
 const currencies = [
   { name: 'USD', symbol: '$' },
@@ -17,7 +17,6 @@ const currencies = [
 ];
 
 const RestaurantSettings = () => {
-  const navigate = useNavigate();
   const { settings, updateSetting, loading } = useShopSettings();
   const { toast } = useToast();
   const [formData, setFormData] = useState(settings);
@@ -107,9 +106,7 @@ const RestaurantSettings = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/settings')} aria-label="Back to settings" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/settings" label="Back to settings" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Restaurant Details</h1>
           <p className="text-sm text-muted-foreground">Shown on every invoice</p>

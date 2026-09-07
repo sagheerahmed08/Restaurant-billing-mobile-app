@@ -1,9 +1,9 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, IndianRupee, Smartphone, CreditCard } from 'lucide-react';
+import { IndianRupee, Smartphone, CreditCard } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import BackButton from '@/components/shared/BackButton';
 
 const METHODS = [
   { key: 'cash', label: 'Cash', description: 'Accept cash and calculate change', icon: IndianRupee },
@@ -12,7 +12,6 @@ const METHODS = [
 ];
 
 const PaymentMethodSettings = () => {
-  const navigate = useNavigate();
   const { settings, updateSetting } = useShopSettings();
   const { toast } = useToast();
 
@@ -37,9 +36,7 @@ const PaymentMethodSettings = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/settings')} aria-label="Back to settings" className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center shadow-sm">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+        <BackButton fallback="/settings" label="Back to settings" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Payment Methods</h1>
           <p className="text-sm text-muted-foreground">Shown when settling an order</p>
