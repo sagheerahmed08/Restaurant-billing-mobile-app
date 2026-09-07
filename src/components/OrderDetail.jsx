@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
-import { Printer, User, Phone, ShoppingCart, Hash, Pencil } from 'lucide-react';
+import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2 } from 'lucide-react';
 import Invoice from '@/components/Invoice';
 import { useAppPrint } from '@/lib/print';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -11,12 +11,21 @@ import { Button } from '@/components/ui/button';
 import EditOrderModal from '@/components/orderdetail/EditOrderModal';
 import BackButton from '@/components/shared/BackButton';
 import StatusBadge from '@/components/shared/StatusBadge';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const OrderDetail = () => {
   const { invoiceNumber } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
+  const { isOwner } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
   const invoiceRef = useRef();
@@ -79,6 +88,39 @@ const OrderDetail = () => {
     );
   }
 
+  /*
+    Hard delete, not a status change. order_items carries ON DELETE CASCADE on
+    order_id, so removing the order takes its lines with it in one statement.
+
+    This is the one action in the app with no way back: a settled invoice
+    leaves the books entirely, and any revenue it contributed disappears from
+    every report. Closing an order without charging is the reversible-looking
+    alternative and is what staff want almost every time -- this exists for
+    records that should never have been written at all.
+  */
+  const handleDelete = async () => {
+    setDeleting(true);
+    const { error } = await supabase.from('orders').delete().eq('id', order.id);
+    setDeleting(false);
+    if (error) {
+      toast({
+        title: 'Could not delete',
+        description: error.message.includes('policy')
+          ? 'Only an owner can delete a settled invoice.'
+          : error.message,
+        variant: 'destructive',
+      });
+      return;
+    }
+    // An open order held its table. Nothing points at it now, so release it.
+    if (order.table_id && order.status === 'open') {
+      await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', order.table_id);
+    }
+    setConfirmDelete(false);
+    toast({ title: 'Invoice deleted', description: `${order.invoice_number || 'The order'} and its items are gone.` });
+    navigate('/orders');
+  };
+
   const invoiceDataForPrint = {
     customerInfo: {
       name: order.customer?.name || order.customer_name,
@@ -114,8 +156,24 @@ const OrderDetail = () => {
           <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setIsEditing(true)} aria-label="Edit invoice">
             <Pencil className="w-4 h-4" />
           </Button>
-          <Button className="h-10 rounded-xl" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1.5" /> Print
+          {/* Owners only. The database enforces this too for settled invoices,
+              but a button that is going to be refused shouldn't be offered. */}
+          {isOwner && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+              onClick={() => setConfirmDelete(true)}
+              aria-label="Delete invoice"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          )}
+          {/* Icon-only on a phone. Three labelled controls left the invoice
+              number -- the identity of the page -- truncated to "INV-1...". */}
+          <Button className="h-10 rounded-xl px-3 sm:px-4" onClick={handlePrint} aria-label="Print invoice">
+            <Printer className="w-4 h-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Print</span>
           </Button>
         </div>
       </div>
@@ -240,6 +298,38 @@ const OrderDetail = () => {
           onSaved={(updated) => setOrder({ ...order, ...updated })}
         />
       )}
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {order.invoice_number || 'this order'} permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This erases the order and its {order.order_items.length} line
+              {order.order_items.length === 1 ? '' : 's'} from the database. It cannot be undone, and it
+              is not the same as closing an order without charging &mdash; nothing is kept.
+              {order.status === 'paid' && (
+                <>
+                  {' '}
+                  <span className="font-semibold text-destructive">
+                    This invoice is settled, so {settings.currency.symbol}
+                    {Number(order.total_amount).toFixed(2)} will disappear from your reports.
+                  </span>
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep invoice</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => { event.preventDefault(); handleDelete(); }}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleting ? 'Deleting…' : 'Delete permanently'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 };

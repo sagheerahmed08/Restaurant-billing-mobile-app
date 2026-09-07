@@ -37,14 +37,23 @@ const Layout = ({ children }) => {
         fill the gap down to the nav instead of leaving a short card stranded
         at the top. Pages that don't opt in lay out exactly as before.
 
-        [&>*]:min-w-0 is not decoration. Being a flex item gives a page root
-        min-width: auto, a content-based minimum -- so one unbreakable string
-        anywhere on the page (a menu item named without spaces, say) stops
-        being a contained overflow and instead widens the page itself, pushing
-        the header controls off the right edge. Pinning the minimum to zero
-        keeps a page the width of the screen no matter what is inside it.
+        The two [&>*] rules are what keep a page the width of the screen, and
+        both are needed because being a flex item changes how a page root is
+        sized in two separate ways:
+
+        min-w-0 -- a flex item's min-width is auto, a content-based minimum, so
+        one unbreakable string anywhere on the page (a menu item named without
+        spaces, say) stops being a contained overflow and becomes the width of
+        the page itself.
+
+        w-full -- a page root written as `max-w-lg mx-auto` has auto margins in
+        the cross axis, and those suppress align-self: stretch. The root then
+        sizes to its content rather than to this container, which pushed the
+        invoice screen's header controls off the right edge. An explicit width
+        restores the stretch; max-w-* and mx-auto still centre the page on
+        screens wide enough for the cap to bite.
       */}
-      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen flex flex-col [&>*]:min-w-0">
+      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen flex flex-col [&>*]:min-w-0 [&>*]:w-full">
         {children}
       </main>
 
