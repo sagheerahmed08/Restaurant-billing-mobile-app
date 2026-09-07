@@ -33,11 +33,18 @@ const Layout = ({ children }) => {
         twice, or notched phones get a second gap they don't need.
       */}
       {/*
-        A flex column, so a page can hand its empty state `flex-1` and have it
+        A flex column, so a page can hand its empty state `grow` and have it
         fill the gap down to the nav instead of leaving a short card stranded
         at the top. Pages that don't opt in lay out exactly as before.
+
+        [&>*]:min-w-0 is not decoration. Being a flex item gives a page root
+        min-width: auto, a content-based minimum -- so one unbreakable string
+        anywhere on the page (a menu item named without spaces, say) stops
+        being a contained overflow and instead widens the page itself, pushing
+        the header controls off the right edge. Pinning the minimum to zero
+        keeps a page the width of the screen no matter what is inside it.
       */}
-      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen flex flex-col">
+      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen flex flex-col [&>*]:min-w-0">
         {children}
       </main>
 

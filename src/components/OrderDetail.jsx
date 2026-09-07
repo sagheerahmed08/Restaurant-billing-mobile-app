@@ -10,6 +10,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Button } from '@/components/ui/button';
 import EditOrderModal from '@/components/orderdetail/EditOrderModal';
 import BackButton from '@/components/shared/BackButton';
+import StatusBadge from '@/components/shared/StatusBadge';
 
 const OrderDetail = () => {
   const { invoiceNumber } = useParams();
@@ -95,6 +96,7 @@ const OrderDetail = () => {
   };
 
   const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
+  const isCancelled = order.status === 'cancelled';
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
@@ -119,8 +121,13 @@ const OrderDetail = () => {
       </div>
 
       <section className="rounded-2xl bg-card border border-border p-5 text-center">
-        <p className="text-xs font-medium text-muted-foreground">Total Paid</p>
-        <p className="text-3xl font-bold tabular-nums mt-0.5">
+        {/* An order closed without charge still has a total on it -- it just
+            never became money. Labelling that "Total Paid" would report a sale
+            that did not happen. */}
+        <p className="text-xs font-medium text-muted-foreground">
+          {isCancelled ? 'Not charged' : 'Total Paid'}
+        </p>
+        <p className={`text-3xl font-bold tabular-nums mt-0.5 ${isCancelled ? 'line-through text-muted-foreground' : ''}`}>
           {settings.currency.symbol}{Number(order.total_amount).toFixed(2)}
         </p>
         <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
@@ -131,10 +138,13 @@ const OrderDetail = () => {
           }`}>
             {isTakeaway ? 'Take Away' : 'Dine In'}
           </span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-            {order.payment_method}
-          </span>
+          {order.payment_method && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+              {order.payment_method}
+            </span>
+          )}
           <span className="text-xs text-muted-foreground">{order.table_name || 'Counter'}</span>
+          {isCancelled && <StatusBadge status="cancelled" label="Cancelled" />}
         </div>
         {order.updated_at && (
           <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-2 flex items-center justify-center gap-1">
@@ -177,10 +187,12 @@ const OrderDetail = () => {
         <div className="space-y-2">
           {order.order_items.map((item) => (
             <div key={item.id} className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 flex items-start justify-between gap-3">
-              {/* min-w-0 + break-words so a name with no spaces wraps rather
-                  than pushing the price out of the row. */}
+              {/* overflow-wrap:anywhere, not break-words: only `anywhere`
+                  reduces the element's min-content width, and it is that
+                  minimum -- not the painted text -- that widens every ancestor
+                  up to the page when a name has no spaces to break on. */}
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-sm break-words">
+                <p className="font-semibold text-sm [overflow-wrap:anywhere]">
                   {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
                 </p>
                 <p className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
