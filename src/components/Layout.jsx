@@ -23,7 +23,14 @@ const Layout = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-background text-foreground dark:bg-gradient-to-b dark:from-background dark:to-background bg-gradient-to-b from-primary/[0.04] via-background to-background">
-      <main className="max-w-2xl mx-auto px-4 pt-6 pb-32 min-h-screen">
+      {/*
+        Bottom padding is the nav's own footprint plus a small gap, rather than
+        a round pb-32 that left ~50px of dead space under the last card. The
+        nav pill is 67px tall and sits 12px off the bottom, and its offset
+        already includes the safe-area inset - so add the inset once here, not
+        twice, or notched phones get a second gap they don't need.
+      */}
+      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen">
         {children}
       </main>
 
