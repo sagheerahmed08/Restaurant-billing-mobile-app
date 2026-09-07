@@ -32,7 +32,12 @@ const Layout = ({ children }) => {
         already includes the safe-area inset - so add the inset once here, not
         twice, or notched phones get a second gap they don't need.
       */}
-      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen">
+      {/*
+        A flex column, so a page can hand its empty state `flex-1` and have it
+        fill the gap down to the nav instead of leaving a short card stranded
+        at the top. Pages that don't opt in lay out exactly as before.
+      */}
+      <main className="max-w-2xl mx-auto px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+92px)] min-h-screen flex flex-col">
         {children}
       </main>
 

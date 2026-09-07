@@ -112,7 +112,7 @@ const Takeaway = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flex flex-col grow">
       <PageHeader
         title="Take Away"
         subtitle="Counter and pickup orders"
@@ -145,7 +145,7 @@ const Takeaway = () => {
       )}
 
       {!loading && !error && visible.length === 0 && (
-        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+        <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <CookingPot className="w-10 h-10 mx-auto text-primary/50 mb-3" />
           <p className="font-semibold">{tab === 'active' ? 'Nothing in the queue' : 'No completed orders'}</p>
           <p className="text-sm text-muted-foreground mt-1">

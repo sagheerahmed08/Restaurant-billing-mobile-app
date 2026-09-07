@@ -122,7 +122,7 @@ const Menu = () => {
   const isFiltering = search.trim() || category !== 'All' || availability !== 'all';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flex flex-col grow">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">Menu</h1>
@@ -169,7 +169,7 @@ const Menu = () => {
       </div>
 
       {visibleItems.length === 0 && (
-        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+        <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <UtensilsCrossed className="w-10 h-10 mx-auto text-primary/50 mb-3" />
           <p className="font-semibold">{menuItems.length === 0 ? 'No menu items yet' : 'Nothing matches'}</p>
           <p className="text-sm text-muted-foreground mt-1">

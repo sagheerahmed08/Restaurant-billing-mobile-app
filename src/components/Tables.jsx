@@ -96,7 +96,7 @@ const Tables = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flex flex-col grow">
       <PageHeader
         title="Tables"
         subtitle="Tap a table to take or settle its order"
@@ -126,7 +126,7 @@ const Tables = () => {
       )}
 
       {!loading && visible.length === 0 && (
-        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+        <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <LayoutGrid className="w-10 h-10 mx-auto text-primary/50 mb-3" />
           <p className="font-semibold">{tables.length === 0 ? 'No tables yet' : 'No tables in this state'}</p>
           <p className="text-sm text-muted-foreground mt-1">

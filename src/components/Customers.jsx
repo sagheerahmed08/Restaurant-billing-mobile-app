@@ -226,7 +226,7 @@ const Customers = () => {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 flex flex-col grow">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/settings" label="Back" />
@@ -264,7 +264,7 @@ const Customers = () => {
       </div>
 
       {filteredCustomers.length === 0 ? (
-        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+        <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <User className="w-10 h-10 mx-auto text-primary/50 mb-3" />
           <p className="font-semibold">{customers.length === 0 ? 'No customers yet' : 'No customers found'}</p>
           <p className="text-sm text-muted-foreground mt-1">
