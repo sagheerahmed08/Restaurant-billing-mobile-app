@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
 import PaymentWorkspace from '@/components/order/PaymentWorkspace';
 import PaymentModal from '@/components/PaymentModal';
+import SettledBill from '@/components/order/SettledBill';
 
 // Same menu item at a different variant is a separate line, matching how the
 // dine-in order stores its rows.
@@ -29,6 +30,7 @@ const TakeawayOrder = () => {
   const [discountValue, setDiscountValue] = useState('');
   const [showPayment, setShowPayment] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [settledInvoice, setSettledInvoice] = useState(null);
 
   const addItem = (menuItem, variant) => {
     const id = lineId(menuItem, variant);
@@ -105,11 +107,23 @@ const TakeawayOrder = () => {
           ? `${order.invoice_number} · Change ${settings.currency.symbol}${change.toFixed(2)}`
           : `${order.invoice_number} settled.`,
       });
-      navigate('/takeaway');
+      // Show the receipt rather than returning to the queue: a paid takeaway
+      // still needs printing or sending, and the order is gone from Active.
+      setSettledInvoice(order);
     }
   };
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  if (settledInvoice) {
+    return (
+      <SettledBill
+        invoice={settledInvoice}
+        onDone={() => navigate('/takeaway')}
+        doneLabel="Back to Take Away"
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
