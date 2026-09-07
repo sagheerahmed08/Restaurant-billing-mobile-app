@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { IndianRupee, Smartphone, CreditCard } from 'lucide-react';
+import { IndianRupee, Smartphone, CreditCard, Wallet, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,18 +62,21 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md rounded-2xl">
         <DialogHeader>
-          <DialogTitle>Settle Order</DialogTitle>
+          <DialogTitle className="text-xl font-bold tracking-tight">Settle Order</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5">
-          <div className="rounded-2xl bg-primary/5 border border-primary/20 p-4 text-center">
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-border bg-muted/40 p-4 text-center">
             <p className="text-xs font-medium text-muted-foreground">Amount Payable</p>
-            <p className="text-3xl font-bold tabular-nums mt-1">{symbol}{total.toFixed(2)}</p>
+            <p className="text-3xl font-bold tabular-nums mt-0.5">{symbol}{total.toFixed(2)}</p>
           </div>
 
-          <div>
-            <Label className="text-sm font-medium">Payment Method</Label>
-            <div className="grid grid-cols-3 gap-2 mt-2">
+          <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold">Payment Method</h3>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
               {enabledMethods.map((m) => {
                 const Icon = m.icon;
                 const active = method === m.value;
@@ -83,24 +86,29 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                     type="button"
                     onClick={() => setMethod(m.value)}
                     aria-pressed={active}
-                    className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border transition-colors min-h-[44px] ${
+                    className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
                       active
                         ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary'
                         : 'border-border text-muted-foreground'
                     }`}
                   >
-                    <Icon className="w-5 h-5" />
+                    <Icon className="w-4 h-4" />
                     <span className="text-xs font-semibold">{m.label}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </section>
 
           {isCash && (
-            <div className="space-y-3">
+            <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Banknote className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold">Cash Tendered</h3>
+              </div>
+
               <div>
-                <Label htmlFor="amountReceived" className="text-sm font-medium">Amount Received</Label>
+                <Label htmlFor="amountReceived" className="text-xs">Amount Received</Label>
                 <Input
                   id="amountReceived"
                   type="number"
@@ -110,28 +118,33 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                   value={received}
                   onChange={(e) => setReceived(e.target.value)}
                   placeholder={total.toFixed(2)}
-                  className="mt-1 h-12 text-lg tabular-nums"
+                  className="mt-1 h-12 rounded-xl text-lg tabular-nums"
                   autoFocus
                 />
               </div>
 
-              <div className="flex gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {quickFills(total).map((value) => (
                   <button
                     key={value}
                     type="button"
                     onClick={() => setReceived(String(value))}
-                    className="flex-1 h-10 rounded-xl border border-border text-xs font-semibold text-muted-foreground active:scale-95 transition-transform"
+                    className="h-10 rounded-xl border border-border text-xs font-semibold text-muted-foreground tabular-nums active:scale-95 transition"
                   >
                     {symbol}{value}
                   </button>
                 ))}
               </div>
 
-              <div className="flex justify-between items-center rounded-xl bg-muted/60 px-4 py-3">
-                <span className="text-sm font-medium">Change</span>
+              <div className={`flex justify-between items-center rounded-xl px-4 py-3 ${
+                short ? 'bg-destructive/10' : 'bg-muted/60'
+              }`}>
+                <span className="text-sm font-medium">{short ? 'Short by' : 'Change'}</span>
+                {/* Clamp at zero when nothing has been tendered yet: the raw
+                    difference is negative, and showing its magnitude reads as
+                    the full total being owed back as change. */}
                 <span className={`text-lg font-bold tabular-nums ${short ? 'text-destructive' : ''}`}>
-                  {short ? `${symbol}${Math.abs(change).toFixed(2)} short` : `${symbol}${Math.max(change, 0).toFixed(2)}`}
+                  {symbol}{(short ? Math.abs(change) : Math.max(change, 0)).toFixed(2)}
                 </span>
               </div>
 
@@ -140,10 +153,10 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                   Amount received cannot be less than the payable amount.
                 </p>
               )}
-            </div>
+            </section>
           )}
 
-          <Button className="w-full h-12" onClick={confirm} disabled={!canConfirm}>
+          <Button className="w-full h-12 rounded-xl text-base" onClick={confirm} disabled={!canConfirm}>
             {busy ? 'Processing…' : 'Confirm Payment'}
           </Button>
         </div>
