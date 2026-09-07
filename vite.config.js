@@ -170,10 +170,14 @@ const addTransformIndexHtml = {
 
 console.warn = () => {};
 
-export default defineConfig({
-	// GitHub Pages needs the repo sub-path; the Android WebView serves from the root,
-	// so mobile builds (npm run build:mobile) use relative asset URLs instead.
-	base: process.env.CAP_BUILD === '1' ? './' : '/bill.v4/',
+export default defineConfig(({ mode }) => ({
+	// GitHub Pages needs the repo sub-path; the Android WebView serves from the
+	// root, so mobile builds use relative asset URLs instead.
+	//
+	// Selected by `--mode capacitor` rather than an env var: `CAP_BUILD=1 vite
+	// build` is shell-specific and fails on Windows, where npm runs scripts
+	// through cmd.exe and the prefix is read as a command name.
+	base: mode === 'capacitor' || process.env.CAP_BUILD === '1' ? './' : '/bill.v4/',
 	plugins: [react(), addTransformIndexHtml],
 	server: {
 		cors: true,
@@ -188,4 +192,4 @@ export default defineConfig({
 			'@': path.resolve(__dirname, './src'),
 		},
 	},
-});
+}));

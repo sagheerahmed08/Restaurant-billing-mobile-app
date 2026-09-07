@@ -8,8 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "build:mobile": "CAP_BUILD=1 vite build",
-    "sync:android": "CAP_BUILD=1 vite build && cap sync android"
+    "build:mobile": "vite build --mode capacitor",
+    "sync:android": "vite build --mode capacitor && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.1",
