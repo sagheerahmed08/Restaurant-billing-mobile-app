@@ -84,7 +84,10 @@ const OrderDetail = () => {
     total: order.total_amount,
     invoiceNumber: order.invoice_number,
     paymentMethod: order.payment_method,
+    orderType: order.order_type,
   };
+
+  const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
 
   const neumorphismClass = settings.darkMode ? 'neumorphism-dark' : 'neumorphism';
 
@@ -133,12 +136,19 @@ const OrderDetail = () => {
               <Phone className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
               <span>{order.customer?.phone || order.customer_phone || 'N/A'}</span>
             </div>
-            {order.table_name && (
-              <div className="flex items-center">
-                <MapPin className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-                <span>{order.table_name}</span>
-              </div>
-            )}
+            <div className="flex items-center">
+              <MapPin className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+              <span>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full mr-2 ${
+                  isTakeaway
+                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                    : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                }`}>
+                  {isTakeaway ? 'Take Away' : 'Dine In'}
+                </span>
+                {order.table_name || 'Counter'}
+              </span>
+            </div>
           </div>
           <div className="space-y-3">
             <h2 className="text-xl font-semibold mb-2">Payment Information</h2>

@@ -23,7 +23,7 @@ export const useDashboardStats = () => {
     const [todayRes, yesterdayRes] = await Promise.all([
       supabase
         .from('orders')
-        .select('id, invoice_number, table_name, payment_method, total_amount, closed_at, order_items(count)')
+        .select('id, invoice_number, table_name, order_type, payment_method, total_amount, closed_at, order_items(count)')
         .eq('status', 'paid')
         .gte('closed_at', today.start.toISOString())
         .lte('closed_at', today.end.toISOString())

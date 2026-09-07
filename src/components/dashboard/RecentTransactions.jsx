@@ -47,8 +47,16 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
                     <Icon className="w-4.5 h-4.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">{order.table_name || 'Takeaway'}</p>
-                    <p className="text-xs text-muted-foreground">{itemCount} item{itemCount !== 1 ? 's' : ''}</p>
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {order.table_name || 'Counter'}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {/* Read the recorded type rather than inferring it from a
+                          missing table: a dine-in whose table was later deleted
+                          has no table_name and was being mislabelled takeaway. */}
+                      {(order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway' ? 'Take Away' : 'Dine In'}
+                      {' · '}{itemCount} item{itemCount !== 1 ? 's' : ''}
+                    </p>
                   </div>
                 </div>
                 <div className="text-right shrink-0 ml-2">

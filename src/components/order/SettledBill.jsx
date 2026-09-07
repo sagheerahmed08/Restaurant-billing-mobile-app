@@ -32,6 +32,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
     total: invoice.total_amount,
     invoiceNumber: invoice.invoice_number,
     paymentMethod: invoice.payment_method,
+    orderType: invoice.order_type,
   };
 
   const sendWhatsApp = async () => {

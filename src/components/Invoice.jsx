@@ -10,7 +10,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
  */
 const Invoice = React.forwardRef(({
   items, customerInfo, tableName, subtotal, discount, tax, total,
-  invoiceNumber, paymentMethod, variant = 'full',
+  invoiceNumber, paymentMethod, orderType, variant = 'full',
 }, ref) => {
   const { settings } = useShopSettings();
   const shopAddressLines = settings.address?.split(', ') || [];
@@ -50,6 +50,9 @@ const Invoice = React.forwardRef(({
       <div className="mb-2">
         <p>Invoice No: {invoiceNumber}</p>
         <p>Date: {new Date().toLocaleDateString()}</p>
+        {/* Fall back to the table for older rows written before order_type
+            existed: a bill with a table was a dine-in. */}
+        <p>Type: {(orderType || (tableName ? 'dine_in' : 'takeaway')) === 'takeaway' ? 'Take Away' : 'Dine In'}</p>
         {tableName && <p>Table: {tableName}</p>}
       </div>
 

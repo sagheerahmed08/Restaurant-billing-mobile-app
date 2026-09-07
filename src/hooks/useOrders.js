@@ -381,6 +381,7 @@ export const useTakeawayOrder = () => {
 const ORDER_DETAILS_SELECT = `
   id,
   table_name,
+  order_type,
   invoice_number,
   customer_id,
   customer_name,
