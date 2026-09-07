@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ShoppingCart, Printer, MessageCircle, Bell, Loader2, ArrowRight } from 'lucide-react';
+import { Printer, MessageCircle, Bell, Loader2, CheckCircle2, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -123,38 +123,64 @@ const TableOrder = () => {
 
   if (settledInvoice) {
     return (
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-md mx-auto space-y-6 text-center py-10">
-        <div className={`${settings.darkMode ? 'neumorphism-dark' : 'neumorphism'} rounded-xl p-8`}>
-          <h2 className="text-2xl font-bold mb-2">Bill Settled</h2>
-          <p className="text-muted-foreground mb-1">Invoice {settledInvoice.invoice_number}</p>
-          <p className="text-3xl font-bold text-primary my-4">{settings.currency.symbol}{settledInvoice.total_amount.toFixed(2)}</p>
-          <div className="space-y-3">
-            <Button className="w-full" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-2" /> Print Bill
-            </Button>
-            {settledInvoice.customer_phone && (
-              <Button className="w-full" variant="outline" onClick={handleSendWhatsApp} disabled={isSendingWhatsApp}>
-                <MessageCircle className="w-4 h-4 mr-2" /> {isSendingWhatsApp ? 'Sending...' : 'Send via WhatsApp'}
-              </Button>
-            )}
-            <Button className="w-full" variant="ghost" onClick={handleNewOrder}>
-              Back to Tables
-            </Button>
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
+        <section className="rounded-2xl bg-card border border-border p-5 text-center">
+          <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
+            <CheckCircle2 className="w-6 h-6" />
           </div>
-        </div>
-        <div style={{ display: 'none' }}>
-          <Invoice
-            ref={invoiceRef}
-            items={settledInvoice.items}
-            customerInfo={{ name: settledInvoice.customer_name, phone: settledInvoice.customer_phone }}
-            tableName={settledInvoice.table_name}
-            subtotal={settledInvoice.subtotal}
-            discount={settledInvoice.discount_amount}
-            tax={settledInvoice.tax_amount}
-            total={settledInvoice.total_amount}
-            invoiceNumber={settledInvoice.invoice_number}
-            paymentMethod={settledInvoice.payment_method}
-          />
+          <h1 className="text-xl font-bold tracking-tight">Bill Settled</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">Invoice {settledInvoice.invoice_number}</p>
+          <p className="text-3xl font-bold tabular-nums mt-3">
+            {settings.currency.symbol}{Number(settledInvoice.total_amount).toFixed(2)}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Paid by {settledInvoice.payment_method}
+            {settledInvoice.table_name ? ` · ${settledInvoice.table_name}` : ''}
+          </p>
+        </section>
+
+        <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <ReceiptText className="w-4 h-4 text-primary" />
+            <h2 className="text-sm font-bold">Invoice Preview</h2>
+            <span className="text-xs text-muted-foreground ml-auto">as printed</span>
+          </div>
+          {/*
+            The ref lives on this visible receipt rather than a hidden duplicate,
+            so the preview is literally the element that gets printed and the two
+            can't drift apart. Printing clones the node, so being on screen and
+            inside a scroll container doesn't affect the output.
+          */}
+          <div className="rounded-xl border border-border bg-neutral-100 dark:bg-neutral-800 p-3 max-h-[46vh] overflow-y-auto custom-scrollbar">
+            <div className="mx-auto w-fit shadow-sm">
+              <Invoice
+                ref={invoiceRef}
+                items={settledInvoice.items}
+                customerInfo={{ name: settledInvoice.customer_name, phone: settledInvoice.customer_phone }}
+                tableName={settledInvoice.table_name}
+                subtotal={settledInvoice.subtotal}
+                discount={settledInvoice.discount_amount}
+                tax={settledInvoice.tax_amount}
+                total={settledInvoice.total_amount}
+                invoiceNumber={settledInvoice.invoice_number}
+                paymentMethod={settledInvoice.payment_method}
+              />
+            </div>
+          </div>
+        </section>
+
+        <div className="space-y-2">
+          <Button className="w-full h-12 rounded-xl text-base" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-2" /> Print Bill
+          </Button>
+          {settledInvoice.customer_phone && (
+            <Button className="w-full h-12 rounded-xl" variant="outline" onClick={handleSendWhatsApp} disabled={isSendingWhatsApp}>
+              <MessageCircle className="w-4 h-4 mr-2" /> {isSendingWhatsApp ? 'Sending…' : 'Send via WhatsApp'}
+            </Button>
+          )}
+          <Button className="w-full h-12 rounded-xl" variant="ghost" onClick={handleNewOrder}>
+            Back to Tables
+          </Button>
         </div>
       </motion.div>
     );
