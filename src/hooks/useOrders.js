@@ -247,6 +247,14 @@ export const useTableOrder = (tableId, tableName) => {
     await supabase.from('restaurant_tables').update({ status: 'bill_requested' }).eq('id', tableId);
   };
 
+  // Withdraw a request made by mistake. The table still has an open order, so it
+  // goes back to occupied rather than free. The dashboard alert is derived from
+  // this status, so it clears itself on every terminal.
+  const cancelBillRequest = async () => {
+    if (!tableId) return;
+    await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
+  };
+
   const settleOrder = async ({ paymentMethod, amountReceived, customerName, customerPhone, discountType, discountValue, taxRate }) => {
     if (!order) return null;
     try {
@@ -298,7 +306,7 @@ export const useTableOrder = (tableId, tableName) => {
     }
   };
 
-  return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill };
+  return { order, items, loading, fetchOrder, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest };
 };
 
 /**

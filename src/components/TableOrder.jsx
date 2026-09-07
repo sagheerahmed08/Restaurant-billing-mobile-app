@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Bell, Loader2 } from 'lucide-react';
+import { Bell, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -19,7 +19,8 @@ const TableOrder = () => {
   const { settings } = useShopSettings();
   const { menuItems } = useMenu();
   const [tableName, setTableName] = useState('');
-  const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill } = useTableOrder(tableId, tableName);
+  const [tableStatus, setTableStatus] = useState(null);
+  const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest } = useTableOrder(tableId, tableName);
 
   const [step, setStep] = useState('order'); // 'order' | 'payment'
   const [customerName, setCustomerName] = useState('');
@@ -33,10 +34,21 @@ const TableOrder = () => {
 
   useEffect(() => {
     const fetchTableName = async () => {
-      const { data } = await supabase.from('restaurant_tables').select('name').eq('id', tableId).single();
-      if (data) setTableName(data.name);
+      const { data } = await supabase.from('restaurant_tables').select('name, status').eq('id', tableId).single();
+      if (data) { setTableName(data.name); setTableStatus(data.status); }
     };
     fetchTableName();
+    // Another terminal may withdraw the request, and the button must not keep
+    // claiming a bill is pending.
+    const channel = supabase
+      .channel(`table_status_${tableId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'restaurant_tables', filter: `id=eq.${tableId}` },
+        (payload) => setTableStatus(payload.new?.status ?? null)
+      )
+      .subscribe();
+    return () => supabase.removeChannel(channel);
   }, [tableId]);
 
   const subtotal = items.reduce((sum, i) => sum + i.total_price, 0);
@@ -47,14 +59,24 @@ const TableOrder = () => {
   const taxAmount = taxableAmount * (settings.taxRate || 0);
   const total = taxableAmount + taxAmount;
 
+  const billRequested = tableStatus === 'bill_requested';
+
+  // One button, two directions: ask for the bill, or withdraw the request if it
+  // was raised by mistake. The dashboard alert is derived from the same status,
+  // so withdrawing clears it everywhere without any extra bookkeeping.
   const handleRequestBill = async () => {
+    if (billRequested) {
+      setTableStatus('occupied');
+      await cancelBillRequest();
+      toast({ title: 'Request cancelled', description: `${tableName} is no longer waiting to settle.` });
+      return;
+    }
     if (items.length === 0) {
       toast({ title: 'Nothing to bill', description: 'Add items to the order first.', variant: 'destructive' });
       return;
     }
+    setTableStatus('bill_requested');
     await requestBill();
-    // The alert itself is derived from the table's status, so it reaches every
-    // terminal; this only confirms the tap to whoever pressed it.
     toast({ title: 'Bill requested', description: `${tableName} is now waiting to settle.` });
   };
 
@@ -133,8 +155,15 @@ const TableOrder = () => {
           subtitle={itemCount === 0 ? 'No items in order' : `${itemCount} item${itemCount === 1 ? '' : 's'} in order`}
           onBack={() => navigate('/tables')}
           headerAction={(
-            <Button variant="outline" className="h-9 rounded-xl shrink-0" onClick={handleRequestBill}>
-              <Bell className="w-4 h-4 mr-1.5" /> Request Bill
+            <Button
+              variant={billRequested ? 'destructive' : 'outline'}
+              className="h-9 rounded-xl shrink-0"
+              onClick={handleRequestBill}
+              aria-pressed={billRequested}
+            >
+              {billRequested
+                ? <><X className="w-4 h-4 mr-1.5" /> Bill requested</>
+                : <><Bell className="w-4 h-4 mr-1.5" /> Request Bill</>}
             </Button>
           )}
           menuItems={menuItems}
