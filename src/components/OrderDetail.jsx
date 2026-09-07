@@ -3,12 +3,13 @@ import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Printer, User, Phone, ShoppingCart, Hash, Calendar, CreditCard, MapPin, Pencil } from 'lucide-react';
+import { Printer, User, Phone, ShoppingCart, Hash, Pencil } from 'lucide-react';
 import Invoice from '@/components/Invoice';
 import { useAppPrint } from '@/lib/print';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Button } from '@/components/ui/button';
 import EditOrderModal from '@/components/orderdetail/EditOrderModal';
+import BackButton from '@/components/shared/BackButton';
 
 const OrderDetail = () => {
   const { invoiceNumber } = useParams();
@@ -59,14 +60,20 @@ const OrderDetail = () => {
   }, [invoiceNumber, toast]);
 
   if (loading) {
-    return <div className="text-center py-10">Loading order details...</div>;
+    return (
+      <div className="max-w-lg mx-auto space-y-3">
+        {[1, 2, 3].map((n) => <div key={n} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
+      </div>
+    );
   }
 
   if (!order) {
     return (
-      <div className="text-center py-10">
-        <p>Order not found.</p>
-        <Link to="/tables" className="text-primary hover:underline mt-4 inline-block">Go to Tables</Link>
+      <div className="max-w-lg mx-auto rounded-2xl bg-card border border-border p-10 text-center">
+        <Hash className="w-10 h-10 mx-auto text-primary/50 mb-3" />
+        <p className="font-semibold">Invoice not found</p>
+        <p className="text-sm text-muted-foreground mt-1">No invoice matches {invoiceNumber}.</p>
+        <Link to="/orders"><Button variant="outline" className="mt-4">Back to Orders</Button></Link>
       </div>
     );
   }
@@ -89,138 +96,125 @@ const OrderDetail = () => {
 
   const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
 
-  const neumorphismClass = settings.darkMode ? 'neumorphism-dark' : 'neumorphism';
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="space-y-8 max-w-4xl mx-auto"
-    >
-      <div className="flex justify-between items-center">
-        <Link to={order.customer_id ? `/customers/${order.customer_id}` : '/customers'} className="flex items-center text-primary hover:underline">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back
-        </Link>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setIsEditing(true)}>
-            <Pencil className="w-4 h-4 mr-2" /> Edit
-          </Button>
-          <Button onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-2" /> Print Invoice
-          </Button>
-        </div>
-      </div>
-
-      <div className={`${neumorphismClass} rounded-xl p-8`}>
-        <div className={`flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-6 border-b ${settings.darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-          <div>
-            <h1 className="text-3xl font-bold">Invoice <span className="text-primary">{order.invoice_number}</span></h1>
-            <p className={`text-sm ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-              Issued on: {new Date(order.closed_at || order.created_at).toLocaleDateString()} at {new Date(order.closed_at || order.created_at).toLocaleTimeString()}
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <BackButton fallback="/orders" label="Back" />
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-bold tracking-tight truncate">{order.invoice_number}</h1>
+            <p className="text-sm text-muted-foreground truncate">
+              {new Date(order.closed_at || order.created_at).toLocaleString()}
             </p>
           </div>
-          <div className={`mt-4 sm:mt-0 text-sm text-right px-3 py-1.5 rounded-md font-medium ${settings.darkMode ? 'bg-blue-700 text-blue-100' : 'bg-blue-100 text-blue-700'}`}>
-            {order.payment_method}
-          </div>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <div className="space-y-3">
-            <h2 className="text-xl font-semibold mb-2">Customer Details</h2>
-            <div className="flex items-center">
-              <User className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span>{order.customer?.name || order.customer_name || 'N/A'}</span>
-            </div>
-            <div className="flex items-center">
-              <Phone className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span>{order.customer?.phone || order.customer_phone || 'N/A'}</span>
-            </div>
-            <div className="flex items-center">
-              <MapPin className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full mr-2 ${
-                  isTakeaway
-                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                    : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                }`}>
-                  {isTakeaway ? 'Take Away' : 'Dine In'}
-                </span>
-                {order.table_name || 'Counter'}
-              </span>
-            </div>
-          </div>
-          <div className="space-y-3">
-            <h2 className="text-xl font-semibold mb-2">Payment Information</h2>
-            <div className="flex items-center">
-              <CreditCard className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span>Method: {order.payment_method}</span>
-            </div>
-            <div className="flex items-center">
-              <Hash className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span className="truncate">Invoice: {order.invoice_number}</span>
-            </div>
-            <div className="flex items-center">
-              <Calendar className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-              <span>Date: {new Date(order.closed_at || order.created_at).toLocaleString()}</span>
-            </div>
-            {order.updated_at && (
-              <div className={`flex items-center gap-2 text-sm px-2.5 py-1.5 rounded-md w-fit ${settings.darkMode ? 'bg-amber-900/30 text-amber-300' : 'bg-amber-100 text-amber-800'}`}>
-                <Pencil className="w-3.5 h-3.5 shrink-0" />
-                <span>Edited &middot; {new Date(order.updated_at).toLocaleString()}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <h2 className="text-xl font-semibold mb-4 flex items-center">
-            <ShoppingCart className={`w-5 h-5 mr-3 ${settings.darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
-            Items
-          </h2>
-          <div className="space-y-3">
-            {order.order_items.map((item) => (
-              <div key={item.id} className={`p-3 rounded-lg flex justify-between items-start gap-3 ${settings.darkMode ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
-                {/* min-w-0 + break-words so an item name with no spaces wraps
-                    instead of pushing the price out of the card. */}
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium break-words">{item.item_name}</p>
-                  {item.variant_name && (
-                    <p className={`text-xs ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{item.variant_name}</p>
-                  )}
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="whitespace-nowrap">{item.quantity} x {settings.currency.symbol}{item.unit_price.toFixed(2)}</p>
-                  <p className="font-medium">{settings.currency.symbol}{item.total_price.toFixed(2)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className={`mt-8 pt-6 border-t ${settings.darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-          <div className="space-y-2 text-sm tabular-nums">
-            <div className="flex items-baseline justify-between gap-4">
-              <span className={settings.darkMode ? 'text-gray-400' : 'text-gray-600'}>Subtotal</span>
-              <span>{settings.currency.symbol}{order.subtotal.toFixed(2)}</span>
-            </div>
-            {order.discount_amount > 0 && (
-              <div className="flex items-baseline justify-between gap-4">
-                <span className={settings.darkMode ? 'text-gray-400' : 'text-gray-600'}>Discount</span>
-                <span>-{settings.currency.symbol}{order.discount_amount.toFixed(2)}</span>
-              </div>
-            )}
-            <div className="flex items-baseline justify-between gap-4">
-              <span className={settings.darkMode ? 'text-gray-400' : 'text-gray-600'}>Tax</span>
-              <span>{settings.currency.symbol}{order.tax_amount.toFixed(2)}</span>
-            </div>
-            <div className={`flex items-baseline justify-between gap-4 mt-3 pt-3 border-t font-bold text-base ${settings.darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-              <span>Grand Total</span>
-              <span>{settings.currency.symbol}{order.total_amount.toFixed(2)}</span>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setIsEditing(true)} aria-label="Edit invoice">
+            <Pencil className="w-4 h-4" />
+          </Button>
+          <Button className="h-10 rounded-xl" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1.5" /> Print
+          </Button>
         </div>
       </div>
+
+      <section className="rounded-2xl bg-card border border-border p-5 text-center">
+        <p className="text-xs font-medium text-muted-foreground">Total Paid</p>
+        <p className="text-3xl font-bold tabular-nums mt-0.5">
+          {settings.currency.symbol}{Number(order.total_amount).toFixed(2)}
+        </p>
+        <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            isTakeaway
+              ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+              : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+          }`}>
+            {isTakeaway ? 'Take Away' : 'Dine In'}
+          </span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+            {order.payment_method}
+          </span>
+          <span className="text-xs text-muted-foreground">{order.table_name || 'Counter'}</span>
+        </div>
+        {order.updated_at && (
+          <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-2 flex items-center justify-center gap-1">
+            <Pencil className="w-3 h-3" /> Edited {new Date(order.updated_at).toLocaleString()}
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <User className="w-4 h-4 text-primary" />
+          <h2 className="text-sm font-bold">Customer</h2>
+        </div>
+        <div className="space-y-1.5 text-sm">
+          <p className="flex items-center gap-2">
+            <User className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="truncate">{order.customer?.name || order.customer_name || 'Walk-in customer'}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="truncate">{order.customer?.phone || order.customer_phone || 'Not recorded'}</span>
+          </p>
+          {order.customer_id && (
+            <Link to={`/customers/${order.customer_id}`} className="text-xs text-primary font-semibold inline-block pt-1">
+              View customer
+            </Link>
+          )}
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShoppingCart className="w-4 h-4 text-primary" />
+          <h2 className="text-sm font-bold">Items</h2>
+          <span className="text-xs text-muted-foreground ml-auto tabular-nums">
+            {order.order_items.reduce((sum, i) => sum + i.quantity, 0)} total
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          {order.order_items.map((item) => (
+            <div key={item.id} className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 flex items-start justify-between gap-3">
+              {/* min-w-0 + break-words so a name with no spaces wraps rather
+                  than pushing the price out of the row. */}
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-sm break-words">
+                  {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
+                </p>
+                <p className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                  {settings.currency.symbol}{Number(item.unit_price).toFixed(2)} x {item.quantity}
+                </p>
+              </div>
+              <p className="text-sm font-bold tabular-nums whitespace-nowrap shrink-0">
+                {settings.currency.symbol}{Number(item.total_price).toFixed(2)}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-card border border-border p-4 space-y-2 text-sm tabular-nums">
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">Subtotal</span>
+          <span>{settings.currency.symbol}{Number(order.subtotal).toFixed(2)}</span>
+        </div>
+        {order.discount_amount > 0 && (
+          <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+            <span>Discount</span>
+            <span>-{settings.currency.symbol}{Number(order.discount_amount).toFixed(2)}</span>
+          </div>
+        )}
+        <div className="flex justify-between">
+          <span className="text-muted-foreground">Tax</span>
+          <span>{settings.currency.symbol}{Number(order.tax_amount).toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between items-baseline pt-2 border-t border-border">
+          <span className="font-bold">Grand Total</span>
+          <span className="text-xl font-bold">{settings.currency.symbol}{Number(order.total_amount).toFixed(2)}</span>
+        </div>
+      </section>
 
       <div style={{ display: 'none' }}>
         <Invoice ref={invoiceRef} {...invoiceDataForPrint} />
