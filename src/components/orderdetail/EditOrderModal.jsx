@@ -3,12 +3,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/components/ui/use-toast';
 import { useMenu } from '@/hooks/useMenu';
 import { useOrderEdit } from '@/hooks/useOrders';
 import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
-import { Minus, Plus, Trash2, IndianRupee, Smartphone, CreditCard, Loader2 } from 'lucide-react';
+import {
+  Minus, Plus, Trash2, IndianRupee, Smartphone, CreditCard, Loader2,
+  User, ShoppingCart, Percent, Wallet, ChevronDown,
+} from 'lucide-react';
 
 const PAYMENT_METHODS = [
   { value: 'CASH', label: 'Cash', icon: IndianRupee },
@@ -29,7 +31,9 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
   const [discountValue, setDiscountValue] = useState(order.discount_value ? String(order.discount_value) : '');
   const [items, setItems] = useState(order.order_items.map((i) => ({ ...i })));
   const [isSaving, setIsSaving] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
 
+  const symbol = settings.currency.symbol;
   const subtotal = items.reduce((sum, i) => sum + i.total_price, 0);
   const discountAmount = discountType === 'percent'
     ? subtotal * ((parseFloat(discountValue) || 0) / 100)
@@ -89,133 +93,185 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Edit Invoice {order.invoice_number}</DialogTitle>
-          <DialogDescription>Update customer, items, discount, or payment method.</DialogDescription>
+      {/*
+        max-w-[calc(100vw-1.5rem)] so the sheet can never be wider than the
+        screen: the base dialog is w-full, and a long item name used to push it
+        past the viewport, cutting off the close button.
+      */}
+      <DialogContent className="sm:max-w-lg max-w-[calc(100vw-1.5rem)] max-h-[88vh] overflow-y-auto overflow-x-hidden rounded-2xl p-4">
+        <DialogHeader className="pr-6 min-w-0">
+          <DialogTitle className="text-lg">Edit {order.invoice_number}</DialogTitle>
+          <DialogDescription className="text-xs">
+            Corrections are recorded on the invoice.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-6 py-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="edit-customer-name">Customer Name</Label>
-              <Input id="edit-customer-name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Optional" className="mt-1" />
+        <div className="space-y-3 min-w-0">
+          <section className="rounded-2xl bg-card border border-border p-3 space-y-3 min-w-0">
+            <div className="flex items-center gap-2">
+              <User className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold">Customer</h3>
             </div>
-            <div>
-              <Label htmlFor="edit-customer-phone">Customer Phone</Label>
-              <Input id="edit-customer-phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="For WhatsApp bill" className="mt-1" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="min-w-0">
+                <Label htmlFor="edit-customer-name" className="text-xs">Name</Label>
+                <Input id="edit-customer-name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in customer" className="mt-1 h-10 rounded-xl" />
+              </div>
+              <div className="min-w-0">
+                <Label htmlFor="edit-customer-phone" className="text-xs">Phone</Label>
+                <Input id="edit-customer-phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="For WhatsApp bill" inputMode="tel" className="mt-1 h-10 rounded-xl" />
+              </div>
             </div>
-          </div>
+            <div className="min-w-0">
+              <Label htmlFor="edit-table-name" className="text-xs">Table</Label>
+              <Input id="edit-table-name" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder="Leave blank for takeaway" className="mt-1 h-10 rounded-xl" />
+            </div>
+          </section>
 
-          <div>
-            <Label htmlFor="edit-table-name">Table</Label>
-            <Input id="edit-table-name" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder="Table name" className="mt-1" />
-          </div>
+          <section className="rounded-2xl bg-card border border-border p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold">Items</h3>
+              <span className="text-xs text-muted-foreground ml-auto tabular-nums">
+                {items.reduce((sum, i) => sum + i.quantity, 0)} total
+              </span>
+            </div>
 
-          <div>
-            <Label className="text-base font-medium">Items</Label>
-            <div className="space-y-2 mt-2">
-              {items.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-2">No items -- add at least one below.</p>
-              ) : (
-                items.map((item, index) => (
-                  <div
-                    key={index}
-                    className={`p-3 rounded-lg flex items-center justify-between ${settings.darkMode ? 'bg-gray-700/50' : 'bg-gray-100'}`}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">{item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {settings.currency.symbol}{item.unit_price.toFixed(2)} x {item.quantity} = {settings.currency.symbol}{item.total_price.toFixed(2)}
+            {items.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-2">No items — add at least one below.</p>
+            ) : (
+              <div className="space-y-2">
+                {items.map((item, index) => (
+                  <div key={index} className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 flex items-center gap-2">
+                    {/* min-w-0 + break-words: a name with no spaces has to wrap
+                        rather than widen the row and with it the whole sheet. */}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm [overflow-wrap:anywhere]">
+                        {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                        {symbol}{Number(item.unit_price).toFixed(2)} × {item.quantity} = {symbol}{Number(item.total_price).toFixed(2)}
                       </p>
                     </div>
-                    <div className="flex items-center space-x-1.5 ml-2 shrink-0">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => updateQuantity(index, item.quantity - 1)}>
-                        <Minus className="w-3 h-3" />
-                      </Button>
-                      <span className="w-6 text-center text-sm font-medium">{item.quantity}</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => updateQuantity(index, item.quantity + 1)}>
-                        <Plus className="w-3 h-3" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => removeItemAt(index)}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button onClick={() => updateQuantity(index, item.quantity - 1)} aria-label={`Decrease ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold tabular-nums">{item.quantity}</span>
+                      <button onClick={() => updateQuantity(index, item.quantity + 1)} aria-label={`Increase ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => removeItemAt(index)} aria-label={`Remove ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-destructive hover:bg-destructive/10 active:scale-95 transition">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-                ))
-              )}
-            </div>
-            <details className="mt-3">
-              <summary className="text-sm text-primary cursor-pointer select-none">+ Add item from menu</summary>
-              <div className="mt-3">
-                <MenuItemPicker menuItems={menuItems} onAdd={handleAddMenuItem} settings={settings} />
-              </div>
-            </details>
-          </div>
-
-          <div>
-            <Label>Discount</Label>
-            <div className="flex items-center space-x-2 mt-1">
-              <select
-                value={discountType}
-                onChange={(e) => setDiscountType(e.target.value)}
-                className={`p-2 border rounded-lg ${settings.darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-background border-border'}`}
-              >
-                <option value="flat">{settings.currency.symbol}</option>
-                <option value="percent">%</option>
-              </select>
-              <Input type="number" min="0" step="0.01" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" className="flex-grow" />
-            </div>
-          </div>
-
-          <div>
-            <Label className="text-base font-medium">Payment Method</Label>
-            <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="mt-2 grid grid-cols-3 gap-2">
-              {PAYMENT_METHODS.map((method) => {
-                const Icon = method.icon;
-                const isActive = paymentMethod === method.value;
-                return (
-                  <Label
-                    key={method.value}
-                    htmlFor={`edit-pay-${method.value}`}
-                    className={`flex flex-col items-center justify-center space-y-1 p-3 rounded-lg border cursor-pointer transition-all
-                      ${settings.darkMode ? 'border-gray-700 hover:bg-gray-700/50' : 'border-gray-200 hover:bg-gray-100/70'}
-                      ${isActive ? (settings.darkMode ? 'bg-gray-700 border-primary ring-1 ring-primary' : 'bg-primary/10 border-primary ring-1 ring-primary') : ''}`}
-                  >
-                    <RadioGroupItem value={method.value} id={`edit-pay-${method.value}`} className="sr-only" />
-                    <Icon className={`w-5 h-5 ${isActive ? 'text-primary' : (settings.darkMode ? 'text-gray-300' : 'text-gray-600')}`} />
-                    <span className="text-sm font-medium">{method.label}</span>
-                  </Label>
-                );
-              })}
-            </RadioGroup>
-          </div>
-
-          <div className="border-t pt-4 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span>Subtotal</span>
-              <span>{settings.currency.symbol}{subtotal.toFixed(2)}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-sm text-green-600">
-                <span>Discount</span>
-                <span>-{settings.currency.symbol}{discountAmount.toFixed(2)}</span>
+                ))}
               </div>
             )}
-            <div className="flex justify-between text-sm">
-              <span>Tax ({((settings.taxRate || 0) * 100).toFixed(0)}%)</span>
-              <span>{settings.currency.symbol}{taxAmount.toFixed(2)}</span>
+
+            <button
+              onClick={() => setShowPicker((v) => !v)}
+              aria-expanded={showPicker}
+              className="w-full h-10 rounded-xl border border-dashed border-border text-sm font-semibold text-primary flex items-center justify-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Add item from menu
+              <ChevronDown className={`w-4 h-4 transition-transform ${showPicker ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showPicker && (
+              <div className="pt-1">
+                <MenuItemPicker menuItems={menuItems} onAdd={handleAddMenuItem} settings={settings} />
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl bg-card border border-border p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <Percent className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold">Discount</h3>
             </div>
-            <div className="flex justify-between font-bold text-lg">
-              <span>Total</span>
-              <span>{settings.currency.symbol}{total.toFixed(2)}</span>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-xl border border-border overflow-hidden shrink-0">
+                {[{ value: 'flat', label: symbol }, { value: 'percent', label: '%' }].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setDiscountType(option.value)}
+                    aria-pressed={discountType === option.value}
+                    className={`w-10 h-10 text-sm font-bold transition-colors ${
+                      discountType === option.value ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <Input
+                type="number" min="0" step="0.01" inputMode="decimal"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                placeholder="0"
+                aria-label="Discount amount"
+                className="h-10 rounded-xl flex-1 min-w-0 tabular-nums"
+              />
             </div>
-          </div>
+          </section>
+
+          <section className="rounded-2xl bg-card border border-border p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold">Payment Method</h3>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {PAYMENT_METHODS.map((method) => {
+                const Icon = method.icon;
+                const active = paymentMethod === method.value;
+                return (
+                  <button
+                    key={method.value}
+                    type="button"
+                    onClick={() => setPaymentMethod(method.value)}
+                    aria-pressed={active}
+                    className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
+                      active ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary' : 'border-border text-muted-foreground'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="text-xs font-semibold">{method.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-2xl bg-card border border-border p-3 space-y-1.5 text-sm tabular-nums">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span>{symbol}{subtotal.toFixed(2)}</span>
+            </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                <span>Discount</span>
+                <span>-{symbol}{discountAmount.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Tax ({((settings.taxRate || 0) * 100).toFixed(0)}%)</span>
+              <span>{symbol}{taxAmount.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-baseline pt-2 border-t border-border">
+              <span className="font-bold">Total</span>
+              <span className="text-xl font-bold">{symbol}{total.toFixed(2)}</span>
+            </div>
+          </section>
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
-          <Button type="button" onClick={handleSave} disabled={isSaving}>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={onClose} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button type="button" className="h-11 rounded-xl" onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             Save Changes
           </Button>
