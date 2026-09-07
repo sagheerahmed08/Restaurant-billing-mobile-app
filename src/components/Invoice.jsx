@@ -65,7 +65,12 @@ const Invoice = React.forwardRef(({
 
       <hr className="my-2 border-black border-dashed" />
 
-      <table className="w-full mb-2">
+      {/*
+        table-fixed keeps the columns at these widths whatever the item names
+        are. Without it a single long unbroken name stretches the table past
+        the 80mm roll, pushing Rate and Total off the paper.
+      */}
+      <table className="w-full mb-2 table-fixed">
         <thead>
           <tr>
             <th className="text-left w-[50%]">Item</th>
@@ -77,10 +82,11 @@ const Invoice = React.forwardRef(({
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
-              <td>{item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}</td>
-              <td className="text-center">{item.quantity}</td>
-              <td className="text-right">{settings.currency.symbol}{item.unit_price.toFixed(2)}</td>
-              <td className="text-right">{settings.currency.symbol}{item.total_price.toFixed(2)}</td>
+              {/* break-words so a name with no spaces still wraps in its column */}
+              <td className="break-words pr-1 align-top">{item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}</td>
+              <td className="text-center align-top">{item.quantity}</td>
+              <td className="text-right align-top">{settings.currency.symbol}{item.unit_price.toFixed(2)}</td>
+              <td className="text-right align-top">{settings.currency.symbol}{item.total_price.toFixed(2)}</td>
             </tr>
           ))}
         </tbody>

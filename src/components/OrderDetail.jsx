@@ -180,15 +180,17 @@ const OrderDetail = () => {
           </h2>
           <div className="space-y-3">
             {order.order_items.map((item) => (
-              <div key={item.id} className={`p-3 rounded-lg flex justify-between items-center ${settings.darkMode ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
-                <div>
-                  <p className="font-medium">{item.item_name}</p>
+              <div key={item.id} className={`p-3 rounded-lg flex justify-between items-start gap-3 ${settings.darkMode ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
+                {/* min-w-0 + break-words so an item name with no spaces wraps
+                    instead of pushing the price out of the card. */}
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium break-words">{item.item_name}</p>
                   {item.variant_name && (
                     <p className={`text-xs ${settings.darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{item.variant_name}</p>
                   )}
                 </div>
-                <div className="text-right">
-                  <p>{item.quantity} x {settings.currency.symbol}{item.unit_price.toFixed(2)}</p>
+                <div className="text-right shrink-0">
+                  <p className="whitespace-nowrap">{item.quantity} x {settings.currency.symbol}{item.unit_price.toFixed(2)}</p>
                   <p className="font-medium">{settings.currency.symbol}{item.total_price.toFixed(2)}</p>
                 </div>
               </div>
