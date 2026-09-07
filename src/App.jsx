@@ -13,6 +13,7 @@ import RestaurantSettings from '@/components/settings/RestaurantSettings';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import PaymentMethodSettings from '@/components/settings/PaymentMethodSettings';
 import StaffSettings from '@/components/settings/StaffSettings';
+import PrinterSettings from '@/components/settings/PrinterSettings';
 import Layout from '@/components/Layout';
 import Customers from '@/components/Customers';
 import CustomerDetail from '@/components/CustomerDetail';
@@ -91,6 +92,7 @@ function App() {
               <Route path="/settings/appearance" element={<AppearanceSettings />} />
               <Route path="/settings/payments" element={<PaymentMethodSettings />} />
               <Route path="/settings/staff" element={<StaffSettings />} />
+              <Route path="/settings/printer" element={<PrinterSettings />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/customers/:customerId" element={<CustomerDetail />} />
               <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />

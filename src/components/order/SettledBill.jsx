@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, ReceiptText, Printer, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAppPrint } from '@/lib/print';
 import { sendWhatsAppBill } from '@/lib/whatsapp';
 import Invoice from '@/components/Invoice';
+import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 
 /**
  * Confirmation shown after a bill is settled, for both dine-in and takeaway.
@@ -21,6 +22,17 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const invoiceRef = useRef();
   const handlePrint = useAppPrint(invoiceRef);
   const [sending, setSending] = useState(false);
+  const { printer } = usePrinterSettings();
+  const autoPrinted = useRef(false);
+
+  // Print on settle, once per settled bill: without the guard a re-render would
+  // fire the print dialog again.
+  useEffect(() => {
+    if (printer.autoPrint && !autoPrinted.current) {
+      autoPrinted.current = true;
+      handlePrint();
+    }
+  }, [printer.autoPrint, handlePrint]);
 
   const invoiceProps = {
     items: invoice.items,
@@ -81,8 +93,16 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
         line that the preview omits, so what leaves the printer is still a
         complete invoice.
       */}
+      {/* One node holds the ref and every requested copy, so the print job
+          carries them all rather than opening the dialog repeatedly. */}
       <div style={{ display: 'none' }} aria-hidden="true">
-        <Invoice ref={invoiceRef} {...invoiceProps} />
+        <div ref={invoiceRef}>
+          {Array.from({ length: Math.max(1, printer.copies || 1) }).map((_, copy) => (
+            <div key={copy} style={{ pageBreakAfter: 'always' }}>
+              <Invoice {...invoiceProps} />
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-2">

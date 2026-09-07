@@ -1,5 +1,6 @@
 import React from 'react';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { usePrinterSettings, paperClasses } from '@/hooks/usePrinterSettings';
 
 /**
  * `variant` "full" is the printed receipt and keeps the shop header, return
@@ -13,8 +14,12 @@ const Invoice = React.forwardRef(({
   invoiceNumber, paymentMethod, orderType, variant = 'full',
 }, ref) => {
   const { settings } = useShopSettings();
+  const { printer } = usePrinterSettings();
   const shopAddressLines = settings.address?.split(', ') || [];
   const full = variant !== 'compact';
+  // The printed copy follows this terminal's paper and type size; the on-screen
+  // preview stays fluid so it fits a phone whatever the printer is set to.
+  const { width, font } = paperClasses(printer.paperSize, printer.fontScale);
 
   return (
     // The printed copy must stay exactly 80mm to match the thermal roll. The
@@ -22,7 +27,7 @@ const Invoice = React.forwardRef(({
     // phone instead of overflowing its container and looking left-aligned.
     <div
       ref={ref}
-      className={`p-4 font-mono text-xs bg-white text-black ${full ? 'w-[80mm]' : 'w-full max-w-[80mm] mx-auto'}`}
+      className={`p-4 font-mono bg-white text-black ${font} ${full ? width : 'w-full max-w-[80mm] mx-auto'}`}
     >
       {full && (
         <>

@@ -21,7 +21,7 @@ const CONFIGURE = [
   { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement' },
   { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode and theme colour' },
   { to: '/settings/staff', icon: Users, label: 'Users & Staff', description: 'Roles and access for your team' },
-  { icon: Printer, label: 'Printer Settings', description: 'Uses the device print dialog for now', blocked: true },
+  { to: '/settings/printer', icon: Printer, label: 'Printer Settings', description: 'Paper size, copies and test print' },
 ];
 
 const Row = ({ item, onNavigate }) => {
