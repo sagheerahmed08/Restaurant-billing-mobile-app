@@ -117,7 +117,16 @@ const StaffSettings = () => {
 
     if (signUpError) {
       setBusy(false);
-      toast({ title: 'Couldn’t create the account', description: signUpError.message, variant: 'destructive' });
+      // The limit is on confirmation emails, not on accounts, so the raw
+      // message sends you looking in the wrong place. Nothing was created.
+      const rateLimited = /rate limit/i.test(signUpError.message || '');
+      toast({
+        title: rateLimited ? 'Blocked by the email limit' : 'Couldn’t create the account',
+        description: rateLimited
+          ? 'Supabase emails a confirmation for every new sign-in and its built-in mail service allows only a couple an hour. Turn off “Confirm email” under Authentication → Providers → Email to add staff without sending any mail. Nothing was created just now.'
+          : signUpError.message,
+        variant: 'destructive',
+      });
       return;
     }
 
