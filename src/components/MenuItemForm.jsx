@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, PlusCircle, Trash2, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -101,7 +102,14 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
     setCategoryToDelete(null);
   };
 
-  return (
+  /*
+    Rendered into <body> rather than in place. This form is mounted inside the
+    Menu page's space-y-4 stack, and space-y puts a top margin on every child
+    after the first -- including a fixed overlay, which then sat 16px down the
+    screen with 16px of the backdrop missing at the bottom. A portal also keeps
+    it out of reach of any ancestor that later creates a containing block.
+  */
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
@@ -241,7 +249,8 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };
 

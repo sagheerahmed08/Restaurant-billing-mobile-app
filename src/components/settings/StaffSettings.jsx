@@ -265,7 +265,7 @@ const StaffSettings = () => {
           <p className="font-semibold text-sm">Your password</p>
           <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
         </div>
-        <Button variant="outline" className="h-9 rounded-xl text-xs shrink-0" onClick={() => setPasswordOpen(true)}>
+        <Button variant="outline" className="tap-safe h-9 rounded-xl text-xs shrink-0" onClick={() => setPasswordOpen(true)}>
           Change
         </Button>
       </div>
@@ -306,8 +306,8 @@ const StaffSettings = () => {
             <button
               onClick={() => toggleActive(member)}
               disabled={!isOwner}
-              className={`text-[10px] font-bold px-2 py-1 rounded-full disabled:opacity-60 ${
-                member.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground'
+              className={`text-[10px] font-bold px-2 py-1 rounded-full disabled:opacity-60 tap-safe-all ${
+                member.is_active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'
               }`}
             >
               {member.is_active ? 'Active' : 'Disabled'}
@@ -334,14 +334,14 @@ const StaffSettings = () => {
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                className="h-9 rounded-xl text-xs flex-1"
+                className="tap-safe h-9 rounded-xl text-xs flex-1"
                 onClick={() => { setRenaming(member); setNewName(member.full_name || ''); }}
               >
                 <Pencil className="w-3.5 h-3.5 mr-1.5" /> Rename
               </Button>
               <Button
                 variant="outline"
-                className="h-9 rounded-xl text-xs flex-1"
+                className="tap-safe h-9 rounded-xl text-xs flex-1"
                 onClick={() => sendReset(member)}
                 disabled={busy || !member.email}
               >

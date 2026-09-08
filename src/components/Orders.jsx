@@ -59,7 +59,7 @@ const Orders = () => {
           <button
             key={name}
             onClick={() => setFilter(name)}
-            className={`shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
+            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
               filter === name ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground'
             }`}
           >
@@ -73,7 +73,7 @@ const Orders = () => {
           <button
             key={option.type}
             onClick={() => setRange(option.type)}
-            className={`shrink-0 px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
+            className={`tap-safe press shrink-0 px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
               range === option.type ? 'bg-foreground text-background' : 'bg-muted/60 text-muted-foreground'
             }`}
           >

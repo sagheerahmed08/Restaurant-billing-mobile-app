@@ -80,7 +80,7 @@ const Reports = () => {
           <button
             key={option.type}
             onClick={() => setRange(option)}
-            className={`shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
+            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
               range.type === option.type
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-card border border-border text-muted-foreground'

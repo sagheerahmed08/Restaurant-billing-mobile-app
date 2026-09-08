@@ -25,7 +25,7 @@ const RevenueChartCard = ({ currencySymbol, todaysRevenue, revenueChangePct, hou
     <div className="rounded-[22px] bg-card border border-border/70 shadow-sm p-4 mt-3">
       <div className="flex items-center justify-between mb-1">
         <h2 className="text-base font-bold text-foreground">Revenue Overview</h2>
-        <button onClick={onViewAll} className="text-xs font-semibold text-primary">View All</button>
+        <button onClick={onViewAll} className="text-xs font-semibold text-primary px-2 py-2 -my-2 -mr-2 rounded-lg tap-safe press">View All</button>
       </div>
       <div className="flex items-baseline gap-2 mb-3">
         <p className="text-xl font-bold text-foreground">{currencySymbol}{todaysRevenue.toFixed(2)}</p>

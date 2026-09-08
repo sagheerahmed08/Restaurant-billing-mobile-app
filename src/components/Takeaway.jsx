@@ -252,18 +252,18 @@ const Takeaway = () => {
                   <Button
                     variant="ghost"
                     aria-label={`Close ${order.invoice_number || 'order'} without charging`}
-                    className="h-9 w-9 p-0 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+                    className="tap-safe h-9 w-9 p-0 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => setClosing(order)}
                   >
                     <X className="w-4 h-4" />
                   </Button>
                   {nextStep && (
-                    <Button variant="outline" className="h-9 text-xs rounded-xl" onClick={() => advance(order)}>
+                    <Button variant="outline" className="tap-safe h-9 text-xs rounded-xl" onClick={() => advance(order)}>
                       <Bell className="w-3.5 h-3.5 mr-1" />
                       {nextStep === 'preparing' ? 'Start' : 'Mark Ready'}
                     </Button>
                   )}
-                  <Button className="h-9 text-xs rounded-xl" onClick={() => setSettling(order)}>
+                  <Button className="tap-safe h-9 text-xs rounded-xl" onClick={() => setSettling(order)}>
                     <CircleDollarSign className="w-3.5 h-3.5 mr-1" /> Settle
                   </Button>
                 </div>

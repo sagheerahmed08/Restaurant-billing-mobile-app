@@ -300,7 +300,7 @@ const Customers = () => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="w-9 h-9 mr-2 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
+                    className="tap-safe w-9 h-9 mr-2 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
                     aria-label={`Actions for ${customer.name}`}
                   >
                     <MoreVertical className="w-4 h-4" />

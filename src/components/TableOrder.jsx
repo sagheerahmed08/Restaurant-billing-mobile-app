@@ -171,7 +171,7 @@ const TableOrder = () => {
           headerAction={(
             <Button
               variant={billRequested ? 'destructive' : 'outline'}
-              className="h-9 rounded-xl shrink-0"
+              className="tap-safe h-9 rounded-xl shrink-0"
               onClick={handleRequestBill}
               aria-pressed={billRequested}
             >

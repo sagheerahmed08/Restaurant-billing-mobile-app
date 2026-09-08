@@ -145,7 +145,7 @@ const Menu = () => {
           <button
             key={tab.name}
             onClick={() => setCategory(tab.name)}
-            className={`shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
+            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
               category === tab.name ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground'
             }`}
           >
@@ -159,7 +159,7 @@ const Menu = () => {
           <button
             key={option.value}
             onClick={() => setAvailability(option.value)}
-            className={`px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
+            className={`tap-safe press px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
               availability === option.value ? 'bg-foreground text-background' : 'bg-muted/60 text-muted-foreground'
             }`}
           >
@@ -231,7 +231,7 @@ const Menu = () => {
               </div>
 
               <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${
-                item.is_available ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground'
+                item.is_available ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'
               }`}>
                 {item.is_available ? 'Active' : 'Inactive'}
               </span>
@@ -239,7 +239,7 @@ const Menu = () => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
+                    className="tap-safe w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
                     aria-label={`Actions for ${item.name}`}
                   >
                     <MoreVertical className="w-4 h-4" />

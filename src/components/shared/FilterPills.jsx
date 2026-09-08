@@ -44,7 +44,7 @@ const FilterPills = ({ options, value, onChange, ariaLabel, compact = false }) =
           role="tab"
           aria-selected={active}
           onClick={() => onChange(option.value)}
-          className={`shrink-0 rounded-full border font-semibold transition-colors press ${
+          className={`shrink-0 rounded-full border font-semibold transition-colors press tap-safe ${
             compact ? 'px-2.5 h-8 text-[11px]' : 'px-3.5 h-9 text-xs'
           } ${active ? tone.on : tone.off}`}
         >

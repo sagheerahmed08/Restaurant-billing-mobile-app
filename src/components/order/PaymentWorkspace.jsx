@@ -32,7 +32,7 @@ const PaymentWorkspace = ({
         <button
           onClick={onBack}
           aria-label="Back to order"
-          className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-muted active:scale-95 transition"
+          className="tap-safe w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-muted active:scale-95 transition"
         >
           <ArrowLeft className="w-4.5 h-4.5" />
         </button>

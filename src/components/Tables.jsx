@@ -170,7 +170,7 @@ const Tables = () => {
                           setPendingDelete(table);
                         }
                       }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                      className="absolute top-2 right-2 p-1.5 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer tap-safe-all"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </span>

@@ -29,7 +29,7 @@ const CustomerInfoCard = ({ customer, settings, onEdit, orderCount = 0, totalSpe
       <button
         onClick={onEdit}
         aria-label="Edit customer"
-        className="w-9 h-9 shrink-0 rounded-xl border border-border flex items-center justify-center text-muted-foreground active:scale-95 transition"
+        className="tap-safe w-9 h-9 shrink-0 rounded-xl border border-border flex items-center justify-center text-muted-foreground active:scale-95 transition"
       >
         <Edit className="w-4 h-4" />
       </button>

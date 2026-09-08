@@ -42,7 +42,7 @@ const PurchaseHistoryItem = ({ order, settings, onPrintInvoice, onViewInvoice })
       <button
         onClick={() => onPrintInvoice(order)}
         aria-label={`Print ${order.invoice_number}`}
-        className="w-9 h-9 mr-2 shrink-0 rounded-xl border border-border flex items-center justify-center text-muted-foreground active:scale-95 transition"
+        className="tap-safe w-9 h-9 mr-2 shrink-0 rounded-xl border border-border flex items-center justify-center text-muted-foreground active:scale-95 transition"
       >
         <Printer className="w-4 h-4" />
       </button>

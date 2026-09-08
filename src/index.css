@@ -196,6 +196,14 @@
     padding-inline: 1rem;
     scroll-padding-inline: 1rem;
     overscroll-behavior-x: contain;
+    /*
+      Setting overflow-x makes overflow-y compute to auto rather than visible,
+      which clipped the .tap-safe hit area off the pills inside. The block
+      padding gives that area room inside the clip box; the matching negative
+      margin means the row still occupies exactly the height it did before.
+    */
+    padding-block: 6px;
+    margin-block: -6px;
   }
   .scroll-row::-webkit-scrollbar {
     width: 0;
@@ -212,6 +220,27 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
     border-radius: 0.5rem;
+  }
+
+  /*
+    Grows the touch area around a small control without moving anything on
+    screen. The box still measures what the design asks for; the thumb gets
+    the ~44px it needs. Vertical only by default, because these sit in rows
+    with small horizontal gaps and neighbours must not steal each other's
+    taps. .tap-safe-all expands both axes, for controls that stand alone.
+  */
+  .tap-safe { position: relative; }
+  .tap-safe::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .tap-safe-all { position: relative; }
+  .tap-safe-all::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+    border-radius: 9999px;
   }
 
   /* Press feedback for anything touchable. Kept to a 2% dip: staff tap these
