@@ -62,7 +62,11 @@ const MATRIX = {
   'reports.view':       [F, F, F, N],
   'reports.export':     [F, F, N, N],
   'audit.view':         [F, F, N, N],
-  'settings.access':    [F, F, L, N],
+  // A server reaches Settings only to see their own account and sign out --
+  // the rows themselves are capability-filtered, so they get App Preferences,
+  // support and Logout, and nothing that configures the restaurant. Without
+  // this they had no way to log out at all, Logout living on that page.
+  'settings.access':    [F, F, L, L],
 };
 
 export const CAPABILITY_LABELS = {

@@ -28,7 +28,7 @@
 --   invoice.edit            y       -        -        -
 --   invoice.void            y       y        y*       -
 --   reports.view            y       y        y        -
---   settings.access         y       y        y*       -
+--   settings.access         y       y        y*       y* (own account + logout)
 --
 --   y* = the interface asks for confirmation first; the database allows it.
 
@@ -65,7 +65,7 @@ as $$
     when 'cashier' then capability in (
       'orders.take', 'orders.settle', 'orders.close_free', 'menu.manage',
       'customers.manage', 'invoice.void', 'reports.view', 'settings.access')
-    when 'server' then capability in ('orders.take', 'customers.manage')
+    when 'server' then capability in ('orders.take', 'customers.manage', 'settings.access')
     else false
   end;
 $$;
