@@ -84,7 +84,7 @@ const Login = () => {
         </form>
 
         <p className="text-xs text-muted-foreground text-center mt-4">
-          Accounts are created by the restaurant owner in the Supabase dashboard.
+          Accounts are created by the restaurant owner, in Settings → Users &amp; Staff.
         </p>
       </motion.div>
     </div>
