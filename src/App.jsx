@@ -24,6 +24,7 @@ import TakeawayOrder from '@/components/TakeawayOrder';
 import Orders from '@/components/Orders';
 import Login from '@/components/Login';
 import AccessRestricted from '@/components/shared/AccessRestricted';
+import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -96,6 +97,7 @@ function App() {
         <ShopSettingsProvider>
           <ThemeWrapper>
           <RequireStaff>
+          <AndroidBackHandler />
           <Layout>
             <RequireCapability>
             <Routes>

@@ -26,6 +26,17 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
   const [categoryToDelete, setCategoryToDelete] = useState(null);
   const { toast } = useToast();
 
+  // This panel is a hand-rolled overlay rather than a Radix dialog, so nothing
+  // was closing it on Escape. Android's back button is routed through Escape so
+  // each overlay keeps its own close behaviour — without this, a back press
+  // here would be swallowed and the form would sit there.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     if (initialData) {
       setFormData({
