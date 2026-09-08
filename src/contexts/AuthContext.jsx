@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { can, isLimited, levelFor } from '@/lib/permissions';
 
 const AuthContext = createContext();
 
@@ -77,6 +78,15 @@ export const AuthProvider = ({ children }) => {
         role,
         isOwner: role === 'owner',
         canManageSettings: role === 'owner' || role === 'manager',
+        /*
+          Ask by capability, not by role name. `can('tables.manage')` survives a
+          new role being added; `role === 'manager'` scattered through the
+          components is what let Manager and Cashier drift into being the same
+          thing while the Staff screen said otherwise.
+        */
+        can: (capability) => can(role, capability),
+        isLimited: (capability) => isLimited(role, capability),
+        levelFor: (capability) => levelFor(role, capability),
         loading,
         authRequired,
         signIn,

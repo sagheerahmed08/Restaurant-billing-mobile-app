@@ -25,7 +25,7 @@ const OrderDetail = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
-  const { isOwner } = useAuth();
+  const { can } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
   const invoiceRef = useRef();
@@ -153,12 +153,14 @@ const OrderDetail = () => {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setIsEditing(true)} aria-label="Edit invoice">
-            <Pencil className="w-4 h-4" />
-          </Button>
+          {can('invoice.edit') && (
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setIsEditing(true)} aria-label="Edit invoice">
+              <Pencil className="w-4 h-4" />
+            </Button>
+          )}
           {/* Owners only. The database enforces this too for settled invoices,
               but a button that is going to be refused shouldn't be offered. */}
-          {isOwner && (
+          {can('invoice.void') && (
             <Button
               variant="outline"
               size="icon"

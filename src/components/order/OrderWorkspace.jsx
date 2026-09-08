@@ -105,9 +105,17 @@ const OrderWorkspace = ({
               {settings.currency.symbol}{Number(total || 0).toFixed(2)}
             </p>
           </div>
-          <Button className="ml-auto h-11 px-5 rounded-xl" onClick={onNext}>
-            {nextLabel} <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
+          {/* A role that cannot take payment still needs to see the total and
+              keep adding items — it just has no way through to settlement. */}
+          {onNext ? (
+            <Button className="ml-auto h-11 px-5 rounded-xl" onClick={onNext}>
+              {nextLabel} <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Button>
+          ) : (
+            <span className="ml-auto text-xs text-muted-foreground text-right max-w-[9rem]">
+              Ask a cashier to settle this bill
+            </span>
+          )}
         </div>
       )}
     </div>

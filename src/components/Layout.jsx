@@ -2,17 +2,27 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { LayoutDashboard, LayoutGrid, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
+// `capability` omitted means every signed-in staff member gets the tab.
 const NAV_ITEMS = [
   { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { path: '/tables', icon: LayoutGrid, label: 'Tables' },
   { path: '/takeaway', icon: CookingPot, label: 'Take Away' },
-  { path: '/menu', icon: UtensilsCrossed, label: 'Menu' },
-  { path: '/settings', icon: SettingsIcon, label: 'Settings' },
+  { path: '/menu', icon: UtensilsCrossed, label: 'Menu', capability: 'menu.manage' },
+  { path: '/settings', icon: SettingsIcon, label: 'Settings', capability: 'settings.access' },
 ];
 
 const Layout = ({ children }) => {
   const location = useLocation();
+  const { can, authRequired, role } = useAuth();
+
+  // A tab that leads straight to "Access Restricted" is worse than no tab, so
+  // the row is built from what this role can actually open. With auth not yet
+  // configured there is no role to test and everything shows, as before.
+  const navItems = NAV_ITEMS.filter(
+    (item) => !item.capability || !authRequired || !role || can(item.capability),
+  );
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/';
@@ -59,7 +69,7 @@ const Layout = ({ children }) => {
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none">
         <div className="glass-sheen pointer-events-auto w-full max-w-md bg-popover border border-border shadow-[0_12px_40px_-8px_hsl(220_40%_20%/0.25)] dark:shadow-[0_12px_40px_-8px_hsl(220_60%_2%/0.7)] rounded-[28px] px-1.5 py-2 flex items-center justify-between">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
             return (

@@ -11,6 +11,7 @@ import { useTables } from '@/hooks/useTables';
 import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
 import StatusBadge from '@/components/shared/StatusBadge';
+import { useAuth } from '@/contexts/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -51,6 +52,8 @@ const Tables = () => {
   const [newTableCapacity, setNewTableCapacity] = useState('4');
   const [filter, setFilter] = useState('all');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const { can } = useAuth();
+  const mayManageTables = can('tables.manage');
 
   const counts = useMemo(() => ({
     all: tables.length,
@@ -100,8 +103,8 @@ const Tables = () => {
       <PageHeader
         title="Tables"
         subtitle="Tap a table to take or settle its order"
-        actionLabel="Add Table"
-        onAction={openAddDialog}
+        actionLabel={mayManageTables ? 'Add Table' : undefined}
+        onAction={mayManageTables ? openAddDialog : undefined}
       />
 
       <FilterPills
@@ -132,7 +135,7 @@ const Tables = () => {
           <p className="text-sm text-muted-foreground mt-1">
             {tables.length === 0 ? 'Add your first table to start taking orders.' : 'Try another filter.'}
           </p>
-          {tables.length === 0 ? (
+          {tables.length === 0 && mayManageTables ? (
             <Button className="mt-4" onClick={openAddDialog}>
               <Plus className="w-4 h-4 mr-2" /> Add Your First Table
             </Button>
@@ -157,7 +160,7 @@ const Tables = () => {
                   onClick={() => navigate(`/tables/${table.id}`)}
                   className={`relative text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
                 >
-                  {table.status === 'free' && (
+                  {table.status === 'free' && mayManageTables && (
                     <span
                       role="button"
                       tabIndex={0}

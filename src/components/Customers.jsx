@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
 import BackButton from '@/components/shared/BackButton';
+import { useAuth } from '@/contexts/AuthContext';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import {
@@ -87,6 +88,8 @@ const Customers = () => {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [customerToDelete, setCustomerToDelete] = useState(null);
   const [isAdding, setIsAdding] = useState(false);
+  const { isLimited } = useAuth();
+  const readOnly = isLimited('customers.manage');
 
 
   const fetchCustomers = useCallback(async () => {
@@ -237,9 +240,11 @@ const Customers = () => {
             </p>
           </div>
         </div>
-        <Button className="h-10 rounded-xl shrink-0" onClick={() => setIsAdding(true)}>
-          <UserPlus className="w-4 h-4 mr-1.5" /> Add
-        </Button>
+        {!readOnly && (
+          <Button className="h-10 rounded-xl shrink-0" onClick={() => setIsAdding(true)}>
+            <UserPlus className="w-4 h-4 mr-1.5" /> Add
+          </Button>
+        )}
       </div>
 
       <SearchInput
@@ -302,6 +307,7 @@ const Customers = () => {
                   <button
                     className="tap-safe w-9 h-9 mr-2 rounded-xl flex items-center justify-center text-muted-foreground shrink-0 active:bg-muted"
                     aria-label={`Actions for ${customer.name}`}
+                    disabled={readOnly}
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>

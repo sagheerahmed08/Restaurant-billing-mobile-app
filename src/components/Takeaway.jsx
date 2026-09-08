@@ -10,6 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import PaymentModal from '@/components/PaymentModal';
 import PageHeader from '@/components/shared/PageHeader';
@@ -60,6 +61,9 @@ const Takeaway = () => {
   const [settling, setSettling] = useState(null);
   const [closing, setClosing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const { can } = useAuth();
+  const maySettle = can('orders.settle');
+  const mayCloseFree = can('orders.close_free');
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -249,6 +253,7 @@ const Takeaway = () => {
 
               {!isPaid && (
                 <div className="flex gap-2">
+                  {mayCloseFree && (
                   <Button
                     variant="ghost"
                     aria-label={`Close ${order.invoice_number || 'order'} without charging`}
@@ -257,15 +262,18 @@ const Takeaway = () => {
                   >
                     <X className="w-4 h-4" />
                   </Button>
+                  )}
                   {nextStep && (
                     <Button variant="outline" className="tap-safe h-9 text-xs rounded-xl" onClick={() => advance(order)}>
                       <Bell className="w-3.5 h-3.5 mr-1" />
                       {nextStep === 'preparing' ? 'Start' : 'Mark Ready'}
                     </Button>
                   )}
-                  <Button className="tap-safe h-9 text-xs rounded-xl" onClick={() => setSettling(order)}>
-                    <CircleDollarSign className="w-3.5 h-3.5 mr-1" /> Settle
-                  </Button>
+                  {maySettle && (
+                    <Button className="tap-safe h-9 text-xs rounded-xl" onClick={() => setSettling(order)}>
+                      <CircleDollarSign className="w-3.5 h-3.5 mr-1" /> Settle
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

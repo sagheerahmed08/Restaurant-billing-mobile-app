@@ -1,6 +1,6 @@
 
 import React, { useEffect } from 'react';
-import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Toaster } from '@/components/ui/toaster';
@@ -23,6 +23,8 @@ import Takeaway from '@/components/Takeaway';
 import TakeawayOrder from '@/components/TakeawayOrder';
 import Orders from '@/components/Orders';
 import Login from '@/components/Login';
+import AccessRestricted from '@/components/shared/AccessRestricted';
+import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
@@ -67,6 +69,22 @@ const RequireStaff = ({ children }) => {
   return children;
 };
 
+/*
+  Refuses a route the signed-in role may not open, rather than rendering the
+  page and hoping every control inside it remembered to check. Typing the URL
+  is as much a way in as tapping a nav item, so the guard sits on the route.
+
+  Without auth configured there is no role to test, and the app runs open --
+  the Users & Staff screen already says so.
+*/
+const RequireCapability = ({ children }) => {
+  const { pathname } = useLocation();
+  const { can, authRequired, role } = useAuth();
+  const capability = capabilityForPath(pathname);
+  if (!authRequired || !role || !capability || can(capability)) return children;
+  return <AccessRestricted />;
+};
+
 // AuthProvider sits above ShopSettingsProvider so that settings can refetch
 // once a session exists. Under the locked-down RLS the first anonymous read
 // returns nothing, and without the refetch the app would keep showing default
@@ -79,6 +97,7 @@ function App() {
           <ThemeWrapper>
           <RequireStaff>
           <Layout>
+            <RequireCapability>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/tables" element={<Tables />} />
@@ -98,6 +117,7 @@ function App() {
               <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
               <Route path="/reports" element={<Reports />} />
             </Routes>
+            </RequireCapability>
           </Layout>
           </RequireStaff>
           <Toaster />

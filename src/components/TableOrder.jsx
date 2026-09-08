@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useMenu } from '@/hooks/useMenu';
 import { useTableOrder } from '@/hooks/useOrders';
 import { supabase } from '@/lib/supabase';
@@ -26,6 +27,9 @@ const TableOrder = () => {
   const [tableStatus, setTableStatus] = useState(null);
   const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest, closeOrder } = useTableOrder(tableId, tableName);
   const [confirmClose, setConfirmClose] = useState(false);
+  const { can } = useAuth();
+  const maySettle = can('orders.settle');
+  const mayCloseFree = can('orders.close_free');
 
   const [step, setStep] = useState('order'); // 'order' | 'payment'
   const [customerName, setCustomerName] = useState('');
@@ -187,8 +191,8 @@ const TableOrder = () => {
           removeItem={removeItem}
           settings={settings}
           total={total}
-          onNext={() => setStep('payment')}
-          onCloseOrder={order ? () => setConfirmClose(true) : undefined}
+          onNext={maySettle ? () => setStep('payment') : undefined}
+          onCloseOrder={order && mayCloseFree ? () => setConfirmClose(true) : undefined}
         />
       ) : (
         <PaymentWorkspace

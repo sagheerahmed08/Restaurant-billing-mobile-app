@@ -12,16 +12,16 @@ import { useAuth } from '@/contexts/AuthContext';
 // say so plainly rather than pretending to work — see README for what's missing.
 const MANAGE = [
   { to: '/orders', icon: ClipboardList, label: 'Orders & Invoices', description: 'Every order, searchable and filterable' },
-  { to: '/customers', icon: UserRound, label: 'Customers', description: 'Contacts, spend and order history' },
-  { to: '/reports', icon: BarChart3, label: 'Reports', description: 'Sales, payments and top items' },
+  { to: '/customers', icon: UserRound, label: 'Customers', description: 'Contacts, spend and order history', capability: 'customers.manage' },
+  { to: '/reports', icon: BarChart3, label: 'Reports', description: 'Sales, payments and top items', capability: 'reports.view' },
 ];
 
 const CONFIGURE = [
-  { to: '/settings/restaurant', icon: Store, label: 'Restaurant Details', description: 'Name, address, tax and invoice fields' },
-  { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement' },
+  { to: '/settings/restaurant', icon: Store, label: 'Restaurant Details', description: 'Name, address, tax and invoice fields', capability: 'settings.shop' },
+  { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement', capability: 'settings.shop' },
   { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode and theme colour' },
-  { to: '/settings/staff', icon: Users, label: 'Users & Staff', description: 'Roles and access for your team' },
-  { to: '/settings/printer', icon: Printer, label: 'Printer Settings', description: 'Paper size, copies and test print' },
+  { to: '/settings/staff', icon: Users, label: 'Users & Staff', description: 'Roles and access for your team', capability: 'staff.view' },
+  { to: '/settings/printer', icon: Printer, label: 'Printer Settings', description: 'Paper size, copies and test print', capability: 'settings.shop' },
 ];
 
 const Row = ({ item, onNavigate }) => {
@@ -48,7 +48,15 @@ const Row = ({ item, onNavigate }) => {
 const Settings = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
-  const { session, staff, signOut } = useAuth();
+  const { session, staff, signOut, can, authRequired, role } = useAuth();
+
+  // Rows this role cannot open are removed rather than shown and refused. With
+  // auth not configured there is no role to test and everything shows.
+  const allowed = (items) => items.filter(
+    (item) => !item.capability || !authRequired || !role || can(item.capability),
+  );
+  const manageRows = allowed(MANAGE);
+  const configureRows = allowed(CONFIGURE);
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
@@ -64,14 +72,14 @@ const Settings = () => {
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">Manage</p>
         <div className="rounded-2xl bg-card border border-border divide-y divide-border overflow-hidden">
-          {MANAGE.map((item) => <Row key={item.label} item={item} onNavigate={navigate} />)}
+          {manageRows.map((item) => <Row key={item.label} item={item} onNavigate={navigate} />)}
         </div>
       </div>
 
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">Configure</p>
         <div className="rounded-2xl bg-card border border-border divide-y divide-border overflow-hidden">
-          {CONFIGURE.map((item) => <Row key={item.label} item={item} onNavigate={navigate} />)}
+          {configureRows.map((item) => <Row key={item.label} item={item} onNavigate={navigate} />)}
         </div>
       </div>
 

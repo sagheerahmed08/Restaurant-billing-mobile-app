@@ -11,19 +11,24 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import BackButton from '@/components/shared/BackButton';
+import { ROLES as ROLE_LIST, ROLE_LABELS, ROLE_SUMMARIES } from '@/lib/permissions';
 
-const ROLES = [
-  { value: 'owner', label: 'Owner', hint: 'Full access, can correct paid invoices' },
-  { value: 'manager', label: 'Manager', hint: 'Everything except staff management' },
-  { value: 'cashier', label: 'Cashier', hint: 'Take and settle orders only' },
-];
+// Labels and summaries come from the permission table, so what this screen
+// promises and what the app enforces cannot drift apart again.
+const ROLES = ROLE_LIST.map((value) => ({
+  value,
+  label: ROLE_LABELS[value],
+  hint: ROLE_SUMMARIES[value],
+}));
 
 const MIN_PASSWORD = 6;
 const EMPTY_FORM = { full_name: '', email: '', password: '', role: 'cashier' };
 
 const StaffSettings = () => {
   const { toast } = useToast();
-  const { isOwner, user, authRequired } = useAuth();
+  const { user, authRequired, can } = useAuth();
+  const mayManageStaff = can('staff.manage');
+  const mayChangeRoles = can('staff.roles');
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -239,7 +244,7 @@ const StaffSettings = () => {
             <p className="text-sm text-muted-foreground truncate">Who can use this POS</p>
           </div>
         </div>
-        {isOwner && (
+        {mayManageStaff && (
           <Button className="h-10 rounded-xl shrink-0 px-3 sm:px-4" onClick={() => setAddOpen(true)} aria-label="Add user">
             <UserPlus className="w-4 h-4 sm:mr-1.5" />
             <span className="hidden sm:inline">Add user</span>
@@ -305,7 +310,7 @@ const StaffSettings = () => {
             </div>
             <button
               onClick={() => toggleActive(member)}
-              disabled={!isOwner}
+              disabled={!mayManageStaff}
               className={`text-[10px] font-bold px-2 py-1 rounded-full disabled:opacity-60 tap-safe-all ${
                 member.is_active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'
               }`}
@@ -314,12 +319,12 @@ const StaffSettings = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {ROLES.map((role) => (
               <button
                 key={role.value}
                 onClick={() => changeRole(member, role.value)}
-                disabled={!isOwner || member.role === role.value || member.id === user?.id}
+                disabled={!mayChangeRoles || member.role === role.value || member.id === user?.id}
                 title={member.id === user?.id ? 'You can’t change your own role' : role.hint}
                 className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-60 ${
                   member.role === role.value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
@@ -330,7 +335,7 @@ const StaffSettings = () => {
             ))}
           </div>
 
-          {isOwner && (
+          {mayManageStaff && (
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -352,7 +357,7 @@ const StaffSettings = () => {
         </div>
       ))}
 
-      {!isOwner && staff.length > 0 && (
+      {!mayManageStaff && staff.length > 0 && (
         <p className="text-xs text-muted-foreground px-1">Only an owner can add users, change roles or deactivate accounts.</p>
       )}
 
@@ -394,7 +399,7 @@ const StaffSettings = () => {
               </div>
               <div className="space-y-1.5">
                 <Label>Role</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {ROLES.map((role) => (
                     <button
                       key={role.value} type="button" title={role.hint}
