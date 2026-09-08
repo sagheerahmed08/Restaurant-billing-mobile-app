@@ -26,10 +26,16 @@ const Login = () => {
     const failure = await signIn(email, password);
     setBusy(false);
     if (failure) {
+      // "Email not confirmed" is accurate and useless: the account exists, the
+      // password is right, and the person has no idea a link is waiting in an
+      // inbox. Say where to look and who can fix it.
+      const notConfirmed = /not confirmed|confirm.*email/i.test(failure.message || '');
       setError(
         /invalid login/i.test(failure.message)
           ? 'That email and password combination is not recognised.'
-          : failure.message
+          : notConfirmed
+            ? `This account isn’t confirmed yet. Open the confirmation link sent to ${email.trim()}, or ask the owner to confirm it for you.`
+            : failure.message
       );
     }
   };
