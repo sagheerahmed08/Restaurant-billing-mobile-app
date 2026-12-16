@@ -7,6 +7,27 @@ const ShopSettingsContext = createContext();
 
 export const useShopSettings = () => useContext(ShopSettingsContext);
 
+const LOCAL_DARK_KEY = 'digibill.darkMode';
+
+const readLocalDarkMode = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_DARK_KEY);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // Ignore blocked storage in private/sandboxed contexts.
+  }
+  return null;
+};
+
+const writeLocalDarkMode = (value) => {
+  try {
+    localStorage.setItem(LOCAL_DARK_KEY, String(Boolean(value)));
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
 const defaultSettings = {
   shopName: 'My Restaurant',
   address: '123 Main Street, City',
@@ -25,12 +46,15 @@ const defaultSettings = {
 };
 
 export const ShopSettingsProvider = ({ children }) => {
-  const [settings, setSettings] = useState(defaultSettings);
+  const [settings, setSettings] = useState(() => {
+    const localDark = readLocalDarkMode();
+    return localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings;
+  });
   const [loading, setLoading] = useState(true);
   // Once RLS requires a session, the first anonymous read comes back empty.
   // Re-running the fetch when the user id changes picks the real settings up
   // straight after sign-in instead of waiting for a page reload.
-  const { user, authRequired, loading: authLoading } = useAuth() || {};
+  const { user, authRequired, loading: authLoading, can } = useAuth() || {};
   // With RLS on and nobody signed in, "no rows" means "not allowed to see them"
   // rather than "none exist" — seeding defaults then would just fail noisily.
   const canSeedDefaults = !authRequired || Boolean(user);
@@ -40,6 +64,7 @@ export const ShopSettingsProvider = ({ children }) => {
     const fetchSettings = async () => {
       setLoading(true);
       try {
+        const localDark = readLocalDarkMode();
         const { data, error } = await supabase
           .from('shop_settings')
           .select('*')
@@ -48,7 +73,7 @@ export const ShopSettingsProvider = ({ children }) => {
 
         if (error) { 
           console.error('Error fetching settings:', error);
-          setSettings(defaultSettings);
+          setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
         } else if (data) {
           setSettings({
             shopName: data.shopname || defaultSettings.shopName,
@@ -59,7 +84,7 @@ export const ShopSettingsProvider = ({ children }) => {
             currency: data.currency ? (typeof data.currency === 'string' ? JSON.parse(data.currency) : data.currency) : defaultSettings.currency,
             taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
             returnPolicy: data.returnpolicy || defaultSettings.returnPolicy,
-            darkMode: data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode,
+            darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
             customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
             theme: data.theme || defaultSettings.theme,
             whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
@@ -71,7 +96,7 @@ export const ShopSettingsProvider = ({ children }) => {
               : defaultSettings.paymentMethods,
           });
         } else if (!canSeedDefaults) {
-          setSettings(defaultSettings);
+          setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
         } else {
           const { error: insertError } = await supabase
             .from('shop_settings')
@@ -112,8 +137,18 @@ export const ShopSettingsProvider = ({ children }) => {
   }, [settings]);
 
   const updateSetting = useCallback(async (key, value) => {
-    const newSettings = { ...settingsRef.current, [key]: value };
+    const prevSettings = settingsRef.current;
+    const newSettings = { ...prevSettings, [key]: value };
     setSettings(newSettings);
+
+    // Dark mode is always persisted per device so cashiers and servers can
+    // switch it without needing permission to edit shared shop_settings.
+    if (key === 'darkMode') {
+      writeLocalDarkMode(value);
+      if (authRequired && can && !can('settings.shop')) {
+        return { ok: true };
+      }
+    }
 
     const dbKeyMap = {
       shopName: 'shopname',
@@ -128,8 +163,7 @@ export const ShopSettingsProvider = ({ children }) => {
       paymentMethods: 'payment_methods',
     };
     const dbKey = dbKeyMap[key] || key;
-    
-    let dbValue = value;
+    const dbValue = value;
 
     try {
       const { data, error: selectError } = await supabase
@@ -170,10 +204,15 @@ export const ShopSettingsProvider = ({ children }) => {
             .insert([payload]);
           if (insertError) throw insertError;
       }
+      return { ok: true };
     } catch (error) {
-        console.error(`Error updating setting ${key}:`, error);
+      console.error(`Error updating setting ${key}:`, error);
+      if (key !== 'darkMode') {
+        setSettings(prevSettings);
+      }
+      return { ok: false, error };
     }
-  }, []);
+  }, [authRequired, can]);
   
   useEffect(() => {
     const root = window.document.documentElement;

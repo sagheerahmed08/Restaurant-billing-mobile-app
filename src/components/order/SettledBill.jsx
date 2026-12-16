@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAppPrint } from '@/lib/print';
 import { sendWhatsAppBill } from '@/lib/whatsapp';
+import { supabase } from '@/lib/supabase';
 import Invoice from '@/components/Invoice';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 
@@ -52,9 +53,23 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
     setSending(true);
     try {
       await sendWhatsAppBill({ order: invoice, items: invoice.items, settings });
+      if (invoice.id) {
+        await supabase.from('orders').update({ whatsapp_status: 'sent' }).eq('id', invoice.id);
+      }
       toast({ title: 'Sent', description: 'Bill sent via WhatsApp.' });
     } catch (error) {
-      toast({ title: 'WhatsApp Send Failed', description: error.message, variant: 'destructive' });
+      if (invoice.id) {
+        await supabase.from('orders').update({ whatsapp_status: 'failed' }).eq('id', invoice.id);
+      }
+      const msg = error?.message || '';
+      const notDeployed = /404|not found|failed to send a request to the edge function/i.test(msg);
+      toast({
+        title: 'WhatsApp Send Failed',
+        description: notDeployed
+          ? 'The send-whatsapp-bill Supabase Edge Function is not deployed yet.'
+          : msg,
+        variant: 'destructive',
+      });
     } finally {
       setSending(false);
     }

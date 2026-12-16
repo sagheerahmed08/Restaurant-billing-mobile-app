@@ -14,10 +14,12 @@ export const useDashboardStats = () => {
   const [todaysOrders, setTodaysOrders] = useState([]);
   const [yesterdayRevenue, setYesterdayRevenue] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const hasLoaded = useRef(false);
 
   const fetchStats = useCallback(async () => {
     if (!hasLoaded.current) setLoading(true);
+    setError('');
     const today = dayBounds(0);
     const yesterday = dayBounds(1);
 
@@ -37,8 +39,15 @@ export const useDashboardStats = () => {
         .lte('closed_at', yesterday.end.toISOString()),
     ]);
 
-    setTodaysOrders(todayRes.data || []);
-    setYesterdayRevenue((yesterdayRes.data || []).reduce((sum, o) => sum + o.total_amount, 0));
+    const failure = todayRes.error || yesterdayRes.error;
+    if (failure) {
+      setError(failure.message);
+      setTodaysOrders([]);
+      setYesterdayRevenue(0);
+    } else {
+      setTodaysOrders(todayRes.data || []);
+      setYesterdayRevenue((yesterdayRes.data || []).reduce((sum, o) => sum + o.total_amount, 0));
+    }
     hasLoaded.current = true;
     setLoading(false);
   }, []);
@@ -65,6 +74,7 @@ export const useDashboardStats = () => {
 
   return {
     loading,
+    error,
     todaysOrders,
     todaysRevenue,
     yesterdayRevenue,

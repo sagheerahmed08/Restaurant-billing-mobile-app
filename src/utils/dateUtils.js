@@ -25,7 +25,7 @@ export const getStartAndEndDatesForFilter = (filterType, customValues = {}) => {
       endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
       break;
     }
-    case 'week':
+    case 'week': {
       const currentDay = now.getDay();
       const diff = now.getDate() - currentDay + (currentDay === 0 ? -6 : 1); 
       const firstDayOfWeek = new Date(new Date(now).setDate(diff));
@@ -34,6 +34,7 @@ export const getStartAndEndDatesForFilter = (filterType, customValues = {}) => {
       lastDayOfWeek.setDate(firstDayOfWeek.getDate() + 6);
       endDate = new Date(lastDayOfWeek.setHours(23, 59, 59, 999));
       break;
+    }
     case 'month':
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
@@ -44,16 +45,18 @@ export const getStartAndEndDatesForFilter = (filterType, customValues = {}) => {
       endDate = new Date(customValues.customDate);
       endDate.setHours(23,59,59,999);
       break;
-    case 'customMonth':
+    case 'customMonth': {
       const [yearM, monthM] = customValues.customMonth.split('-').map(Number);
       startDate = new Date(yearM, monthM - 1, 1);
       endDate = new Date(yearM, monthM, 0, 23, 59, 59, 999);
       break;
-    case 'customYear':
+    }
+    case 'customYear': {
       const yearY = parseInt(customValues.customYear);
       startDate = new Date(yearY, 0, 1);
       endDate = new Date(yearY, 11, 31, 23, 59, 59, 999);
       break;
+    }
     case 'all':
     default:
       startDate = null;

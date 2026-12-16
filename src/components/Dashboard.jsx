@@ -10,6 +10,7 @@ import MetricsGrid from '@/components/dashboard/MetricsGrid';
 import RevenueChartCard from '@/components/dashboard/RevenueChartCard';
 import RecentTransactions from '@/components/dashboard/RecentTransactions';
 import QuickActions from '@/components/dashboard/QuickActions';
+import { Button } from '@/components/ui/button';
 import { isTableFree } from '@/lib/tableStatus';
 
 const Dashboard = () => {
@@ -17,7 +18,7 @@ const Dashboard = () => {
   const { menuItems, loading: menuLoading } = useMenu();
   const { tables, loading: tablesLoading } = useTables();
   const { settings } = useShopSettings();
-  const { loading: statsLoading, todaysOrders, todaysRevenue, revenueChangePct, hourlyRevenue } = useDashboardStats();
+  const { loading: statsLoading, error: statsError, todaysOrders, todaysRevenue, revenueChangePct, hourlyRevenue, fetchStats } = useDashboardStats();
 
   const initialLoading = menuLoading || tablesLoading || statsLoading;
   const unavailableCount = menuItems.filter((item) => !item.is_available).length;
@@ -42,6 +43,14 @@ const Dashboard = () => {
         </div>
       ) : (
         <>
+          {statsError && (
+            <div className="mb-3 rounded-2xl bg-destructive/10 border border-destructive/30 px-4 py-3 flex items-center justify-between gap-3 text-sm text-destructive" role="alert">
+              <span className="min-w-0 truncate">Couldn’t load today’s sales: {statsError}</span>
+              <Button variant="outline" size="sm" onClick={fetchStats} className="shrink-0">
+                Retry
+              </Button>
+            </div>
+          )}
           <MetricsGrid
             currency={settings.currency}
             currencySymbol={settings.currency.symbol}

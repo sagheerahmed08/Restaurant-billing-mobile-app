@@ -548,7 +548,6 @@ export const useOrderHistory = () => {
       setOrders([]);
       return [];
     } finally {
-      hasLoaded.current = true;
       setLoading(false);
     }
   }, [toast]);

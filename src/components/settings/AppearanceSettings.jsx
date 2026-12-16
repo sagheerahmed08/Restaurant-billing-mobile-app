@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import BackButton from '@/components/shared/BackButton';
 
 const THEMES = [
@@ -16,16 +17,34 @@ const THEMES = [
 
 const AppearanceSettings = () => {
   const { settings, updateSetting } = useShopSettings();
+  const { authRequired, can } = useAuth();
+  const canEditShopTheme = !authRequired || can('settings.shop');
   const { toast } = useToast();
 
   const toggleDarkMode = () => {
     const next = !settings.darkMode;
     updateSetting('darkMode', next);
-    toast({ title: 'Appearance Updated', description: `Switched to ${next ? 'Dark' : 'Light'} Mode.` });
+    toast({ title: 'Appearance Updated', description: `Switched to ${next ? 'Dark' : 'Light'} Mode on this device.` });
   };
 
-  const chooseTheme = (value) => {
-    updateSetting('theme', value);
+  const chooseTheme = async (value) => {
+    if (!canEditShopTheme) {
+      toast({
+        title: 'Manager or Owner only',
+        description: 'Theme Color is shared across all terminals.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const res = await updateSetting('theme', value);
+    if (res && !res.ok) {
+      toast({
+        title: 'Couldn’t save theme',
+        description: res.error?.message || 'Permission denied.',
+        variant: 'destructive',
+      });
+      return;
+    }
     toast({ title: 'Theme Changed', description: `${THEMES.find((t) => t.value === value)?.name} applied.` });
   };
 
@@ -87,6 +106,9 @@ const AppearanceSettings = () => {
         <div className="flex items-center gap-2">
           <Palette className="w-5 h-5 text-primary" />
           <Label className="text-base font-semibold">Theme Color</Label>
+          {!canEditShopTheme && (
+            <span className="ml-auto text-[11px] font-medium text-muted-foreground">Owner / Manager only</span>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {THEMES.map((theme) => {
@@ -96,7 +118,8 @@ const AppearanceSettings = () => {
                 key={theme.value}
                 onClick={() => chooseTheme(theme.value)}
                 aria-pressed={active}
-                className={`flex items-center gap-2 px-3 min-h-[44px] rounded-xl border transition-colors ${
+                disabled={!canEditShopTheme}
+                className={`flex items-center gap-2 px-3 min-h-[44px] rounded-xl border transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
                   active ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border'
                 }`}
               >

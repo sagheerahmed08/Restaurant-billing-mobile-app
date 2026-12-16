@@ -1,6 +1,6 @@
 
 import React, { useEffect } from 'react';
-import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { UtensilsCrossed } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -33,8 +33,8 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 // The Android WebView has no server to fall back to index.html, so routes live in the hash there.
 const isNative = Capacitor.isNativePlatform();
 const Router = isNative ? HashRouter : BrowserRouter;
-// Web is served under /bill.v4/ on GitHub Pages, so BrowserRouter needs that as its basename
-// or none of the routes match the deployed URL and the app renders blank.
+// Web is served under the Vite base path on GitHub Pages, so BrowserRouter needs
+// that as its basename or none of the routes match the deployed URL.
 const routerProps = isNative ? {} : { basename: import.meta.env.BASE_URL };
 
 const ThemeWrapper = ({ children }) => {
@@ -174,6 +174,7 @@ function App() {
               <Route path="/customers/:customerId" element={<CustomerDetail />} />
               <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </RequireCapability>
           </Layout>

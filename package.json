@@ -11,7 +11,8 @@
     "build:mobile": "vite build --mode capacitor",
     "sync:android": "vite build --mode capacitor && cap sync android",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint": "eslint src --ext .js,.jsx"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.1",
