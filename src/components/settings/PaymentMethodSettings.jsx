@@ -1,6 +1,7 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { useToast } from '@/components/ui/use-toast';
+import { SwitchIndicator } from '@/components/ui/switch';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { getPaymentMethods } from '@/lib/paymentMethods';
 import BackButton from '@/components/shared/BackButton';
@@ -63,13 +64,7 @@ const PaymentMethodSettings = () => {
                 <p className="font-semibold text-sm">{method.label}</p>
                 <p className="text-xs text-muted-foreground truncate">{method.description}</p>
               </div>
-              <span className={`w-12 h-7 rounded-full p-1 shrink-0 flex items-center transition-colors ${isOn ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
-                <motion.span
-                  layout
-                  transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-                  className="block w-5 h-5 rounded-full bg-white shadow"
-                />
-              </span>
+              <SwitchIndicator checked={isOn} />
             </motion.button>
           );
         })}

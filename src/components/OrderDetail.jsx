@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2 } from 'lucide-react';
 import Invoice from '@/components/Invoice';
 import { useAppPrint } from '@/lib/print';

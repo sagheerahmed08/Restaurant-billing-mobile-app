@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Printer, Ruler, Type, Copy, Zap, RotateCcw, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { usePrinterSettings, PAPER_SIZES, FONT_SCALES } from '@/hooks/usePrinterSettings';
@@ -137,13 +138,7 @@ const PrinterSettings = () => {
               </p>
             </div>
           </div>
-          <span className={`w-12 h-7 rounded-full p-1 shrink-0 flex items-center transition-colors ${printer.autoPrint ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
-            <motion.span
-              layout
-              transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-              className="block w-5 h-5 rounded-full bg-white shadow"
-            />
-          </span>
+          <SwitchIndicator checked={!!printer.autoPrint} />
         </motion.button>
       </section>
 

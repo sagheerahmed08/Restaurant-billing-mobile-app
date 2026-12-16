@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { UtensilsCrossed, Loader2, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -188,7 +188,7 @@ const Login = () => {
           <Button
             type="submit"
             disabled={busy}
-            className="w-full h-12 rounded-xl bg-[#F5A65B] hover:bg-[#F7B574] text-[#0C101B] font-semibold text-sm shadow-[0_10px_28px_-8px_rgba(245,166,91,0.55)] focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0 group"
+            className="w-full h-12 rounded-xl bg-gradient-to-b from-[#F8B671] to-[#F29C47] hover:brightness-105 text-[#0C101B] font-semibold text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_28px_-8px_rgba(245,166,91,0.6)] focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0 group"
           >
             {busy ? (
               <>

@@ -1,7 +1,8 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun, Palette, Check } from 'lucide-react';
 import { Label } from '@/components/ui/label';
+import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import BackButton from '@/components/shared/BackButton';
@@ -78,13 +79,7 @@ const AppearanceSettings = () => {
               <p className="text-xs text-muted-foreground">{settings.darkMode ? 'On' : 'Off'}</p>
             </div>
           </div>
-          <span className={`w-12 h-7 rounded-full p-1 flex items-center transition-colors ${settings.darkMode ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
-            <motion.span
-              layout
-              transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-              className="block w-5 h-5 rounded-full bg-white shadow"
-            />
-          </span>
+          <SwitchIndicator checked={!!settings.darkMode} />
         </motion.button>
       </div>
 

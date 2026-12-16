@@ -252,7 +252,43 @@
     transition: transform 120ms ease, filter 120ms ease;
   }
   .press:active {
-    transform: scale(0.98);
+    transform: scale(0.975);
+  }
+
+  /* Specular top edge & hover glint for elevated CTA buttons. Pure CSS ::before/::after
+     so Button asChild (<Slot>) stays a single child cleanly. */
+  .btn-luminous {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .btn-luminous::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.48), transparent);
+    pointer-events: none;
+  }
+  .btn-luminous::after {
+    content: '';
+    position: absolute;
+    inset: -30% auto -30% -70%;
+    width: 48%;
+    transform: translateX(0) skewX(-22deg);
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.24), transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  }
+  .btn-luminous:hover:not(:disabled)::after {
+    opacity: 1;
+    transform: translateX(360%) skewX(-22deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-luminous::after {
+      display: none;
+    }
   }
 }
 

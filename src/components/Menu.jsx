@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, Edit2, Trash2, UtensilsCrossed, MoreVertical,
   EyeOff, Eye, ImageOff,

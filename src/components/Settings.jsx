@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Store, CreditCard, SlidersHorizontal, Printer, Users, LifeBuoy,
   ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut,

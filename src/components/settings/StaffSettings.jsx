@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail } from 'lucide-react';
 import { supabase, createProvisioningClient } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';

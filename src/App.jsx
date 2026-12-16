@@ -1,7 +1,7 @@
 
 import React, { useEffect } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { UtensilsCrossed } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Toaster } from '@/components/ui/toaster';

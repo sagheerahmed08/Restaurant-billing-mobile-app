@@ -1,5 +1,5 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { Trash2, Minus, Plus } from 'lucide-react';
 
 const OrderItemsList = ({ items, updateItemQuantity, removeItem, settings }) => (
