@@ -73,13 +73,36 @@ export const useTableOrder = (tableId, tableName) => {
     if (!tableId) return;
     setLoading(true);
     try {
-      const { data: openOrder, error } = await supabase
+      /*
+        A table should only ever have one open order, but maybeSingle() turns a
+        second one into "JSON object requested, multiple (or no) rows returned"
+        and the whole screen becomes unusable -- the staff cannot even see the
+        order, let alone settle it. Read the list instead and take the oldest,
+        which is the one the kitchen has been cooking against.
+      */
+      const { data: openOrders, error } = await supabase
         .from('orders')
         .select('*')
         .eq('table_id', tableId)
         .eq('status', 'open')
-        .maybeSingle();
+        .order('created_at', { ascending: true });
       if (error) throw error;
+
+      const openOrder = openOrders?.[0] ?? null;
+
+      // Clear up the duplicates that are empty -- those are stray drafts from a
+      // race, and nothing is lost by removing them. Any duplicate that actually
+      // holds items is left alone: silently deleting someone's food is worse
+      // than the oddity of a spare row.
+      if (openOrders && openOrders.length > 1) {
+        for (const extra of openOrders.slice(1)) {
+          const { count } = await supabase
+            .from('order_items')
+            .select('id', { count: 'exact', head: true })
+            .eq('order_id', extra.id);
+          if (count === 0) await supabase.from('orders').delete().eq('id', extra.id);
+        }
+      }
 
       if (openOrder) {
         const { data: orderItems, error: itemsError } = await supabase
@@ -197,6 +220,30 @@ export const useTableOrder = (tableId, tableName) => {
     return addQueue.current;
   };
 
+  /*
+    An order with nothing in it is not an order. Taking the last item off used
+    to leave the row open and the table showing "Occupied — ₹0.00": nothing to
+    settle, nothing to cook, and a table the floor believes is taken.
+
+    The row is deleted rather than cancelled because it never became a record
+    of anything -- no items, no payment. The RLS delete policy allows exactly
+    this case (an open order with no line items) for any role, so a server
+    clearing their own mistake does not need an owner.
+  */
+  const discardIfEmpty = async (remaining) => {
+    if (!order || (remaining || []).length > 0) return false;
+    const { error } = await supabase.from('orders').delete().eq('id', order.id);
+    if (error) {
+      // Leave the order be; the table stays occupied, which is recoverable.
+      toast({ title: 'Couldn’t clear the table', description: error.message, variant: 'destructive' });
+      return false;
+    }
+    if (tableId) await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
+    setOrder(null);
+    setItems([]);
+    return true;
+  };
+
   const updateItemQuantity = async (orderItemId, newQuantity) => {
     if (!order) return;
     try {
@@ -217,6 +264,7 @@ export const useTableOrder = (tableId, tableName) => {
         .select(ORDER_ITEMS_SELECT)
         .eq('order_id', order.id)
         .order('created_at', { ascending: true });
+      if (await discardIfEmpty(refreshedItems)) return;
       await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
       await fetchOrder();
     } catch (error) {
@@ -235,6 +283,7 @@ export const useTableOrder = (tableId, tableName) => {
         .select(ORDER_ITEMS_SELECT)
         .eq('order_id', order.id)
         .order('created_at', { ascending: true });
+      if (await discardIfEmpty(refreshedItems)) return;
       await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
       await fetchOrder();
     } catch (error) {

@@ -12,6 +12,9 @@ import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  effectiveTableStatus, countTablesByStatus, filterTables, tableItemCount, tableRunningTotal,
+} from '@/lib/tableStatus';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -55,17 +58,10 @@ const Tables = () => {
   const { can } = useAuth();
   const mayManageTables = can('tables.manage');
 
-  const counts = useMemo(() => ({
-    all: tables.length,
-    free: tables.filter((t) => t.status === 'free').length,
-    occupied: tables.filter((t) => t.status === 'occupied').length,
-    bill_requested: tables.filter((t) => t.status === 'bill_requested').length,
-  }), [tables]);
-
-  const visible = useMemo(
-    () => (filter === 'all' ? tables : tables.filter((t) => t.status === filter)),
-    [tables, filter]
-  );
+  // Counts and the grid read the same derived status, so a pill can never
+  // claim a number the cards below it don't show.
+  const counts = useMemo(() => countTablesByStatus(tables), [tables]);
+  const visible = useMemo(() => filterTables(tables, filter), [tables, filter]);
 
   const openAddDialog = () => {
     setNewTableName(`Table ${tables.length + 1}`);
@@ -123,7 +119,7 @@ const Tables = () => {
       />
 
       {loading && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid [grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
           {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="h-28 rounded-2xl bg-muted animate-pulse" />)}
         </div>
       )}
@@ -146,10 +142,14 @@ const Tables = () => {
       )}
 
       {!loading && visible.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        // auto-fill + minmax: the row count follows the width rather than three
+        // fixed breakpoints, so cards keep a sensible size from 320px up to
+        // desktop without stretching to fill leftover space.
+        <div className="grid [grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
           <AnimatePresence initial={false}>
             {visible.map((table) => {
-              const style = STATUS_STYLES[table.status] || STATUS_STYLES.free;
+              const status = effectiveTableStatus(table);
+              const style = STATUS_STYLES[status] || STATUS_STYLES.free;
               return (
                 <motion.button
                   key={table.id}
@@ -160,7 +160,7 @@ const Tables = () => {
                   onClick={() => navigate(`/tables/${table.id}`)}
                   className={`relative text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
                 >
-                  {table.status === 'free' && mayManageTables && (
+                  {status === 'free' && mayManageTables && (
                     <span
                       role="button"
                       tabIndex={0}
@@ -194,14 +194,9 @@ const Tables = () => {
                     <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
                       {style.label}
                     </span>
-                    {table.openOrder && (() => {
-                      // Running total including tax, so the card agrees with the
-                      // figure on the order screen. A discount is only applied at
-                      // settlement, so this is an estimate until then.
-                      const sub = Number(table.openOrder.subtotal || 0);
-                      const live = sub * (1 + Number(settings.taxRate || 0));
-                      // Sum quantities: two of one dish is two items, not one line.
-                      const lines = (table.openOrder.order_items || []).reduce((n, i) => n + (i.quantity || 0), 0);
+                    {status !== 'free' && (() => {
+                      const live = tableRunningTotal(table, settings.taxRate);
+                      const lines = tableItemCount(table);
                       return (
                         <div className="mt-1.5">
                           <p className="text-sm font-bold tabular-nums flex items-center gap-1">

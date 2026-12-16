@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronRight, CookingPot, Plus, CheckCircle2, CircleDollarSign, Clock, Bell, X,
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
 import { useToast } from '@/components/ui/use-toast';
 import PaymentModal from '@/components/PaymentModal';
 import PageHeader from '@/components/shared/PageHeader';
@@ -54,7 +55,8 @@ const Takeaway = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
   const { toast } = useToast();
-  const [orders, setOrders] = useState([]);
+  const [activeOrders, setActiveOrders] = useState([]);
+  const [completedToday, setCompletedToday] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
@@ -65,16 +67,41 @@ const Takeaway = () => {
   const maySettle = can('orders.settle');
   const mayCloseFree = can('orders.close_free');
 
+  const COLUMNS = 'id, invoice_number, customer_name, total_amount, status, fulfillment_status, created_at, closed_at, order_items(count)';
+
+  /*
+    Two queries rather than one, because the tabs want different windows.
+
+    Active is every open order whatever its age -- a counter order taken just
+    before midnight is still waiting at ten past, and dropping it off the queue
+    would lose it. Completed is today only: the previous query pulled every
+    takeaway ever settled, so the tab read "Completed 14" when 14 was the
+    all-time total, and it grew without bound.
+
+    Completion is dated by closed_at, which settlement writes -- an order taken
+    last night and paid this morning was completed today. Rows from before that
+    column was populated fall back to created_at so they are not stranded.
+  */
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: queryError } = await supabase
-      .from('orders')
-      .select('id, invoice_number, customer_name, total_amount, status, fulfillment_status, created_at, order_items(count)')
-      .eq('order_type', 'takeaway')
-      .order('created_at', { ascending: false });
-    if (queryError) setError(queryError.message);
-    setOrders(data || []);
+    const { startDate } = getStartAndEndDatesForFilter('today');
+    const dayStart = startDate.toISOString();
+
+    const [activeRes, doneRes] = await Promise.all([
+      supabase.from('orders').select(COLUMNS)
+        .eq('order_type', 'takeaway').eq('status', 'open')
+        .order('created_at', { ascending: false }),
+      supabase.from('orders').select(COLUMNS)
+        .eq('order_type', 'takeaway').eq('status', 'paid')
+        .or(`closed_at.gte.${dayStart},and(closed_at.is.null,created_at.gte.${dayStart})`)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const failure = activeRes.error || doneRes.error;
+    if (failure) setError(failure.message);
+    setActiveOrders(activeRes.data || []);
+    setCompletedToday(doneRes.data || []);
     setLoading(false);
   }, []);
 
@@ -87,8 +114,8 @@ const Takeaway = () => {
     return () => supabase.removeChannel(channel);
   }, [fetchOrders]);
 
-  const active = useMemo(() => orders.filter((order) => order.status === 'open'), [orders]);
-  const completed = useMemo(() => orders.filter((order) => order.status === 'paid'), [orders]);
+  const active = activeOrders;
+  const completed = completedToday;
   const visible = tab === 'active' ? active : completed;
 
   /*
@@ -178,7 +205,7 @@ const Takeaway = () => {
         onChange={setTab}
         options={[
           { value: 'active', label: 'Active', count: active.length },
-          { value: 'completed', label: 'Completed', count: completed.length },
+          { value: 'completed', label: 'Completed today', count: completed.length },
         ]}
       />
 
@@ -199,11 +226,11 @@ const Takeaway = () => {
       {!loading && !error && visible.length === 0 && (
         <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <CookingPot className="w-10 h-10 mx-auto text-primary/50 mb-3" />
-          <p className="font-semibold">{tab === 'active' ? 'Nothing in the queue' : 'No completed orders'}</p>
+          <p className="font-semibold">{tab === 'active' ? 'Nothing in the queue' : 'Nothing completed today'}</p>
           <p className="text-sm text-muted-foreground mt-1">
             {tab === 'active'
               ? 'Start an order for a walk-in customer.'
-              : 'Settled takeaway orders will appear here.'}
+              : 'Takeaway orders settled today appear here. Older ones are in Orders & Invoices.'}
           </p>
           {tab === 'active' && (
             <Button className="mt-4" onClick={() => navigate('/takeaway/new')}>Create Takeaway</Button>

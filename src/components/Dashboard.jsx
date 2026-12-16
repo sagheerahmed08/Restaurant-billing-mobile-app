@@ -10,6 +10,7 @@ import MetricsGrid from '@/components/dashboard/MetricsGrid';
 import RevenueChartCard from '@/components/dashboard/RevenueChartCard';
 import RecentTransactions from '@/components/dashboard/RecentTransactions';
 import QuickActions from '@/components/dashboard/QuickActions';
+import { isTableFree } from '@/lib/tableStatus';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -19,7 +20,9 @@ const Dashboard = () => {
   const { loading: statsLoading, todaysOrders, todaysRevenue, revenueChangePct, hourlyRevenue } = useDashboardStats();
 
   const unavailableCount = menuItems.filter((item) => !item.is_available).length;
-  const occupiedCount = tables.filter((t) => t.status !== 'free').length;
+  // Derived from the orders, like the Tables grid -- reading the stored column
+  // here let the dashboard and the floor disagree about who is seated.
+  const occupiedCount = tables.filter((t) => !isTableFree(t)).length;
   const openOrdersCount = tables.filter((t) => t.openOrder).length;
 
   return (

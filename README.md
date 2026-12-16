@@ -1,425 +1,428 @@
-# Bill.v4 - Digital Billing System for Dress Shops
+# Digitize (Digibill) — Restaurant Billing & POS
 
-[![Deployed on GitHub Pages](https://img.shields.io/badge/Deployed-GitHub%20Pages-blue)](https://sagheerahmed08.github.io/bill.v4/)
 [![React](https://img.shields.io/badge/React-18.2.0-61DAFB?logo=react)](https://reactjs.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.3.5-646CFF?logo=vite)](https://vitejs.dev/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.3.3-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-2.39.0-3ECF8E?logo=supabase)](https://supabase.com/)
+[![Capacitor](https://img.shields.io/badge/Capacitor-8.5.1-119EFF?logo=capacitor)](https://capacitorjs.com/)
 
-> **Note:** this app has since been rebuilt as **Digitize**, a restaurant POS
-> (tables, takeaway, kitchen states, menu items). Most sections below still
-> describe the older dress-shop version and are out of date. The database setup
-> below is current.
+A mobile-first restaurant point-of-sale and billing app: table management, takeaway orders, a kitchen-stage order queue, a menu editor, customer records, staff accounts with role-based permissions, sales reports, and printable/WhatsApp-able invoices — backed by Supabase (Postgres + Auth + Realtime) and shippable both as a web app (GitHub Pages) and a native Android app (Capacitor).
 
-## 🗄️ Database setup (read this first)
-
-The app talks to Supabase. Run these in the SQL Editor, in order. Each is
-idempotent and additive — safe to re-run, and none of them drop data.
-
-| # | File | Purpose | Required? |
-|---|------|---------|-----------|
-| 1 | `restaurant_schema.sql` | Base restaurant tables (menu, tables, orders, customers, settings) | Yes, once |
-| 2 | `supabase_pos_migration.sql` | `order_type`, `fulfillment_status`, table `capacity`, menu `image_url`, `amount_received`, enabled payment methods, sequential invoice numbers | **Yes** |
-| 3 | `supabase_auth_migration.sql` | Staff accounts, roles, and RLS lockdown | Optional, see below |
-
-`supabase_pos_migration.sql` supersedes the older `supabase_takeaway_migration.sql`
-— run the newer one, not both. Without it, **Take Away, New Takeaway and the
-Orders page all fail**, because they query columns that don't exist.
-
-### Enabling authentication
-
-Right now the app has **no login** and row level security is `using (true)` on
-every table, which means anyone holding the publishable key in
-`src/lib/supabase.js` can read or rewrite any invoice.
-
-`supabase_auth_migration.sql` fixes that, but it locks the database to signed-in
-staff — so do it in this order:
-
-1. Supabase Dashboard → Authentication → Users → **Add user** (tick *Auto Confirm*).
-2. Run `supabase_auth_migration.sql`.
-3. Sign in. The first account automatically becomes `owner`; later ones start as
-   `cashier` and are promoted from Settings → Users & Staff.
-
-The app detects whether that migration has run: until it has, the login screen
-stays out of the way and everything works anonymously. A rollback block is
-commented at the bottom of the migration if you lock yourself out.
-
-### Still missing a backend
-
-- **Printer settings** — printing uses the browser/device print dialog; there is
-  no saved printer configuration.
-- **Menu item image uploads** — the form takes an image *URL*. File uploads would
-  need a Supabase Storage bucket.
-
-## 📖 Project Description
-
-Bill.v4 is a modern, full-featured digital billing web application specifically designed for dress shops and retail businesses. The application provides an intuitive interface for managing all aspects of retail operations including product inventory, customer management, invoice generation, sales tracking, and shop settings. Built with modern web technologies, it offers a seamless experience for streamlining retail business operations.
-
-### Key Highlights
-- **Modern UI/UX**: Clean, responsive interface built with React and TailwindCSS
-- **Real-time Data**: Powered by Supabase for instant data synchronization
-- **Print-Ready Invoices**: Generate professional invoices with print functionality
-- **Dashboard Analytics**: Comprehensive overview of sales and business metrics
-- **Mobile Responsive**: Works seamlessly across all devices
-
-## 🚀 Tech Stack
-
-### Frontend Framework
-- **React 18.2.0** - Modern UI library for building interactive interfaces
-- **React Router DOM 6.16.0** - Client-side routing
-- **React DOM 18.2.0** - DOM-specific methods
-
-### Styling & Design
-- **TailwindCSS 3.3.3** - Utility-first CSS framework
-- **PostCSS 8.4.31** - CSS transformations
-- **Autoprefixer 10.4.16** - Vendor prefix automation
-- **Framer Motion 10.16.4** - Animation library
-- **Lucide React 0.285.0** - Icon library
-- **Tailwind Merge 1.14.0** - Merge utility classes
-- **Tailwindcss Animate 1.0.7** - Animation utilities
-
-### UI Components
-- **Radix UI** - Unstyled, accessible component library
-  - Alert Dialog, Avatar, Checkbox, Dialog
-  - Dropdown Menu, Label, Radio Group
-  - Slider, Slot, Tabs, Toast
-- **Class Variance Authority 0.7.0** - Component variant management
-
-### Backend & Database
-- **Supabase 2.39.0** - Backend-as-a-Service (PostgreSQL database, Authentication, Real-time subscriptions)
-
-### Build Tools & Development
-- **Vite 6.3.5** - Next-generation frontend build tool
-- **@vitejs/plugin-react 4.0.3** - React plugin for Vite
-- **ESLint 8.57.1** - Code linting
-- **Terser 5.39.0** - JavaScript minification
-
-### Utilities
-- **UUID 9.0.1** - Unique identifier generation
-- **React to Print 2.14.15** - Print functionality
-- **clsx 2.0.0** - Conditional class names
-
-## 📁 File Structure
-
-```
-bill.v4/
-│
-├── .github/
-│   └── workflows/          # GitHub Actions workflows for CI/CD
-│       └── deploy.yml      # Deployment configuration
-│
-├── node_modules/           # Project dependencies (auto-generated)
-│
-├── public/                 # Static assets
-│   ├── images/            # Image files
-│   └── favicon.ico        # Site favicon
-│
-├── src/                   # Source code directory
-│   ├── components/        # React components
-│   │   ├── ui/           # Reusable UI components
-│   │   ├── layout/       # Layout components
-│   │   ├── dashboard/    # Dashboard-specific components
-│   │   ├── billing/      # Billing and invoice components
-│   │   └── forms/        # Form components
-│   │
-│   ├── contexts/         # React Context providers
-│   │   ├── AuthContext.jsx
-│   │   └── DataContext.jsx
-│   │
-│   ├── hooks/            # Custom React hooks
-│   │   ├── useAuth.js
-│   │   └── useData.js
-│   │
-│   ├── lib/              # Library configurations
-│   │   └── supabase.js   # Supabase client setup
-│   │
-│   ├── utils/            # Utility functions
-│   │   ├── helpers.js    # Helper functions
-│   │   └── formatters.js # Data formatting utilities
-│   │
-│   ├── edit_sale/        # Sale editing functionality
-│   │
-│   ├── App.jsx           # Main application component
-│   ├── main.jsx          # Application entry point
-│   └── index.css         # Global styles
-│
-├── .gitignore            # Git ignore configuration
-├── index.html            # HTML entry point
-├── package.json          # Project dependencies and scripts
-├── package-lock.json     # Locked dependency versions
-├── postcss.config.js     # PostCSS configuration
-├── tailwind.config.js    # TailwindCSS configuration
-├── vite.config.js        # Vite build configuration
-└── README.md             # Project documentation (this file)
-```
-
-## 🛠️ Installation and Setup
-
-### Prerequisites
-- **Node.js** (v16 or higher recommended)
-- **npm** (v8 or higher) or **yarn**
-- **Git**
-
-### Step 1: Clone the Repository
-```bash
-git clone https://github.com/sagheerahmed08/bill.v4.git
-cd bill.v4
-```
-
-### Step 2: Install Dependencies
-```bash
-npm install
-```
-
-Or using yarn:
-```bash
-yarn install
-```
-
-### Step 3: Environment Configuration
-Create a `.env` file in the root directory and add your Supabase credentials:
-
-```env
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-### Step 4: Run the Development Server
-```bash
-npm run dev
-```
-
-The application will be available at `http://localhost:5173`
-
-## 📝 Development Commands
-
-### Start Development Server
-Runs the app in development mode with hot module replacement:
-```bash
-npm run dev
-```
-
-### Build for Production
-Creates an optimized production build in the `dist/` directory:
-```bash
-npm run build
-```
-
-### Preview Production Build
-Locally preview the production build:
-```bash
-npm run preview
-```
-
-### Lint Code
-Run ESLint to check code quality:
-```bash
-npm run lint
-```
-
-## 💻 Usage Instructions
-
-### Getting Started
-
-1. **Access the Application**
-   - Visit the deployed app at: https://sagheerahmed08.github.io/bill.v4/
-   - Or run locally using `npm run dev`
-
-2. **Initial Setup**
-   - Configure your shop settings (name, address, contact information)
-   - Set up your product catalog
-   - Add customer information
-
-3. **Creating Bills/Invoices**
-   - Navigate to the billing section
-   - Select or add customer details
-   - Add products to the invoice
-   - Calculate totals automatically
-   - Generate and print invoice
-
-4. **Managing Products**
-   - Add new products with details (name, price, quantity)
-   - Edit existing products
-   - Track inventory levels
-   - Organize by categories
-
-5. **Customer Management**
-   - Add new customers with contact information
-   - View customer purchase history
-   - Manage customer profiles
-
-6. **Sales Tracking**
-   - View sales dashboard
-   - Analyze sales trends
-   - Generate sales reports
-   - Track revenue over time
-
-### Navigation
-- **Dashboard**: Overview of business metrics and recent activity
-- **Billing**: Create new invoices and manage billing
-- **Products**: Manage product inventory
-- **Customers**: Customer database management
-- **Sales**: View and analyze sales history
-- **Settings**: Configure shop and application settings
-
-## ✨ Sample Features
-
-### 1. **Dashboard**
-   - Real-time sales statistics
-   - Recent transactions overview
-   - Revenue charts and analytics
-   - Quick access to common actions
-
-### 2. **Billing System**
-   - Dynamic invoice generation
-   - Auto-calculation of totals, taxes, and discounts
-   - Print-ready invoice format
-   - Customer selection and management
-   - Product search and quick add
-
-### 3. **Product Management**
-   - Add/Edit/Delete products
-   - Product categorization
-   - Inventory tracking
-   - Price management
-   - Product search and filtering
-
-### 4. **Customer Database**
-   - Customer profile management
-   - Purchase history tracking
-   - Contact information storage
-   - Search and filter customers
-
-### 5. **Sales History**
-   - Comprehensive sales records
-   - Date-range filtering
-   - Invoice editing capabilities
-   - Sales analytics and reports
-   - Export functionality
-
-### 6. **Shop Settings**
-   - Business information configuration
-   - Invoice template customization
-   - Tax rate settings
-   - User preferences
-
-### 7. **Responsive Design**
-   - Mobile-friendly interface
-   - Tablet optimization
-   - Desktop full-feature experience
-
-### 8. **Print Functionality**
-   - Professional invoice printing
-   - Customizable print layout
-   - Browser print dialog integration
-
-## 🤝 Contribution Guidelines
-
-### How to Contribute
-
-We welcome contributions from the community! Here's how you can help:
-
-1. **Fork the Repository**
-   ```bash
-   # Click the 'Fork' button on GitHub
-   git clone https://github.com/YOUR_USERNAME/bill.v4.git
-   cd bill.v4
-   ```
-
-2. **Create a Feature Branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-   
-   Use descriptive branch names:
-   - `feature/add-export-functionality`
-   - `bugfix/invoice-calculation-error`
-   - `enhancement/improve-dashboard-ui`
-
-3. **Make Your Changes**
-   - Write clean, readable code
-   - Follow the existing code style
-   - Add comments where necessary
-   - Test your changes thoroughly
-
-4. **Commit Your Changes**
-   ```bash
-   git add .
-   git commit -m "Add: description of your changes"
-   ```
-   
-   Commit message conventions:
-   - `Add:` for new features
-   - `Fix:` for bug fixes
-   - `Update:` for updates to existing features
-   - `Refactor:` for code refactoring
-   - `Docs:` for documentation changes
-
-5. **Push to Your Fork**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-6. **Create a Pull Request**
-   - Go to the original repository on GitHub
-   - Click "New Pull Request"
-   - Select your fork and branch
-   - Provide a clear description of your changes
-   - Reference any related issues
-
-### Code Standards
-
-- **JavaScript/React**: Follow ES6+ standards
-- **Styling**: Use TailwindCSS utility classes
-- **Components**: Create reusable, modular components
-- **Naming**: Use descriptive variable and function names
-- **Comments**: Add JSDoc comments for functions
-
-### Testing Guidelines
-
-- Test all new features thoroughly
-- Ensure existing functionality isn't broken
-- Test on different screen sizes (mobile, tablet, desktop)
-- Verify print functionality works correctly
-
-### Reporting Issues
-
-Found a bug or have a suggestion?
-1. Check if the issue already exists
-2. Create a new issue with:
-   - Clear, descriptive title
-   - Steps to reproduce (for bugs)
-   - Expected vs actual behavior
-   - Screenshots if applicable
-   - Your environment details (browser, OS)
-
-### Code Review Process
-
-- All PRs require review before merging
-- Address review comments promptly
-- Keep PRs focused on a single feature/fix
-- Update documentation as needed
-
-## 📄 License
-
-This project is private and proprietary. All rights reserved.
-
-## 👨‍💻 Author
-
-**Sagheer Ahmed**
-- GitHub: [@sagheerahmed08](https://github.com/sagheerahmed08)
-- Project Link: [https://github.com/sagheerahmed08/bill.v4](https://github.com/sagheerahmed08/bill.v4)
-- Live Demo: [https://sagheerahmed08.github.io/bill.v4/](https://sagheerahmed08.github.io/bill.v4/)
-
-## 🙏 Acknowledgments
-
-- Built with [React](https://reactjs.org/)
-- Styled with [TailwindCSS](https://tailwindcss.com/)
-- Powered by [Supabase](https://supabase.com/)
-- UI Components from [Radix UI](https://www.radix-ui.com/)
-- Icons from [Lucide](https://lucide.dev/)
+> **Naming note:** this codebase has gone through three names and shows all of them. The in-app title/branding is **Digitize**, `package.json`'s internal name is still `dress-shop-billing` (left over from the app's original dress-shop-billing incarnation — see [restaurant_schema.sql](restaurant_schema.sql), which migrates *away* from that domain), and the Android app ID/display name is `com.digibill.app` / **Digibill**. They're all the same app.
 
 ---
 
-**Note**: For any questions or support, please open an issue on GitHub.
+## Table of contents
 
-**Last Updated**: October 2025
+- [Feature overview](#feature-overview)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Project structure](#project-structure)
+- [Pages & routes](#pages--routes)
+- [Modals & popups](#modals--popups)
+- [Reusable / composition components](#reusable--composition-components)
+- [Layout & design system](#layout--design-system)
+- [Roles & permissions](#roles--permissions)
+- [Database schema](#database-schema)
+- [Supabase Edge Function](#supabase-edge-function)
+- [Mobile app (Capacitor / Android)](#mobile-app-capacitor--android)
+- [Deployment](#deployment)
+- [Getting started](#getting-started)
+- [NPM scripts](#npm-scripts)
+- [Known quirks](#known-quirks)
+- [License](#license)
+
+---
+
+## Feature overview
+
+- **Table management** — live floor-plan grid, per-table running totals, occupied/free/bill-requested status, request-bill / cancel-bill-request flow.
+- **Dine-in ordering** — build an order against a table, adjust quantities, apply discounts, settle with cash/UPI/card.
+- **Takeaway counter** — a kitchen-stage queue (`pending → preparing → ready → completed`), "send to kitchen, pay later" or settle immediately.
+- **Order & invoice history** — searchable, paginated, filterable by type/status/date range; full invoice detail view.
+- **Invoice editing & voiding** — owners can edit a settled invoice's items/discount/customer and recompute totals, or hard-delete an order.
+- **Menu management** — categories, items, per-item variants (e.g. half/full), availability toggle, image URL, soft-delete protection when an item is referenced by past orders.
+- **Customer directory** — auto-captured from checkout (by phone), purchase history, lifetime spend, manual add/edit/delete.
+- **Staff & roles** — 4-tier RBAC (owner/manager/cashier/server) enforced in both the UI and the database; add staff, change roles, reset passwords, self-service password change.
+- **Reports & analytics** — date-ranged sales totals, dine-in vs takeaway split, payment-method breakdown, top-selling items, hourly/daily trend chart.
+- **Printable invoices** — 58mm / 80mm / A4 receipt layouts, auto-print on settle, native Android print bridge with a browser fallback.
+- **WhatsApp billing** — send a settled bill to the customer's phone via the WhatsApp Cloud API (server-side Edge Function; access token never touches the client).
+- **Live notifications** — in-app bell for "table requesting bill" and "takeaway kitchen stage changed" alerts, with mute/dismiss and a chime.
+- **Dark mode & theming** — 4 accent themes, full light/dark palette, "Liquid Glass" translucent surfaces.
+- **Realtime sync** — tables, orders, menu, and notifications all update live across devices via Supabase Realtime, with optimistic-concurrency guards to prevent two cashiers double-settling the same order.
+- **Works without auth** — if the auth migration hasn't been run yet, the app runs fully open (no login wall, no role checks) so a fresh install isn't locked out of its own database.
+- **Native Android shell** — Capacitor-wrapped WebView app with a hardware back-button handler (closes dialogs → blurs inputs → navigates back → confirms exit) and an app-exit confirmation dialog.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| UI framework | React 18.2, React Router DOM 6.16 |
+| Build tool | Vite 6.3 (+ `@vitejs/plugin-react`, Terser minification) |
+| Styling | TailwindCSS 3.3, `tailwindcss-animate`, CSS variables (HSL) for theming, `class-variance-authority`, `tailwind-merge`/`clsx` |
+| Component primitives | Radix UI (Alert Dialog, Dialog, Dropdown Menu, Label, Radio Group, Avatar, Checkbox, Slider, Tabs, Toast, Slot) |
+| Animation | Framer Motion 10 |
+| Icons | Lucide React |
+| Backend / DB | Supabase (PostgreSQL, Row Level Security, Auth, Realtime, Edge Functions) |
+| Mobile shell | Capacitor 8 (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`) |
+| Printing | `react-to-print` (web) + a custom native `AndroidPrintBridge` hook (Android) |
+| Messaging | Meta WhatsApp Cloud API, called from a Supabase Edge Function (Deno) |
+| Testing | Vitest |
+| Linting | ESLint 8 (`eslint-config-react-app`) |
+| CI/CD | GitHub Actions → GitHub Pages (web build only) |
+
+## Architecture
+
+```
+┌─────────────────────────────── React SPA (src/) ───────────────────────────────┐
+│                                                                                  │
+│  App.jsx                                                                        │
+│   ├─ Router: HashRouter (Android/native) or BrowserRouter (web, basename set)   │
+│   ├─ AuthProvider          ─┐  contexts/AuthContext.jsx                         │
+│   ├─ ShopSettingsProvider   │  contexts/ShopSettingsContext.jsx                 │
+│   ├─ ThemeWrapper           │  toggles <html class="dark">                      │
+│   ├─ RequireStaff           │  shows Login.jsx if auth is configured & no       │
+│   │                         │  session; otherwise passes through (open mode)    │
+│   ├─ AndroidBackHandler     │  native back-button + exit-confirm dialog         │
+│   ├─ Layout                 │  bottom tab bar + page container                  │
+│   │   └─ RequireCapability  │  per-route RBAC guard → AccessRestricted.jsx      │
+│   │        └─ <Routes>      │  page components (see "Pages & routes")           │
+│   └─ Toaster                   global toast notifications                       │
+│                                                                                  │
+│  Data layer: src/hooks/*.js — one hook per domain (orders, tables, menu,        │
+│  reports, notifications, printer settings), each wrapping Supabase queries +    │
+│  `supabase.channel(...).on('postgres_changes', ...)` realtime subscriptions.    │
+│                                                                                  │
+│  src/lib/*.js — supabase client, print bridge, WhatsApp sender, chart math,     │
+│  table-status derivation, className helper.                                     │
+└──────────────────────────────────────────────────────────────────────────────────┘
+                                    │  supabase-js (HTTPS + WebSocket)
+                                    ▼
+┌───────────────────────────── Supabase project ─────────────────────────────────┐
+│  Postgres: menu_categories, menu_items, menu_item_variants, restaurant_tables,  │
+│  orders, order_items, customers, shop_settings, staff                          │
+│  Row Level Security: open (`using(true)`) until supabase_auth_migration.sql     │
+│  runs, then role-gated via app_role()/app_can() (supabase_rbac_migration.sql)   │
+│  DB triggers: guard_order_state() (blocks illegal status transitions),          │
+│  guard_last_owner() (can't demote the only owner), handle_new_staff()          │
+│  (auto-provisions a staff row — first user becomes owner)                      │
+│  Realtime: publication on restaurant_tables / orders / order_items / menu_items│
+│  Auth: email/password, staff-managed (no public sign-up)                       │
+│  Edge Function: send-whatsapp-bill (Deno) → Meta WhatsApp Cloud API            │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**State management** is deliberately not a single global store: two React Contexts hold cross-cutting state (`AuthContext` for session/role/capabilities, `ShopSettingsContext` for shop config/currency/theme), and every domain (orders, tables, menu, reports, notifications) gets its own custom hook that owns its Supabase query + realtime subscription + mutation functions. Pages compose these hooks directly rather than reading from a central store.
+
+**Capability checks live in two places on purpose**: `src/lib/permissions.js` gates the UI (hide a button, redirect a route) for responsiveness and UX; `supabase_rbac_migration.sql`'s `app_can()` function + RLS policies enforce the same matrix in the database, since the client-side check is "a convenience, not a security boundary."
+
+## Project structure
+
+```
+bill.v4-main/
+├── android/                        # Capacitor-generated native Android project
+├── public/                         # Static assets served as-is (favicon, .htaccess)
+├── resources/                      # App icon & splash screen source images
+├── supabase/
+│   └── functions/send-whatsapp-bill/index.ts   # Deno Edge Function
+├── src/
+│   ├── components/
+│   │   ├── ui/                     # Radix-based primitives (button, dialog, toast, …)
+│   │   ├── shared/                 # Cross-page building blocks (PageHeader, SearchInput, …)
+│   │   ├── dashboard/              # Dashboard sub-components
+│   │   ├── order/                  # OrderWorkspace / PaymentWorkspace / SettledBill
+│   │   ├── tableorder/             # MenuItemPicker, OrderItemsList
+│   │   ├── orderdetail/            # EditOrderModal
+│   │   ├── customer_detail/        # CustomerInfoCard, CustomerEditModal, PurchaseHistory
+│   │   ├── reports/                # SalesChart
+│   │   ├── settings/               # One file per Settings sub-page
+│   │   ├── notifications/          # NotificationBell
+│   │   └── *.jsx                   # Top-level pages (Dashboard, Tables, Menu, Orders, …)
+│   ├── contexts/                   # AuthContext, ShopSettingsContext
+│   ├── hooks/                      # useOrders, useTables, useMenu, useReports, …
+│   ├── lib/                        # supabase client, print, whatsapp, chart math, table status
+│   ├── utils/                      # dateUtils
+│   ├── App.jsx                     # Router + route table + guards
+│   ├── main.jsx                    # Entry point
+│   └── index.css                   # Tailwind layers + CSS-variable theme tokens
+├── *.sql                           # Database schema + migrations (run in order, see below)
+├── capacitor.config.json           # Native app config (appId, webDir, …)
+├── vite.config.js                  # Build config (web vs. `--mode capacitor`)
+└── .github/workflows/deploy.yml    # GitHub Pages CI/CD
+```
+
+## Pages & routes
+
+All routes except `/settings/*` and `/reports` and `/menu` are open to every signed-in staff member; the gated ones are marked below. See [Roles & permissions](#roles--permissions) for what each capability means.
+
+| Route | Component | Capability |
+|---|---|---|
+| `/` | [Dashboard.jsx](src/components/Dashboard.jsx) | — |
+| `/tables` | [Tables.jsx](src/components/Tables.jsx) | — |
+| `/tables/:tableId` | [TableOrder.jsx](src/components/TableOrder.jsx) | — |
+| `/takeaway` | [Takeaway.jsx](src/components/Takeaway.jsx) | — |
+| `/takeaway/new` | [TakeawayOrder.jsx](src/components/TakeawayOrder.jsx) | — |
+| `/menu` | [Menu.jsx](src/components/Menu.jsx) | `menu.manage` |
+| `/orders` | [Orders.jsx](src/components/Orders.jsx) | — |
+| `/orders/invoice/:invoiceNumber` | [OrderDetail.jsx](src/components/OrderDetail.jsx) | — |
+| `/customers` | [Customers.jsx](src/components/Customers.jsx) | — |
+| `/customers/:customerId` | [CustomerDetail.jsx](src/components/CustomerDetail.jsx) | — |
+| `/reports` | [Reports.jsx](src/components/Reports.jsx) | `reports.view` |
+| `/settings` | [Settings.jsx](src/components/Settings.jsx) | `settings.access` |
+| `/settings/restaurant` | [RestaurantSettings.jsx](src/components/settings/RestaurantSettings.jsx) | `settings.shop` |
+| `/settings/appearance` | [AppearanceSettings.jsx](src/components/settings/AppearanceSettings.jsx) | `settings.access` |
+| `/settings/payments` | [PaymentMethodSettings.jsx](src/components/settings/PaymentMethodSettings.jsx) | `settings.shop` |
+| `/settings/staff` | [StaffSettings.jsx](src/components/settings/StaffSettings.jsx) | `staff.view` |
+| `/settings/printer` | [PrinterSettings.jsx](src/components/settings/PrinterSettings.jsx) | `settings.shop` |
+| *(no route — shown by `RequireStaff`)* | [Login.jsx](src/components/Login.jsx) | — |
+
+### Dashboard — `/`
+Home screen. A header with greeting + notification bell, a 2×2 KPI grid (today's revenue with vs-yesterday delta, menu items with available count, tables occupied with occupancy %, total orders with open count), an hourly revenue trend chart, the day's last 5 settled orders, and a 4-icon quick-actions row (add menu item, orders, customers, reports).
+
+### Tables — `/tables`
+Floor-plan grid of dine-in tables. Status filter pills (All / Free / Occupied / Bill Requested). Each card shows capacity and, while occupied, a live running total and item count. "Add Table" opens a dialog; free tables can be removed (with confirmation). Tapping a card opens that table's order.
+
+### Table order — `/tables/:tableId`
+Two-step dine-in flow for one table: **order step** (menu picker + current items + totals bar) then **payment step** (customer details, discount, payment method, settle). Supports *Request Bill* / *Cancel Bill Request*, *Close without charging*, and shows a settlement receipt after payment. Subscribes to realtime table-status changes so two devices looking at the same table stay in sync.
+
+### Takeaway queue — `/takeaway`
+Counter/pickup order board with **Active** and **Completed today** tabs. Each order can be advanced through kitchen stages (`pending → preparing → ready`), closed without charging, or settled. "New" opens the takeaway builder.
+
+### New takeaway order — `/takeaway/new`
+Same order-then-payment flow as a table order, but for a takeaway ticket with no table attached. Two ways to finish: **Send to Kitchen (pay later)** creates an unpaid order, or **Settle Order** collects payment immediately.
+
+### Menu — `/menu`
+Full CRUD for the menu: search, category tabs (built from existing categories plus an "Other" bucket), and an availability filter. Items show price (or a "from" price when they have variants), an availability badge, and a per-item menu (Edit / Activate-Deactivate / Delete). Deleting an item that's been ordered before is blocked server-side — the UI suggests deactivating instead. "Add Item" opens the menu item form.
+
+### Orders — `/orders`
+Searchable order/invoice history across dine-in and takeaway. Filter pills for type (All/Dine In/Take Away/Paid/Open/Cancelled) and date range (Any/Today/Yesterday/7 Days/30 Days/Custom), a debounced search box (invoice #, customer, phone, table), and "Load more" pagination. Rows with an invoice number link to the invoice detail page.
+
+### Order detail / invoice — `/orders/invoice/:invoiceNumber`
+A single invoice: customer, line items, subtotal/discount/tax/grand total, and an "Edited" timestamp if it was ever changed after settlement. Actions: **Edit** (owner-only in practice — opens the invoice editor), **Delete** (hard-deletes the order and its items, frees the table if it was still open), **Print**.
+
+### Customers — `/customers`
+Customer directory with search (name/phone/email), each row showing computed order count and lifetime spend (paid orders only). Add/Edit/Delete, plus a "jump to invoice number" shortcut. Read-only for the `server` role.
+
+### Customer detail — `/customers/:customerId`
+One customer's profile card (avatar initials, contact info, stats, "customer since" date, Edit) plus their full paid-order purchase history with per-order Print/View actions.
+
+### Reports — `/reports`
+Date-ranged analytics: summary cards (total sales, total orders, average order value, new customers), a trend chart, a dine-in-vs-takeaway breakdown, a payment-method breakdown, and a top-10 selling items list. All figures are computed from settled (`paid`) orders only.
+
+### Settings — `/settings`
+A hub listing **Manage** (Orders & Invoices, Customers, Reports) and **Configure** (Restaurant Details, Payment Methods, App Preferences, Users & Staff, Printer Settings) links, each shown or hidden based on the signed-in role's capabilities, plus a support mailto link and Logout.
+
+#### Restaurant Details — `/settings/restaurant`
+Shop name, GST/tax number, address, phone, email, currency, tax rate, return policy, WhatsApp sender config (phone number ID + template name — the access token itself lives server-side as an Edge Function secret), and an editable list of custom key/value fields printed on every invoice.
+
+#### App Preferences — `/settings/appearance`
+Dark mode toggle and a 4-color accent theme picker (Default blue, Forest Green, Royal Purple, Sunset Orange).
+
+#### Payment Methods — `/settings/payments`
+Toggle which payment methods (Cash / UPI / Card) are offered at checkout; refuses to disable the last remaining one.
+
+#### Users & Staff — `/settings/staff`
+Staff directory and role management: add a staff member (creates both a Supabase Auth account and a `staff` row, without disturbing the owner's own session), change a member's role, activate/deactivate, rename, trigger a password-reset email, and a self-service "change my password" card. Shows a banner if the auth migration hasn't been run yet.
+
+#### Printer Settings — `/settings/printer`
+Per-device receipt configuration: paper size (58mm/80mm/A4), font scale, number of copies, and auto-print-on-settle. Includes a "Print Test Receipt" button and a reset-to-defaults action. Stored in `localStorage`, not the database (it's a per-device preference).
+
+### Login
+Shown in place of the app whenever the auth migration has been run and no one is signed in. Email/password form with friendly error messages; accounts are provisioned by an owner from Users & Staff, not self-registration.
+
+## Modals & popups
+
+| Modal | Opened from | Purpose |
+|---|---|---|
+| [PaymentModal.jsx](src/components/PaymentModal.jsx) | Table order / Takeaway / New takeaway | Pick payment method, enter cash tendered (with quick-fill rounding buttons), see change/shortfall, confirm settlement. |
+| [MenuItemForm.jsx](src/components/MenuItemForm.jsx) | Menu page | Add/edit a menu item: name, price, category (with inline add/delete), description, image URL with preview, availability switch, and a repeatable variants list. Hand-rolled overlay (not Radix) so it can intercept the Android back button directly. |
+| [EditOrderModal.jsx](src/components/orderdetail/EditOrderModal.jsx) | Order detail (Edit button) | Edit a *settled* invoice's customer info, table name, line items (via the embedded menu picker), and discount; recomputes totals live before saving. |
+| [CustomerEditModal.jsx](src/components/customer_detail/CustomerEditModal.jsx) | Customer detail (Edit button) | Edit a customer's name/phone/email. |
+| Add/remove table dialogs | Tables page | Add a table (name + capacity) or remove a free table, with a confirmation step. |
+| Close-order-without-charging confirmation | Table order / Takeaway | Confirms cancelling an order with no payment taken. |
+| Delete-invoice confirmation | Order detail | Confirms a hard delete of an order and its items. |
+| Add/Edit/Delete customer dialogs | Customers page | Quick add/edit from the list view; delete is blocked if the customer has orders. |
+| Add-user / Rename / Change-password dialogs | Staff settings | Provision a new staff account, rename a member, or change a password. |
+| Variant picker | Menu item picker | When an item has size/portion variants (e.g. Half/Full), prompts for which one before adding it to the order. |
+| Delete menu item / category confirmations | Menu page | Confirms destructive actions; blocked server-side if the item/category is still referenced. |
+| Exit-app confirmation | Anywhere, Android hardware back button at the root route | "Press back again to exit" style confirmation before `CapacitorApp.exitApp()`. |
+
+All of the above (except `MenuItemForm`, which is a custom portal) are built on the shared Radix wrappers in [dialog.jsx](src/components/ui/dialog.jsx) and [alert-dialog.jsx](src/components/ui/alert-dialog.jsx), which supply the app's consistent rounded, glass-tinted modal chrome.
+
+## Reusable / composition components
+
+- **dashboard/** — `DashboardHeader`, `MetricsGrid`, `QuickActions`, `RecentTransactions`, `RevenueChartCard` compose the Dashboard. (`InfoTabs.jsx`, `MainContentTabs.jsx`, `SoldItemsReport.jsx` exist but are no longer wired into `Dashboard.jsx` — see [Known quirks](#known-quirks).)
+- **order/** — `OrderWorkspace` (menu picker + current items + totals, shared by dine-in and takeaway), `PaymentWorkspace` (customer info + discount + settle), `SettledBill` (post-payment receipt screen with print/WhatsApp/done actions).
+- **tableorder/** — `MenuItemPicker` (search + category filter + variant-aware add-to-order grid), `OrderItemsList` (current order lines with qty controls).
+- **reports/** — `SalesChart` (SVG trend chart, shares smoothing math with `RevenueChartCard` via `lib/chart.js`).
+- **notifications/** — `NotificationBell` (unread badge, dropdown of live alerts, mute/dismiss).
+- **customer_detail/** — `CustomerInfoCard`, `PurchaseHistory`.
+- **shared/** — `PageHeader`, `SearchInput`, `FilterPills` (horizontal pill/tab row), `StatusBadge` (single source of truth for status colors/labels), `BackButton`, `AccessRestricted` (shown when a role hits a route it can't open), `AndroidBackHandler`.
+- **Invoice.jsx** — the receipt renderer itself; `full` (printed — shop header, GST number, return policy, thank-you footer) vs `compact` (on-screen preview) variants, and a narrow 58mm stacked layout vs a tabular 80mm/A4 layout.
+- **ui/** — Radix-based primitives: `button`, `dialog`, `alert-dialog`, `dropdown-menu`, `input`, `label`, `radio-group`, `switch`, `toast`/`toaster`.
+
+## Layout & design system
+
+- **App shell** ([Layout.jsx](src/components/Layout.jsx)) — a centered, max-width content column with a floating bottom tab bar (Dashboard / Tables / Take Away / Menu / Settings, filtered to what the signed-in role can open) that uses Framer Motion to slide an active-tab highlight between icons. Safe-area insets are respected for notched phones.
+- **Visual language** — a "Liquid Glass" theme: translucent, blurred surfaces (`--glass-surface`, `--glass-blur` CSS variables) over a tinted background, rounded-2xl corners, soft layered shadows. All colors are HSL CSS variables in [index.css](src/index.css), so light/dark mode and the 4 accent themes (`data-theme="default|green|purple|orange"`) are just variable swaps — no component needs theme-aware logic.
+- **Responsive** — mobile-first (this is primarily a phone/tablet counter app), but renders fine at desktop widths since the content column is capped and centered.
+- **Accessibility note** — `StatusBadge` always pairs a status color with text, not color alone.
+
+## Roles & permissions
+
+Defined in [src/lib/permissions.js](src/lib/permissions.js) and mirrored in the database by `app_can()` in [supabase_rbac_migration.sql](supabase_rbac_migration.sql). Four roles:
+
+| Role | Summary |
+|---|---|
+| **owner** | Full access, including staff, roles, and editing/voiding settled invoices. |
+| **manager** | Everything operational, but can't change staff or roles. |
+| **cashier** | Front counter: orders, payments, menu, and customers. |
+| **server** | Floor service: take orders and request bills, no payments. |
+
+| Capability | owner | manager | cashier | server |
+|---|---|---|---|---|
+| `orders.take` | ✅ | ✅ | ✅ | ✅ |
+| `orders.settle` | ✅ | ✅ | ✅ | ❌ |
+| `orders.close_free` | ✅ | ✅ | limited | ❌ |
+| `menu.manage` | ✅ | ✅ | ✅ | ❌ |
+| `tables.manage` | ✅ | ✅ | ❌ | ❌ |
+| `settings.shop` | ✅ | ✅ | ❌ | ❌ |
+| `customers.manage` | ✅ | ✅ | ✅ | read-only |
+| `staff.view` | ✅ | ✅ | ❌ | ❌ |
+| `staff.manage` | ✅ | ❌ | ❌ | ❌ |
+| `staff.roles` | ✅ | ❌ | ❌ | ❌ |
+| `invoice.edit` | ✅ | ❌ | ❌ | ❌ |
+| `invoice.void` | ✅ | ✅ | limited | ❌ |
+| `reports.view` | ✅ | ✅ | ✅ | ❌ |
+| `reports.export` | ✅ | ✅ | ❌ | ❌ |
+| `settings.access` | ✅ | ✅ | limited | own account only |
+
+If the auth migration hasn't been run yet, `authRequired` is false and **every** route and nav item is shown unguarded — this is intentional, so a fresh database isn't locked before anyone exists to unlock it.
+
+## Database schema
+
+The app runs on Supabase/Postgres. Run the SQL files **in this order** against a fresh project; each is additive/idempotent and safe to re-run.
+
+| # | File | Purpose | Required? |
+|---|---|---|---|
+| 1 | [restaurant_schema.sql](restaurant_schema.sql) | Base schema: drops the legacy dress-shop retail tables and creates the restaurant POS tables. Seeds Tables 1–8. RLS open (`using(true)`) on every table. | **Yes**, once |
+| 2 | [supabase_pos_migration.sql](supabase_pos_migration.sql) | Adds `order_type`/`fulfillment_status`, table `capacity`, menu `image_url`, `amount_received`, `payment_methods`, and the `next_invoice_number()` sequence/function for sequential invoice numbers. Supersedes `supabase_takeaway_migration.sql`. | **Yes** |
+| 3 | [supabase_auth_migration.sql](supabase_auth_migration.sql) | Creates `staff`, auto-provisions a staff row per new `auth.users` row (first user → `owner`, rest → `cashier`), and locks every table's RLS to signed-in active staff. | Optional — enables login |
+| 4 | [supabase_rbac_migration.sql](supabase_rbac_migration.sql) | Adds the `server` role, `app_role()`/`app_can()` functions, and rewrites every write policy to the full capability matrix above. | Recommended once auth is on |
+| 5 | [supabase_owner_safety.sql](supabase_owner_safety.sql) | Guarantees exactly one owner always exists; blocks demoting/deactivating the last owner. | Recommended with auth |
+| 6 | [supabase_order_state_migration.sql](supabase_order_state_migration.sql) | DB trigger rejecting illegal order-status transitions (no reopening a paid/cancelled order, no skipping kitchen stages backwards). Superseded in effect by #7 but kept for reference. | Optional |
+| 7 | [supabase_one_open_order_migration.sql](supabase_one_open_order_migration.sql) | Cleans up duplicate open orders per table and adds a partial unique index so a table can never have two open orders. | Recommended |
+| 8 | [supabase_delete_policy_migration.sql](supabase_delete_policy_migration.sql) | Restricts hard-deleting an order to owners (except rolling back an empty failed takeaway insert). | Recommended with auth |
+| 9 | [supabase_auth_policy_fix.sql](supabase_auth_policy_fix.sql) | Fixes a policy bug that blocked non-owners from ever settling a bill. | Required if #3 was run before this fix existed |
+| 10 | [fix_customer_orders_link.sql](fix_customer_orders_link.sql) | Ensures `orders.customer_id → customers.id` and `orders.updated_at` exist on older databases. | Only if upgrading an old DB |
+
+Without step 2, **Take Away, New Takeaway, and the Orders page all fail** — they query columns that migration creates.
+
+### Tables & relationships
+
+```
+menu_categories ──┐
+                   │ (name, referenced by text — not an FK)
+menu_items ────────┼──< menu_item_variants (menu_item_id FK, CASCADE)
+   │
+   │ (menu_item_id FK)
+   ▼
+order_items ──> orders ──> restaurant_tables   (table_id FK, SET NULL)
+                   │
+                   └──> customers              (customer_id FK)
+
+staff.id ──> auth.users.id   (1:1, CASCADE)
+shop_settings                (single row, no FK — global config)
+```
+
+| Table | Key columns |
+|---|---|
+| `menu_categories` | `id`, `name` (unique), `sort_order` |
+| `menu_items` | `id`, `name`, `category`, `price`, `description`, `is_available`, `image_url` |
+| `menu_item_variants` | `id`, `menu_item_id → menu_items.id`, `name`, `price` |
+| `restaurant_tables` | `id`, `name` (unique), `status` (`free`\|`occupied`\|`bill_requested`), `capacity` |
+| `orders` | `id`, `table_id → restaurant_tables.id`, `table_name`, `order_type` (`dine_in`\|`takeaway`), `status` (`open`\|`paid`\|`cancelled`), `fulfillment_status` (`pending`\|`preparing`\|`ready`\|`completed`\|`cancelled`), `customer_id → customers.id`, `customer_name`, `customer_phone`, `subtotal`, `discount_type`, `discount_value`, `discount_amount`, `tax_amount`, `total_amount`, `amount_received`, `payment_method` (`CASH`\|`UPI`\|`CARD`), `invoice_number` (unique, sequential via `next_invoice_number()`), `whatsapp_status`, `created_at`, `closed_at`, `updated_at` |
+| `order_items` | `id`, `order_id → orders.id` (CASCADE), `menu_item_id → menu_items.id`, `item_name`, `variant_name`, `unit_price`, `quantity`, `total_price` |
+| `customers` | `id`, `name`, `phone` (unique), `email`, `created_at`, `updated_at` |
+| `shop_settings` | single row: `shopname`, `address`, `phone`, `email`, `gstno`, `currency` (jsonb), `taxrate`, `returnpolicy`, `dark_mode`, `custom_fields` (jsonb), `theme`, `payment_methods` (jsonb), `whatsapp_phone_number_id`, `whatsapp_template_name` |
+| `staff` | `id = auth.users.id` (PK, CASCADE), `email`, `full_name`, `role` (`owner`\|`manager`\|`cashier`\|`server`), `is_active` |
+
+### Database-level safeguards
+
+- `guard_order_state()` trigger — rejects reopening a settled/cancelled order, skipping kitchen stages out of order, or un-cancelling.
+- `guard_last_owner()` trigger — refuses to demote or deactivate the only remaining owner.
+- `handle_new_staff()` trigger — on `auth.users` insert, creates the matching `staff` row (first account becomes `owner`, every subsequent one `cashier` by default).
+- Partial unique index `orders_one_open_per_table` — a table can have at most one `open` order at a time.
+- `app_role()` / `app_can(capability)` — SECURITY DEFINER functions the RLS policies call to enforce the same role matrix as the client.
+
+## Supabase Edge Function
+
+[`send-whatsapp-bill`](supabase/functions/send-whatsapp-bill/index.ts) (Deno) — takes a settled order's details (phone, customer, invoice number, items, totals, payment method, shop name, WhatsApp phone-number ID, template name) from the client via `supabase.functions.invoke`, reads the `WHATSAPP_ACCESS_TOKEN` secret from its own environment (never shipped to the browser), formats the bill, and posts it to the Meta WhatsApp Cloud API as a template message.
+
+## Mobile app (Capacitor / Android)
+
+- **App identity** — `appId: com.digibill.app`, display name **Digibill** ([capacitor.config.json](capacitor.config.json)).
+- **WebView serving** — `webDir: dist`, `androidScheme: https`, mixed content disabled.
+- **Routing** — the Android WebView has no server to fall back to `index.html`, so native builds use `HashRouter`; the web build uses `BrowserRouter` with the GitHub Pages sub-path as `basename`.
+- **Asset paths** — `vite.config.js` builds with `base: './'` under `--mode capacitor` (relative paths, needed for the WebView) vs `base: '/bill.v4/'` for the web build.
+- **Hardware back button** — [`AndroidBackHandler.jsx`](src/components/shared/AndroidBackHandler.jsx) + [`useAndroidBackButton.js`](src/hooks/useAndroidBackButton.js) implement, in priority order: dismiss the exit-confirm dialog → close any open overlay (synthetic Escape) → blur a focused text input → navigate back in history → show the exit-confirm dialog at the root route → `CapacitorApp.exitApp()`.
+- **Printing** — on native Android with an injected `window.AndroidPrintBridge`, the DOM node (plus its stylesheets) is serialized and handed to the native bridge; elsewhere it falls back to the browser print dialog via `react-to-print`.
+- **Plugins used** — only `@capacitor/core`, `@capacitor/android`, `@capacitor/app`. No camera/filesystem/push plugins are wired up yet, even though `android/app/build.gradle` conditionally applies the Google Services plugin if a `google-services.json` is present.
+
+Build commands:
+
+```bash
+npm run build:mobile     # vite build --mode capacitor
+npm run sync:android     # build:mobile, then `cap sync android`
+```
+
+Then open the `android/` project in Android Studio to build/sign the APK (a prebuilt [`Digibill-debug.apk`](Digibill-debug.apk) is checked in at the repo root).
+
+## Deployment
+
+**Web** — [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds on every push to `main` (Node 18, `npm ci && npm run build`) and publishes `dist/` to GitHub Pages via `actions/deploy-pages@v4`. This pipeline builds the **web** target only — the Android build is manual (see above).
+
+**Android** — manual: `npm run sync:android`, then build/sign in Android Studio.
+
+## Getting started
+
+### Prerequisites
+- Node.js 18+ and npm
+- A Supabase project (or use the one already wired into [`src/lib/supabase.js`](src/lib/supabase.js) for local development)
+
+### Install & run
+
+```bash
+npm install
+npm run dev
+```
+
+The app will be available at `http://localhost:5173`. There's no `.env` step — the Supabase URL and anon/publishable key are set directly in `src/lib/supabase.js` (an anon/publishable key is meant to be public; Row Level Security, not key secrecy, is what actually protects the data — see [Database schema](#database-schema)). Point it at your own project by editing that file.
+
+### Database setup
+
+Run the SQL files from the [Database schema](#database-schema) table, in order, in your Supabase project's SQL Editor. At minimum, run #1 and #2 to get a working app; run #3–#9 if you want login and role enforcement.
+
+## NPM scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the Vite dev server with HMR |
+| `npm run build` | Production web build → `dist/` |
+| `npm run build:mobile` | Production build for the Capacitor/Android shell |
+| `npm run sync:android` | `build:mobile` + `cap sync android` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run the Vitest suite once |
+| `npm run test:watch` | Run Vitest in watch mode |
+
+## Known quirks
+
+- **Three names, one app** — `package.json` name `dress-shop-billing`, in-app branding `Digitize`, Android app `Digibill` (`com.digibill.app`). Harmless, but easy to be confused by when searching the repo.
+- **Dead dashboard components** — [`InfoTabs.jsx`](src/components/dashboard/InfoTabs.jsx), [`MainContentTabs.jsx`](src/components/dashboard/MainContentTabs.jsx), and [`SoldItemsReport.jsx`](src/components/dashboard/SoldItemsReport.jsx) are no longer imported by `Dashboard.jsx` and appear to be leftovers from an earlier dashboard layout.
+- **No file uploads for menu images** — `MenuItemForm` takes an image *URL*; wiring up real uploads would need a Supabase Storage bucket.
+- **Printer settings are client-only** — there is no server-side printer configuration; it's per-device `localStorage`, by design (every counter device may have a different printer).
+
+## License
+
+Private and proprietary. All rights reserved.
