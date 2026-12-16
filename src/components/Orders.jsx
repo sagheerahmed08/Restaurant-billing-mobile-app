@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, ChevronRight, ReceiptText, Loader2 } from 'lucide-react';
 import BackButton from '@/components/shared/BackButton';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useOrderList } from '@/hooks/useOrderList';
+import { formatMoney } from '@/lib/format';
 import SearchInput from '@/components/shared/SearchInput';
 import FilterPills from '@/components/shared/FilterPills';
 
@@ -21,6 +22,43 @@ const RANGES = [
   { type: 'customDate', label: 'Custom' },
 ];
 
+const OrderRow = memo(({ order, currency, onOpen }) => {
+  const isPaid = order.status === 'paid';
+  const title = order.invoice_number || `Order ${order.id.slice(0, 6)}`;
+  const customer = order.customer_name || order.table_name || 'Walk-in customer';
+  const itemCount = order.order_items?.[0]?.count || 0;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(order)}
+      disabled={!order.invoice_number}
+      className="w-full text-left rounded-2xl bg-card border border-border shadow-sm p-4 flex items-center gap-3 active:scale-[.99] disabled:opacity-70"
+    >
+      <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <ClipboardList className="w-5 h-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-3">
+          <p className="font-bold text-sm truncate">{title}</p>
+          <p className="font-bold text-sm tabular-nums">{formatMoney(order.total_amount, currency)}</p>
+        </div>
+        <p className="text-xs text-muted-foreground mt-1 truncate">
+          {customer} · {order.order_type === 'takeaway' ? 'Take Away' : 'Dine In'} · {itemCount} item{itemCount === 1 ? '' : 's'}
+        </p>
+      </div>
+      <div className="flex flex-col items-end gap-1 shrink-0">
+        <StatusBadge
+          status={isPaid ? 'paid' : (order.fulfillment_status || 'open')}
+          label={isPaid ? 'Paid' : undefined}
+        />
+        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+      </div>
+    </button>
+  );
+});
+OrderRow.displayName = 'OrderRow';
+
 const Orders = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
@@ -32,9 +70,9 @@ const Orders = () => {
   const { orders, total, loading, loadingMore, error, hasMore, loadMore, refetch } =
     useOrderList({ search, filter, range, customDate });
 
-  const openOrder = (order) => {
-    if (order.invoice_number) navigate(`/orders/invoice/${order.invoice_number}`);
-  };
+  const openOrder = useCallback((order) => {
+    if (order.invoice_number) navigate(`/orders/invoice/${encodeURIComponent(order.invoice_number)}`);
+  }, [navigate]);
 
   return (
     <div className="space-y-4 flex flex-col grow">
@@ -106,40 +144,9 @@ const Orders = () => {
         </div>
       )}
 
-      {!loading && !error && orders.map((order) => {
-        const isPaid = order.status === 'paid';
-        const title = order.invoice_number || `Order ${order.id.slice(0, 6)}`;
-        const customer = order.customer_name || order.table_name || 'Walk-in customer';
-        const itemCount = order.order_items?.[0]?.count || 0;
-        return (
-          <button
-            key={order.id}
-            onClick={() => openOrder(order)}
-            disabled={!order.invoice_number}
-            className="w-full text-left rounded-2xl bg-card border border-border shadow-sm p-4 flex items-center gap-3 active:scale-[.99] disabled:opacity-70"
-          >
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <ClipboardList className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex justify-between gap-3">
-                <p className="font-bold text-sm truncate">{title}</p>
-                <p className="font-bold text-sm tabular-nums">{settings.currency.symbol}{Number(order.total_amount || 0).toFixed(2)}</p>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                {customer} · {order.order_type === 'takeaway' ? 'Take Away' : 'Dine In'} · {itemCount} item{itemCount === 1 ? '' : 's'}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-1 shrink-0">
-              <StatusBadge
-                status={isPaid ? 'paid' : (order.fulfillment_status || 'open')}
-                label={isPaid ? 'Paid' : undefined}
-              />
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
-            </div>
-          </button>
-        );
-      })}
+      {!loading && !error && orders.map((order) => (
+        <OrderRow key={order.id} order={order} currency={settings.currency} onOpen={openOrder} />
+      ))}
 
       {!loading && !error && hasMore && (
         <Button variant="outline" className="w-full h-11" onClick={loadMore} disabled={loadingMore}>

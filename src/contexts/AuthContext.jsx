@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
+import { queryClient } from '@/lib/queryClient';
 import { can, isLimited, levelFor } from '@/lib/permissions';
 
 const AuthContext = createContext();
@@ -64,6 +65,7 @@ export const AuthProvider = ({ children }) => {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    queryClient.clear();
     setStaff(null);
   }, []);
 

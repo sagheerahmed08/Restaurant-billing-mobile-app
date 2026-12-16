@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
 
@@ -41,72 +42,72 @@ const buildSeries = (orders, startDate, endDate) => {
   return days;
 };
 
-export const useReports = (filterType, customValues) => {
-  const [orders, setOrders] = useState([]);
-  const [items, setItems] = useState([]);
-  const [newCustomers, setNewCustomers] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+const fetchReportsFromDb = async (startIso, endIso) => {
+  // Only settled orders count as sales — open and cancelled ones are excluded.
+  let ordersQuery = supabase
+    .from('orders')
+    .select('id, invoice_number, order_type, payment_method, total_amount, subtotal, discount_amount, tax_amount, closed_at')
+    .eq('status', 'paid')
+    .order('closed_at', { ascending: true });
 
+  let itemsQuery = supabase
+    .from('order_items')
+    .select('quantity, unit_price, total_price, item_name, variant_name, orders!inner(status, closed_at)')
+    .eq('orders.status', 'paid');
+
+  let customersQuery = supabase
+    .from('customers')
+    .select('id', { count: 'exact', head: true });
+
+  if (startIso && endIso) {
+    ordersQuery = ordersQuery.gte('closed_at', startIso).lte('closed_at', endIso);
+    itemsQuery = itemsQuery.filter('orders.closed_at', 'gte', startIso).filter('orders.closed_at', 'lte', endIso);
+    customersQuery = customersQuery.gte('created_at', startIso).lte('created_at', endIso);
+  }
+
+  const [ordersRes, itemsRes, customersRes] = await Promise.all([ordersQuery, itemsQuery, customersQuery]);
+  const failure = ordersRes.error || itemsRes.error || customersRes.error;
+  if (failure) throw failure;
+
+  return {
+    orders: ordersRes.data || [],
+    items: itemsRes.data || [],
+    newCustomers: customersRes.count || 0,
+  };
+};
+
+export const useReports = (filterType, customValues) => {
+  const queryClient = useQueryClient();
   const { startDate, endDate } = useMemo(
     () => getStartAndEndDatesForFilter(filterType, customValues),
     [filterType, customValues]
   );
 
-  const fetchReports = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    setError('');
+  const startIso = startDate ? startDate.toISOString() : null;
+  const endIso = endDate ? endDate.toISOString() : null;
 
-    // Only settled orders count as sales — open and cancelled ones are excluded.
-    let ordersQuery = supabase
-      .from('orders')
-      .select('id, invoice_number, order_type, payment_method, total_amount, subtotal, discount_amount, tax_amount, closed_at')
-      .eq('status', 'paid')
-      .order('closed_at', { ascending: true });
-
-    let itemsQuery = supabase
-      .from('order_items')
-      .select('quantity, unit_price, total_price, item_name, variant_name, orders!inner(status, closed_at)')
-      .eq('orders.status', 'paid');
-
-    let customersQuery = supabase
-      .from('customers')
-      .select('id', { count: 'exact', head: true });
-
-    if (startDate && endDate) {
-      const from = startDate.toISOString();
-      const to = endDate.toISOString();
-      ordersQuery = ordersQuery.gte('closed_at', from).lte('closed_at', to);
-      itemsQuery = itemsQuery.filter('orders.closed_at', 'gte', from).filter('orders.closed_at', 'lte', to);
-      customersQuery = customersQuery.gte('created_at', from).lte('created_at', to);
-    }
-
-    const [ordersRes, itemsRes, customersRes] = await Promise.all([ordersQuery, itemsQuery, customersQuery]);
-
-    const failure = ordersRes.error || itemsRes.error || customersRes.error;
-    if (failure) {
-      setError(failure.message);
-      setOrders([]);
-      setItems([]);
-      setNewCustomers(0);
-    } else {
-      setOrders(ordersRes.data || []);
-      setItems(itemsRes.data || []);
-      setNewCustomers(customersRes.count || 0);
-    }
-    setLoading(false);
-  }, [startDate, endDate]);
+  const { data, isLoading: loading, error: queryError, refetch } = useQuery({
+    queryKey: ['reports', filterType, startIso, endIso],
+    queryFn: () => fetchReportsFromDb(startIso, endIso),
+  });
 
   useEffect(() => {
-    fetchReports();
     const channel = supabase
       .channel('reports_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => fetchReports(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['reports'] });
+      })
       .subscribe();
     return () => supabase.removeChannel(channel);
-  }, [fetchReports]);
+  }, [queryClient]);
+
+  const fetchReports = useCallback(() => refetch(), [refetch]);
 
   const report = useMemo(() => {
+    const orders = data?.orders || [];
+    const items = data?.items || [];
+    const newCustomers = data?.newCustomers || 0;
+
     const totalSales = sum(orders, (o) => o.total_amount);
     const totalOrders = orders.length;
 
@@ -146,7 +147,7 @@ export const useReports = (filterType, customValues) => {
       topItems: Object.values(grouped).sort((a, b) => b.quantity - a.quantity),
       series: buildSeries(orders, startDate, endDate),
     };
-  }, [orders, items, newCustomers, startDate, endDate]);
+  }, [data, startDate, endDate]);
 
-  return { ...report, loading, error, refetch: fetchReports };
+  return { ...report, loading, error: queryError?.message || '', refetch: fetchReports };
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import FilterPills from '@/components/shared/FilterPills';
+import { formatMoney } from '@/lib/format';
+import { tapLight } from '@/lib/haptics';
 
 const UNCATEGORISED = '__other__';
 
@@ -15,6 +17,34 @@ const UNCATEGORISED = '__other__';
 const CARD_H = 68;
 const ROW_GAP = 12;
 const GRID_H = CARD_H * 4 + ROW_GAP * 3; // 308px
+
+const MenuItemCard = memo(({ item, currency, isHighlighted, onSelect }) => {
+  const variants = item.menu_item_variants || [];
+  const price = variants.length > 0
+    ? `${formatMoney(Math.min(...variants.map((v) => v.price)), currency)}+`
+    : formatMoney(item.price, currency);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(item)}
+      aria-label={`Add ${item.name}`}
+      style={{ height: CARD_H }}
+      className={`text-left rounded-xl border bg-card px-2.5 py-2 flex flex-col justify-between transition-colors active:scale-[.98] ${
+        isHighlighted ? 'border-primary bg-primary/10' : 'border-border'
+      }`}
+    >
+      <p className="font-medium text-sm leading-tight truncate">{item.name}</p>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-sm font-semibold text-primary tabular-nums truncate">{price}</span>
+        <span className="w-6 h-6 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+          <Plus className="w-3.5 h-3.5" />
+        </span>
+      </div>
+    </button>
+  );
+});
+MenuItemCard.displayName = 'MenuItemCard';
 
 const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,13 +99,14 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
 
   // Brief highlight on the card instead of a toast per tap: adding six items
   // shouldn't mean dismissing six notifications.
-  const flash = (id) => {
+  const flash = useCallback((id) => {
     setJustAdded(id);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setJustAdded((current) => (current === id ? null : current)), 260);
-  };
+  }, []);
 
-  const handleItemClick = (item) => {
+  const handleItemClick = useCallback((item) => {
+    tapLight();
     if (item.menu_item_variants && item.menu_item_variants.length > 0) {
       setPendingItem(item);
       setSelectedVariantName(item.menu_item_variants[0].name);
@@ -83,9 +114,10 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
       onAdd(item, null);
       flash(item.id);
     }
-  };
+  }, [flash, onAdd]);
 
   const confirmVariant = () => {
+    tapLight();
     const variant = pendingItem.menu_item_variants.find((v) => v.name === selectedVariantName);
     onAdd(pendingItem, variant);
     flash(pendingItem.id);
@@ -139,31 +171,15 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
           style={{ height: GRID_H }}
         >
           <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: ROW_GAP }}>
-            {filteredItems.map((item) => {
-              const variants = item.menu_item_variants || [];
-              const price = variants.length > 0
-                ? `${settings.currency.symbol}${Math.min(...variants.map((v) => v.price)).toFixed(2)}+`
-                : `${settings.currency.symbol}${Number(item.price).toFixed(2)}`;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleItemClick(item)}
-                  aria-label={`Add ${item.name}`}
-                  style={{ height: CARD_H }}
-                  className={`text-left rounded-xl border bg-card px-2.5 py-2 flex flex-col justify-between transition-colors active:scale-[.98] ${
-                    justAdded === item.id ? 'border-primary bg-primary/10' : 'border-border'
-                  }`}
-                >
-                  <p className="font-medium text-sm leading-tight truncate">{item.name}</p>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-semibold text-primary tabular-nums truncate">{price}</span>
-                    <span className="w-6 h-6 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                      <Plus className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+            {filteredItems.map((item) => (
+              <MenuItemCard
+                key={item.id}
+                item={item}
+                currency={settings.currency}
+                isHighlighted={justAdded === item.id}
+                onSelect={handleItemClick}
+              />
+            ))}
           </div>
         </div>
       )}
@@ -189,7 +205,7 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
                     <RadioGroupItem value={v.name} id={`variant-${v.name}`} className="sr-only" />
                     <span className="font-medium">{v.name}</span>
                   </div>
-                  <span className="text-sm tabular-nums">{settings.currency.symbol}{Number(v.price).toFixed(2)}</span>
+                  <span className="text-sm tabular-nums">{formatMoney(v.price, settings.currency)}</span>
                 </Label>
               ))}
             </RadioGroup>

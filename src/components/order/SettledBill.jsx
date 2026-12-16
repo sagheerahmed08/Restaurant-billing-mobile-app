@@ -7,6 +7,8 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAppPrint } from '@/lib/print';
 import { sendWhatsAppBill } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
+import { formatMoney } from '@/lib/format';
+import { notifySuccess } from '@/lib/haptics';
 import Invoice from '@/components/Invoice';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 
@@ -81,6 +83,10 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
+    notifySuccess();
+  }, []);
+
+  useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (mq) setReduceMotion(mq.matches);
   }, []);
@@ -131,7 +137,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
             transition={{ delay: 0.12, duration: 0.25 }}
             className="text-3xl font-bold tabular-nums mt-3 text-white"
           >
-            {settings.currency.symbol}{Number(invoice.total_amount).toFixed(2)}
+            {formatMoney(invoice.total_amount, settings.currency)}
           </motion.p>
           <p className="text-xs text-emerald-100/80 mt-1">
             Paid by {invoice.payment_method}

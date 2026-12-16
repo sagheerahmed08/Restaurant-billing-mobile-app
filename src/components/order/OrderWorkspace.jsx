@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, ShoppingCart, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatMoney } from '@/lib/format';
+import { tapMedium } from '@/lib/haptics';
 import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
 import OrderItemsList from '@/components/tableorder/OrderItemsList';
 
@@ -104,13 +106,13 @@ const OrderWorkspace = ({
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground">{itemCount} item{itemCount === 1 ? '' : 's'}</p>
                 <p className="text-lg font-bold tabular-nums leading-tight">
-                  {settings.currency.symbol}{Number(total || 0).toFixed(2)}
+                  {formatMoney(total, settings.currency)}
                 </p>
               </div>
               {/* A role that cannot take payment still needs to see the total and
                   keep adding items — it just has no way through to settlement. */}
               {onNext ? (
-                <Button className="ml-auto h-11 px-5 rounded-xl" onClick={onNext}>
+                <Button className="ml-auto h-11 px-5 rounded-xl" onClick={() => { tapMedium(); onNext(); }}>
                   {nextLabel} <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Button>
               ) : (

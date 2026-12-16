@@ -4,6 +4,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { SwitchIndicator } from '@/components/ui/switch';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { getPaymentMethods } from '@/lib/paymentMethods';
+import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
 
 const PaymentMethodSettings = () => {
@@ -15,6 +16,7 @@ const PaymentMethodSettings = () => {
   const enabledCount = methods.filter((m) => enabled[m.key] !== false).length;
 
   const toggle = (method) => {
+    tapLight();
     const next = enabled[method.key] === false;
     // At least one method has to stay on or settlement becomes impossible.
     if (!next && enabledCount === 1) {

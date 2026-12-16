@@ -6,6 +6,7 @@ import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
 
 const THEMES = [
@@ -22,6 +23,7 @@ const AppearanceSettings = () => {
   const { toast } = useToast();
 
   const toggleDarkMode = () => {
+    tapLight();
     const next = !settings.darkMode;
     updateSetting('darkMode', next);
     toast({ title: 'Appearance Updated', description: `Switched to ${next ? 'Dark' : 'Light'} Mode on this device.` });

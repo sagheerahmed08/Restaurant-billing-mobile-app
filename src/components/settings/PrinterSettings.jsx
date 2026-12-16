@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { usePrinterSettings, PAPER_SIZES, FONT_SCALES } from '@/hooks/usePrinterSettings';
 import { useAppPrint } from '@/lib/print';
+import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
 import Invoice from '@/components/Invoice';
 
@@ -118,7 +119,7 @@ const PrinterSettings = () => {
           role="switch"
           aria-checked={!!printer.autoPrint}
           whileTap={{ scale: 0.985 }}
-          onClick={() => update({ autoPrint: !printer.autoPrint })}
+          onClick={() => { tapLight(); update({ autoPrint: !printer.autoPrint }); }}
           className="w-full flex items-center justify-between min-h-[44px] gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">

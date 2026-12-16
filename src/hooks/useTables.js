@@ -1,67 +1,71 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 
+const TABLES_QUERY_KEY = ['tables'];
+
+const fetchTablesFromDb = async () => {
+  const [tablesRes, openOrdersRes] = await Promise.all([
+    supabase.from('restaurant_tables').select('*').order('name', { ascending: true }),
+    // subtotal, not total_amount: total_amount is only written when the bill is
+    // settled, so a running order reports it as 0. subtotal is rewritten on
+    // every add, quantity change and removal, so it is the live figure.
+    supabase
+      .from('orders')
+      .select('id, table_id, subtotal, total_amount, created_at, order_items(quantity)')
+      .eq('status', 'open'),
+  ]);
+  if (tablesRes.error) throw tablesRes.error;
+  if (openOrdersRes.error) throw openOrdersRes.error;
+
+  const openOrderByTable = {};
+  (openOrdersRes.data || []).forEach((o) => { openOrderByTable[o.table_id] = o; });
+
+  return (tablesRes.data || []).map((t) => ({ ...t, openOrder: openOrderByTable[t.id] || null }));
+};
+
 export const useTables = () => {
-  const [tables, setTables] = useState([]);
-  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  // Skeletons are for the first load only. Live updates refetch constantly on a
-  // busy floor, and flipping back to loading each time made the whole grid
-  // flash out from under staff who were reading it.
-  const hasLoaded = useRef(false);
-
-  const fetchTables = useCallback(async () => {
-    if (!hasLoaded.current) setLoading(true);
-    try {
-      const [tablesRes, openOrdersRes] = await Promise.all([
-        supabase.from('restaurant_tables').select('*').order('name', { ascending: true }),
-        // subtotal, not total_amount: total_amount is only written when the bill is
-        // settled, so a running order reports it as 0. subtotal is rewritten on
-        // every add, quantity change and removal, so it is the live figure.
-        supabase
-          .from('orders')
-          .select('id, table_id, subtotal, total_amount, created_at, order_items(quantity)')
-          .eq('status', 'open'),
-      ]);
-      if (tablesRes.error) throw tablesRes.error;
-      if (openOrdersRes.error) throw openOrdersRes.error;
-
-      const openOrderByTable = {};
-      (openOrdersRes.data || []).forEach((o) => { openOrderByTable[o.table_id] = o; });
-
-      setTables((tablesRes.data || []).map((t) => ({ ...t, openOrder: openOrderByTable[t.id] || null })));
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to load tables: ' + error.message, variant: 'destructive' });
-      setTables([]);
-    } finally {
-      hasLoaded.current = true;
-      setLoading(false);
-    }
-  }, [toast]);
+  const { data: tables = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey: TABLES_QUERY_KEY,
+    queryFn: fetchTablesFromDb,
+  });
 
   useEffect(() => {
-    fetchTables();
+    if (error) {
+      toast({ title: 'Error', description: 'Failed to load tables: ' + error.message, variant: 'destructive' });
+    }
+  }, [error, toast]);
+
+  const fetchTables = useCallback(() => refetch(), [refetch]);
+
+  useEffect(() => {
     const channel = supabase
       .channel('tables_realtime_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_tables' }, fetchTables)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchTables)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_tables' }, () => {
+        queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
+      })
       .subscribe();
     return () => supabase.removeChannel(channel);
-  }, [fetchTables]);
+  }, [queryClient]);
 
   const addTable = async (name, capacity = 4) => {
-    const { error } = await supabase.from('restaurant_tables').insert({ name: name.trim(), capacity });
-    if (error) {
+    const { error: insertError } = await supabase.from('restaurant_tables').insert({ name: name.trim(), capacity });
+    if (insertError) {
       toast({
-        title: error.code === '23505' ? 'Table Exists' : 'Error',
-        description: error.code === '23505' ? `"${name}" already exists.` : error.message,
+        title: insertError.code === '23505' ? 'Table Exists' : 'Error',
+        description: insertError.code === '23505' ? `"${name}" already exists.` : insertError.message,
         variant: 'destructive',
       });
-      throw error;
+      throw insertError;
     }
-    await fetchTables();
+    await queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
   };
 
   const deleteTable = async (tableId) => {
@@ -70,22 +74,22 @@ export const useTables = () => {
       toast({ title: 'Table Occupied', description: 'Settle the open bill before removing this table.', variant: 'destructive' });
       return false;
     }
-    const { error } = await supabase.from('restaurant_tables').delete().eq('id', tableId);
-    if (error) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-      throw error;
+    const { error: deleteError } = await supabase.from('restaurant_tables').delete().eq('id', tableId);
+    if (deleteError) {
+      toast({ title: 'Error', description: deleteError.message, variant: 'destructive' });
+      throw deleteError;
     }
-    await fetchTables();
+    await queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
     return true;
   };
 
   const setTableStatus = async (tableId, status) => {
-    const { error } = await supabase.from('restaurant_tables').update({ status }).eq('id', tableId);
-    if (error) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    const { error: updateError } = await supabase.from('restaurant_tables').update({ status }).eq('id', tableId);
+    if (updateError) {
+      toast({ title: 'Error', description: updateError.message, variant: 'destructive' });
       return;
     }
-    await fetchTables();
+    await queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
   };
 
   return { tables, loading, fetchTables, addTable, deleteTable, setTableStatus };

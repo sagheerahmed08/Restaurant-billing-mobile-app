@@ -1,72 +1,83 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 
+const MENU_QUERY_KEY = ['menu'];
+
+const fetchMenuFromDb = async () => {
+  const [itemsRes, categoriesRes] = await Promise.all([
+    supabase
+      .from('menu_items')
+      .select('*, menu_item_variants (id, name, price)')
+      .order('name', { ascending: true }),
+    supabase
+      .from('menu_categories')
+      .select('*')
+      .order('sort_order', { ascending: true }),
+  ]);
+
+  if (itemsRes.error) throw itemsRes.error;
+  if (categoriesRes.error) throw categoriesRes.error;
+
+  return {
+    menuItems: itemsRes.data || [],
+    categories: categoriesRes.data || [],
+  };
+};
+
 export const useMenu = () => {
-  const [menuItems, setMenuItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
-  const hasLoaded = useRef(false);
+  const queryClient = useQueryClient();
 
-  const fetchMenu = useCallback(async () => {
-    if (!hasLoaded.current) setLoading(true);
-    try {
-      const [itemsRes, categoriesRes] = await Promise.all([
-        supabase
-          .from('menu_items')
-          .select('*, menu_item_variants (id, name, price)')
-          .order('name', { ascending: true }),
-        supabase
-          .from('menu_categories')
-          .select('*')
-          .order('sort_order', { ascending: true }),
-      ]);
-
-      if (itemsRes.error) throw itemsRes.error;
-      if (categoriesRes.error) throw categoriesRes.error;
-
-      setMenuItems(itemsRes.data || []);
-      setCategories(categoriesRes.data || []);
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to load menu: ' + error.message, variant: 'destructive' });
-      setMenuItems([]);
-      setCategories([]);
-    } finally {
-      hasLoaded.current = true;
-      setLoading(false);
-    }
-  }, [toast]);
+  const { data, isLoading: loading, error, refetch } = useQuery({
+    queryKey: MENU_QUERY_KEY,
+    queryFn: fetchMenuFromDb,
+  });
 
   useEffect(() => {
-    fetchMenu();
+    if (error) {
+      toast({ title: 'Error', description: 'Failed to load menu: ' + error.message, variant: 'destructive' });
+    }
+  }, [error, toast]);
 
+  const menuItems = data?.menuItems || [];
+  const categories = data?.categories || [];
+  const fetchMenu = useCallback(() => refetch(), [refetch]);
+
+  useEffect(() => {
     const channel = supabase
       .channel('menu_realtime_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, fetchMenu)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_item_variants' }, fetchMenu)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_categories' }, fetchMenu)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, () => {
+        queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_item_variants' }, () => {
+        queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_categories' }, () => {
+        queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
+      })
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [fetchMenu]);
+  }, [queryClient]);
 
   const addCategory = async (name) => {
-    const { data, error } = await supabase
+    const { data: created, error: insertError } = await supabase
       .from('menu_categories')
       .insert({ name: name.trim(), sort_order: categories.length })
       .select()
       .single();
-    if (error) {
+    if (insertError) {
       toast({
-        title: error.code === '23505' ? 'Category Exists' : 'Error',
-        description: error.code === '23505' ? `"${name}" already exists.` : error.message,
+        title: insertError.code === '23505' ? 'Category Exists' : 'Error',
+        description: insertError.code === '23505' ? `"${name}" already exists.` : insertError.message,
         variant: 'destructive',
       });
-      throw error;
+      throw insertError;
     }
-    await fetchMenu();
-    return data;
+    await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
+    return created;
   };
 
   const deleteCategory = async (name) => {
@@ -75,12 +86,12 @@ export const useMenu = () => {
       toast({ title: 'In Use', description: `"${name}" is used by menu items and can't be deleted.`, variant: 'destructive' });
       return false;
     }
-    const { error } = await supabase.from('menu_categories').delete().eq('name', name);
-    if (error) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-      throw error;
+    const { error: deleteError } = await supabase.from('menu_categories').delete().eq('name', name);
+    if (deleteError) {
+      toast({ title: 'Error', description: deleteError.message, variant: 'destructive' });
+      throw deleteError;
     }
-    await fetchMenu();
+    await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
     return true;
   };
 
@@ -106,11 +117,11 @@ export const useMenu = () => {
           .insert(variants.map((v) => ({ menu_item_id: item.id, name: v.name, price: v.price })));
         if (variantsError) throw variantsError;
       }
-      await fetchMenu();
+      await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
       return item;
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to add item: ' + error.message, variant: 'destructive' });
-      throw error;
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to add item: ' + err.message, variant: 'destructive' });
+      throw err;
     }
   };
 
@@ -140,11 +151,11 @@ export const useMenu = () => {
           if (variantsError) throw variantsError;
         }
       }
-      await fetchMenu();
+      await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
       return updated;
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to update item: ' + error.message, variant: 'destructive' });
-      throw error;
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to update item: ' + err.message, variant: 'destructive' });
+      throw err;
     }
   };
 
@@ -167,23 +178,23 @@ export const useMenu = () => {
         return false;
       }
 
-      const { error } = await supabase.from('menu_items').delete().eq('id', itemId);
-      if (error) throw error;
-      await fetchMenu();
+      const { error: deleteError } = await supabase.from('menu_items').delete().eq('id', itemId);
+      if (deleteError) throw deleteError;
+      await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
       return true;
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to delete item: ' + error.message, variant: 'destructive' });
-      throw error;
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to delete item: ' + err.message, variant: 'destructive' });
+      throw err;
     }
   };
 
   const toggleAvailability = async (itemId, isAvailable) => {
-    const { error } = await supabase.from('menu_items').update({ is_available: isAvailable }).eq('id', itemId);
-    if (error) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    const { error: updateError } = await supabase.from('menu_items').update({ is_available: isAvailable }).eq('id', itemId);
+    if (updateError) {
+      toast({ title: 'Error', description: updateError.message, variant: 'destructive' });
       return;
     }
-    await fetchMenu();
+    await queryClient.invalidateQueries({ queryKey: MENU_QUERY_KEY });
   };
 
   return {
