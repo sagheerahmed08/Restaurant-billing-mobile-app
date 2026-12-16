@@ -20,7 +20,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
@@ -35,7 +34,7 @@ const initials = (name = '') => {
 };
 
 
-const CustomerEditForm = ({ customer, onClose, onSave, submitLabel = 'Save Changes' }) => {
+const CustomerEditForm = ({ customer, onSave, submitLabel = 'Save Changes' }) => {
   const [formData, setFormData] = useState({ name: customer.name, phone: customer.phone, email: customer.email || '' });
   const { toast } = useToast();
 
@@ -132,7 +131,7 @@ const Customers = () => {
       toast({ title: 'Info', description: 'Please enter an invoice number to search.', variant: 'default' });
       return;
     }
-    navigate(`/orders/invoice/${invoiceSearchTerm.trim()}`);
+    navigate(`/orders/invoice/${encodeURIComponent(invoiceSearchTerm.trim())}`);
   };
   
   const handleSaveCustomer = async (customerId, updatedData) => {

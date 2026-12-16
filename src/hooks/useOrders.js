@@ -193,12 +193,17 @@ export const useTableOrder = (tableId, tableName) => {
         if (error) throw error;
       }
 
-      const { data: refreshedItems } = await supabase
+      const { data: refreshedItems, error: refreshError } = await supabase
         .from('order_items')
         .select(ORDER_ITEMS_SELECT)
         .eq('order_id', currentOrder.id)
         .order('created_at', { ascending: true });
-      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', currentOrder.id);
+      if (refreshError) throw refreshError;
+      const { error: subtotalError } = await supabase
+        .from('orders')
+        .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
+        .eq('id', currentOrder.id);
+      if (subtotalError) throw subtotalError;
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to add item: ' + error.message, variant: 'destructive' });
@@ -255,13 +260,18 @@ export const useTableOrder = (tableId, tableName) => {
         .eq('id', orderItemId);
       if (error) throw error;
 
-      const { data: refreshedItems } = await supabase
+      const { data: refreshedItems, error: refreshError } = await supabase
         .from('order_items')
         .select(ORDER_ITEMS_SELECT)
         .eq('order_id', order.id)
         .order('created_at', { ascending: true });
+      if (refreshError) throw refreshError;
       if (await discardIfEmpty(refreshedItems)) return;
-      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
+      const { error: subtotalError } = await supabase
+        .from('orders')
+        .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
+        .eq('id', order.id);
+      if (subtotalError) throw subtotalError;
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to update item: ' + error.message, variant: 'destructive' });
@@ -274,13 +284,18 @@ export const useTableOrder = (tableId, tableName) => {
       const { error } = await supabase.from('order_items').delete().eq('id', orderItemId);
       if (error) throw error;
 
-      const { data: refreshedItems } = await supabase
+      const { data: refreshedItems, error: refreshError } = await supabase
         .from('order_items')
         .select(ORDER_ITEMS_SELECT)
         .eq('order_id', order.id)
         .order('created_at', { ascending: true });
+      if (refreshError) throw refreshError;
       if (await discardIfEmpty(refreshedItems)) return;
-      await supabase.from('orders').update({ subtotal: recomputeSubtotal(refreshedItems || []) }).eq('id', order.id);
+      const { error: subtotalError } = await supabase
+        .from('orders')
+        .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
+        .eq('id', order.id);
+      if (subtotalError) throw subtotalError;
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to remove item: ' + error.message, variant: 'destructive' });
@@ -289,7 +304,10 @@ export const useTableOrder = (tableId, tableName) => {
 
   const requestBill = async () => {
     if (!tableId) return;
-    await supabase.from('restaurant_tables').update({ status: 'bill_requested' }).eq('id', tableId);
+    const { error } = await supabase.from('restaurant_tables').update({ status: 'bill_requested' }).eq('id', tableId);
+    if (error) {
+      toast({ title: 'Error', description: 'Couldn’t request bill: ' + error.message, variant: 'destructive' });
+    }
   };
 
   // Withdraw a request made by mistake. The table still has an open order, so it
@@ -297,7 +315,10 @@ export const useTableOrder = (tableId, tableName) => {
   // this status, so it clears itself on every terminal.
   const cancelBillRequest = async () => {
     if (!tableId) return;
-    await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
+    const { error } = await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
+    if (error) {
+      toast({ title: 'Error', description: 'Couldn’t cancel bill request: ' + error.message, variant: 'destructive' });
+    }
   };
 
   /*

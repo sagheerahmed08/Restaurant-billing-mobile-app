@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, UtensilsCrossed, SearchX } from 'lucide-react';
+import { Plus, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';

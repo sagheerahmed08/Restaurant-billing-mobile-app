@@ -10,7 +10,6 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useTables } from '@/hooks/useTables';
 import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
-import StatusBadge from '@/components/shared/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   effectiveTableStatus, countTablesByStatus, filterTables, tableItemCount, tableRunningTotal,

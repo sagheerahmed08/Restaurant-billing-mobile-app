@@ -61,10 +61,17 @@ export const ShopSettingsProvider = ({ children }) => {
 
   useEffect(() => {
     if (authLoading) return;
+    const localDark = readLocalDarkMode();
+    if (!canSeedDefaults) {
+      // RLS blocks anonymous shop_settings reads anyway, so skip the wasted
+      // network round trip while logged out and hydrate as soon as user signs in.
+      setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
+      setLoading(false);
+      return;
+    }
     const fetchSettings = async () => {
       setLoading(true);
       try {
-        const localDark = readLocalDarkMode();
         const { data, error } = await supabase
           .from('shop_settings')
           .select('*')

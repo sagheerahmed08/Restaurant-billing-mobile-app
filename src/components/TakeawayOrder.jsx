@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
 import { useMenu } from '@/hooks/useMenu';
 import { useTakeawayOrder } from '@/hooks/useOrders';
 import { computeOrderTotals } from '@/lib/orderTotals';

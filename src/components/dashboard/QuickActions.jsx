@@ -1,14 +1,18 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UtensilsCrossed, ClipboardList, Users, BarChart3 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
 const QuickActions = () => {
   const navigate = useNavigate();
+  const { can, authRequired, role } = useAuth();
+  const allowed = (capability) => !capability || !authRequired || !role || can(capability);
 
   const actions = [
     {
       icon: UtensilsCrossed,
       label: 'Add Menu Item',
+      capability: 'menu.manage',
       className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
       onClick: () => navigate('/menu', { state: { openAdd: true } }),
     },
@@ -23,21 +27,27 @@ const QuickActions = () => {
       // other route in, so it earns the slot here.
       icon: Users,
       label: 'Customers',
+      capability: 'customers.manage',
       className: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
       onClick: () => navigate('/customers'),
     },
     {
       icon: BarChart3,
       label: 'Reports',
+      capability: 'reports.view',
       className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
       onClick: () => navigate('/reports'),
     },
-  ];
+  ].filter((a) => allowed(a.capability));
+
+  if (actions.length === 0) return null;
+
+  const gridCols = actions.length <= 2 ? 'grid-cols-2' : actions.length === 3 ? 'grid-cols-3' : 'grid-cols-4';
 
   return (
     <div className="mt-5">
       <h2 className="text-base font-bold text-foreground mb-3">Quick Actions</h2>
-      <div className="grid grid-cols-4 gap-2">
+      <div className={`grid ${gridCols} gap-2`}>
         {actions.map((action) => {
           const Icon = action.icon;
           return (

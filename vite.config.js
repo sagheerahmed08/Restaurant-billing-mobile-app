@@ -186,6 +186,19 @@ export default defineConfig(({ mode }) => ({
 		},
 		allowedHosts: true,
 	},
+	build: {
+		rollupOptions: {
+			output: {
+				manualChunks(id) {
+					if (!id.includes('node_modules')) return;
+					if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router')) return 'vendor-react';
+					if (id.includes('/@supabase/')) return 'vendor-supabase';
+					if (id.includes('/motion/') || id.includes('/motion-dom/') || id.includes('/motion-utils/') || id.includes('/framer-motion/')) return 'vendor-motion';
+					if (id.includes('/@radix-ui/')) return 'vendor-radix';
+				},
+			},
+		},
+	},
 	resolve: {
 		extensions: ['.jsx', '.js', '.tsx', '.ts', '.json', ],
 		alias: {

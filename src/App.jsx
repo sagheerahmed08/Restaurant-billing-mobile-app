@@ -1,34 +1,46 @@
 
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { UtensilsCrossed } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Toaster } from '@/components/ui/toaster';
-import Dashboard from '@/components/Dashboard';
-import Menu from '@/components/Menu';
-import Tables from '@/components/Tables';
-import TableOrder from '@/components/TableOrder';
-import Settings from '@/components/Settings';
-import RestaurantSettings from '@/components/settings/RestaurantSettings';
-import AppearanceSettings from '@/components/settings/AppearanceSettings';
-import PaymentMethodSettings from '@/components/settings/PaymentMethodSettings';
-import StaffSettings from '@/components/settings/StaffSettings';
-import PrinterSettings from '@/components/settings/PrinterSettings';
 import Layout from '@/components/Layout';
-import Customers from '@/components/Customers';
-import CustomerDetail from '@/components/CustomerDetail';
-import OrderDetail from '@/components/OrderDetail';
-import Reports from '@/components/Reports';
-import Takeaway from '@/components/Takeaway';
-import TakeawayOrder from '@/components/TakeawayOrder';
-import Orders from '@/components/Orders';
 import Login from '@/components/Login';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+
+const Dashboard = lazy(() => import('@/components/Dashboard'));
+const Menu = lazy(() => import('@/components/Menu'));
+const Tables = lazy(() => import('@/components/Tables'));
+const TableOrder = lazy(() => import('@/components/TableOrder'));
+const Settings = lazy(() => import('@/components/Settings'));
+const RestaurantSettings = lazy(() => import('@/components/settings/RestaurantSettings'));
+const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSettings'));
+const PaymentMethodSettings = lazy(() => import('@/components/settings/PaymentMethodSettings'));
+const StaffSettings = lazy(() => import('@/components/settings/StaffSettings'));
+const PrinterSettings = lazy(() => import('@/components/settings/PrinterSettings'));
+const Customers = lazy(() => import('@/components/Customers'));
+const CustomerDetail = lazy(() => import('@/components/CustomerDetail'));
+const OrderDetail = lazy(() => import('@/components/OrderDetail'));
+const Reports = lazy(() => import('@/components/Reports'));
+const Takeaway = lazy(() => import('@/components/Takeaway'));
+const TakeawayOrder = lazy(() => import('@/components/TakeawayOrder'));
+const Orders = lazy(() => import('@/components/Orders'));
+
+const RouteSkeleton = () => (
+  <div className="space-y-3" aria-busy="true" aria-label="Loading screen">
+    <div className="h-9 w-44 rounded-xl bg-muted animate-pulse" />
+    <div className="grid grid-cols-2 gap-3">
+      <div className="h-28 rounded-2xl bg-muted animate-pulse" />
+      <div className="h-28 rounded-2xl bg-muted animate-pulse" />
+    </div>
+    <div className="h-44 rounded-2xl bg-muted animate-pulse" />
+  </div>
+);
 
 // The Android WebView has no server to fall back to index.html, so routes live in the hash there.
 const isNative = Capacitor.isNativePlatform();
@@ -156,6 +168,7 @@ function App() {
           <AndroidBackHandler />
           <Layout>
             <RequireCapability>
+            <Suspense fallback={<RouteSkeleton />}>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/tables" element={<Tables />} />
@@ -176,6 +189,7 @@ function App() {
               <Route path="/reports" element={<Reports />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
             </RequireCapability>
           </Layout>
           </RequireStaff>

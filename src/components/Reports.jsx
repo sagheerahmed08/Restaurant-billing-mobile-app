@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { TrendingUp, ShoppingBag, Receipt, UserPlus, UtensilsCrossed, CookingPot } from 'lucide-react';
+import { TrendingUp, ShoppingBag, Receipt, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';

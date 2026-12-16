@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { TrendingUp, TrendingDown, UtensilsCrossed, LayoutGrid, ShoppingBag } from 'lucide-react';
 import { currencyIcon } from '@/lib/paymentMethods';
+import { useAuth } from '@/contexts/AuthContext';
 
 const MetricCard = ({ to, icon: Icon, iconClass, label, value, indicator }) => {
   const content = (
@@ -43,11 +44,13 @@ const MetricsGrid = ({
 }) => {
   const occupancyRate = totalTables > 0 ? Math.round((occupiedCount / totalTables) * 100) : 0;
   const RevenueIcon = currencyIcon(currency);
+  const { can, authRequired, role } = useAuth();
+  const canOpen = (capability) => !authRequired || !role || can(capability);
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       <MetricCard
-        to="/reports"
+        to={canOpen('reports.view') ? '/reports' : undefined}
         icon={RevenueIcon}
         iconClass="bg-primary/10 text-primary"
         label="Today's Revenue"
@@ -59,7 +62,7 @@ const MetricsGrid = ({
         }
       />
       <MetricCard
-        to="/menu"
+        to={canOpen('menu.manage') ? '/menu' : undefined}
         icon={UtensilsCrossed}
         iconClass="bg-violet-500/10 text-violet-600 dark:text-violet-400"
         label="Menu Items"
