@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.0",
   "private": true,
-  "homepage": "https://sagheerahmed08.github.io/bill.v4/",
+  "homepage": "https://sagheerahmed08.github.io/Restaurant-billing-mobile-app/",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

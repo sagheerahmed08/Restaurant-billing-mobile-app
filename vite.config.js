@@ -177,7 +177,7 @@ export default defineConfig(({ mode }) => ({
 	// Selected by `--mode capacitor` rather than an env var: `CAP_BUILD=1 vite
 	// build` is shell-specific and fails on Windows, where npm runs scripts
 	// through cmd.exe and the prefix is read as a command name.
-	base: mode === 'capacitor' || process.env.CAP_BUILD === '1' ? './' : '/bill.v4/',
+	base: mode === 'capacitor' || process.env.CAP_BUILD === '1' ? './' : '/Restaurant-billing-mobile-app/',
 	plugins: [react(), addTransformIndexHtml],
 	server: {
 		cors: true,
