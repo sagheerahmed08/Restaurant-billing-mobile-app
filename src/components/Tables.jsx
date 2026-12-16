@@ -165,7 +165,7 @@ const Tables = () => {
                     className={`w-full text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full ${style.dot}`} />
+                      <span className={`w-2 h-2 rounded-full ${style.dot} ${status === 'bill_requested' ? 'animate-pulse' : ''}`} />
                       <p className="font-bold text-base truncate pr-8">{table.name}</p>
                     </div>
 

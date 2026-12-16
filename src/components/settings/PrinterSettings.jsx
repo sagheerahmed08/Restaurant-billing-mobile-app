@@ -112,17 +112,24 @@ const PrinterSettings = () => {
       </section>
 
       <section className="rounded-2xl bg-card border border-border p-4">
-        <button
+        <motion.button
           type="button"
           role="switch"
           aria-checked={!!printer.autoPrint}
+          whileTap={{ scale: 0.985 }}
           onClick={() => update({ autoPrint: !printer.autoPrint })}
           className="w-full flex items-center justify-between min-h-[44px] gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <motion.div
+              animate={{ scale: printer.autoPrint ? [1, 1.12, 1] : 1 }}
+              transition={{ duration: 0.25 }}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                printer.autoPrint ? 'bg-primary/15 text-primary' : 'bg-primary/10 text-primary/70'
+              }`}
+            >
               <Zap className="w-5 h-5" />
-            </div>
+            </motion.div>
             <div className="text-left min-w-0">
               <p className="font-semibold text-sm">Print on settle</p>
               <p className="text-xs text-muted-foreground">
@@ -130,10 +137,14 @@ const PrinterSettings = () => {
               </p>
             </div>
           </div>
-          <span className={`w-12 h-7 rounded-full p-1 shrink-0 transition-colors ${printer.autoPrint ? 'bg-primary' : 'bg-muted'}`}>
-            <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${printer.autoPrint ? 'translate-x-5' : ''}`} />
+          <span className={`w-12 h-7 rounded-full p-1 shrink-0 flex items-center transition-colors ${printer.autoPrint ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
+            <motion.span
+              layout
+              transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+              className="block w-5 h-5 rounded-full bg-white shadow"
+            />
           </span>
-        </button>
+        </motion.button>
       </section>
 
       <div className="space-y-2">

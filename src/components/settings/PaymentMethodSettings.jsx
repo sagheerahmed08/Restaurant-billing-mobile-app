@@ -43,25 +43,34 @@ const PaymentMethodSettings = () => {
           const Icon = method.icon;
           const isOn = enabled[method.key] !== false;
           return (
-            <button
+            <motion.button
               key={method.key}
               type="button"
               role="switch"
               aria-checked={isOn}
+              whileTap={{ scale: 0.985 }}
               onClick={() => toggle(method)}
               className="w-full flex items-center gap-3 p-4 min-h-[44px] text-left"
             >
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isOn ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+              <motion.div
+                animate={{ scale: isOn ? 1 : 0.94 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isOn ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
+              >
                 <Icon className="w-5 h-5" />
-              </div>
+              </motion.div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{method.label}</p>
                 <p className="text-xs text-muted-foreground truncate">{method.description}</p>
               </div>
-              <span className={`w-12 h-7 rounded-full p-1 shrink-0 transition-colors ${isOn ? 'bg-primary' : 'bg-muted'}`}>
-                <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${isOn ? 'translate-x-5' : ''}`} />
+              <span className={`w-12 h-7 rounded-full p-1 shrink-0 flex items-center transition-colors ${isOn ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
+                <motion.span
+                  layout
+                  transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                  className="block w-5 h-5 rounded-full bg-white shadow"
+                />
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>

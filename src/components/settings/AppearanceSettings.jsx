@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, Sun, Palette, Check } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
@@ -39,26 +39,53 @@ const AppearanceSettings = () => {
       </div>
 
       <div className="rounded-2xl bg-card border border-border p-4">
-        <button
+        <motion.button
           type="button"
           role="switch"
           aria-checked={!!settings.darkMode}
+          whileTap={{ scale: 0.985 }}
           onClick={toggleDarkMode}
           className="w-full flex items-center justify-between min-h-[44px]"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              {settings.darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center overflow-hidden">
+              <AnimatePresence mode="wait" initial={false}>
+                {settings.darkMode ? (
+                  <motion.span
+                    key="moon"
+                    initial={{ rotate: -45, scale: 0.6, opacity: 0 }}
+                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                    exit={{ rotate: 45, scale: 0.6, opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    <Moon className="w-5 h-5" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="sun"
+                    initial={{ rotate: 45, scale: 0.6, opacity: 0 }}
+                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                    exit={{ rotate: -45, scale: 0.6, opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    <Sun className="w-5 h-5" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </div>
             <div className="text-left">
               <p className="font-semibold text-sm">Dark Mode</p>
               <p className="text-xs text-muted-foreground">{settings.darkMode ? 'On' : 'Off'}</p>
             </div>
           </div>
-          <span className={`w-12 h-7 rounded-full p-1 transition-colors ${settings.darkMode ? 'bg-primary' : 'bg-muted'}`}>
-            <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${settings.darkMode ? 'translate-x-5' : ''}`} />
+          <span className={`w-12 h-7 rounded-full p-1 flex items-center transition-colors ${settings.darkMode ? 'bg-primary justify-end' : 'bg-muted justify-start'}`}>
+            <motion.span
+              layout
+              transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+              className="block w-5 h-5 rounded-full bg-white shadow"
+            />
           </span>
-        </button>
+        </motion.button>
       </div>
 
       <div className="rounded-2xl bg-card border border-border p-4 space-y-3">

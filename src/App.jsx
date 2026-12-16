@@ -1,7 +1,8 @@
 
 import React, { useEffect } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { UtensilsCrossed } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Toaster } from '@/components/ui/toaster';
 import Dashboard from '@/components/Dashboard';
@@ -56,18 +57,72 @@ const ThemeWrapper = ({ children }) => {
 // gating here would lock the user out of a database that never asked for auth.
 const RequireStaff = ({ children }) => {
   const { loading, authRequired, session } = useAuth();
+  const baseUrl = import.meta.env.BASE_URL || './';
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-7 h-7 animate-spin text-primary" />
+      <div
+        className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center bg-[#0C101B] text-[#F8F5F0]"
+        aria-busy="true"
+        aria-label="Loading Digibill"
+      >
+        <img
+          src={`${baseUrl}login-bg-poster.jpg`}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+        />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
+          className="relative z-10 flex flex-col items-center gap-4"
+        >
+          <motion.div
+            animate={{ scale: [1, 1.06, 1], opacity: [0.9, 1, 0.9] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            className="w-16 h-16 rounded-2xl flex items-center justify-center border border-[#FFF4E5]/20 bg-[#FFF4E5]/10 backdrop-blur-md text-[#F5A65B] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
+          >
+            <UtensilsCrossed className="w-7 h-7" strokeWidth={1.9} />
+          </motion.div>
+          <div className="w-24 h-1 rounded-full bg-white/15 overflow-hidden">
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: '200%' }}
+              transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+              className="h-full w-1/2 rounded-full bg-[#F5A65B]"
+            />
+          </div>
+        </motion.div>
       </div>
     );
   }
 
-  if (authRequired && !session) return <Login />;
-
-  return children;
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {authRequired && !session ? (
+        <motion.div
+          key="auth-login"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+        >
+          <Login />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="auth-app"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 };
 
 /*
@@ -92,7 +147,8 @@ const RequireCapability = ({ children }) => {
 // shop details until a manual reload.
 function App() {
   return (
-    <Router {...routerProps}>
+    <MotionConfig reducedMotion="user">
+      <Router {...routerProps}>
       <AuthProvider>
         <ShopSettingsProvider>
           <ThemeWrapper>
@@ -126,7 +182,8 @@ function App() {
           </ThemeWrapper>
         </ShopSettingsProvider>
       </AuthProvider>
-    </Router>
+      </Router>
+    </MotionConfig>
   );
 }
 

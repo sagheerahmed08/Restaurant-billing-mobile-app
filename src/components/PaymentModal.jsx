@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Wallet, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,80 +64,97 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                 const Icon = m.icon;
                 const active = method === m.value;
                 return (
-                  <button
+                  <motion.button
                     key={m.value}
                     type="button"
+                    whileTap={{ scale: 0.96 }}
                     onClick={() => setMethod(m.value)}
                     aria-pressed={active}
-                    className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
+                    className={`relative flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
                       active
-                        ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary'
+                        ? 'border-primary text-primary'
                         : 'border-border text-muted-foreground'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    <span className="text-xs font-semibold">{m.label}</span>
-                  </button>
+                    {active && (
+                      <motion.span
+                        layoutId="paymentMethodActive"
+                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                        className="absolute inset-0 rounded-xl bg-primary/10 ring-1 ring-primary pointer-events-none"
+                      />
+                    )}
+                    <Icon className="relative w-4 h-4" />
+                    <span className="relative text-xs font-semibold">{m.label}</span>
+                  </motion.button>
                 );
               })}
             </div>
           </section>
 
-          {isCash && (
-            <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <Banknote className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold">Cash Tendered</h3>
-              </div>
+          <AnimatePresence initial={false}>
+            {isCash && (
+              <motion.section
+                key="cash-tendered"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="overflow-hidden"
+              >
+                <div className="rounded-2xl bg-card border border-border p-4 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Banknote className="w-4 h-4 text-primary" />
+                    <h3 className="text-sm font-bold">Cash Tendered</h3>
+                  </div>
 
-              <div>
-                <Label htmlFor="amountReceived" className="text-xs">Amount Received</Label>
-                <Input
-                  id="amountReceived"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={received}
-                  onChange={(e) => setReceived(e.target.value)}
-                  placeholder={total.toFixed(2)}
-                  className="mt-1 h-12 rounded-xl text-lg tabular-nums"
-                  autoFocus
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="amountReceived" className="text-xs">Amount Received</Label>
+                    <Input
+                      id="amountReceived"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      value={received}
+                      onChange={(e) => setReceived(e.target.value)}
+                      placeholder={total.toFixed(2)}
+                      className="mt-1 h-12 rounded-xl text-lg tabular-nums"
+                      autoFocus
+                    />
+                  </div>
 
-              <div className="grid grid-cols-4 gap-2">
-                {cashQuickFills(total, settings.currency).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setReceived(String(value))}
-                    className="h-10 rounded-xl border border-border text-xs font-semibold text-muted-foreground tabular-nums active:scale-95 transition"
-                  >
-                    {symbol}{value}
-                  </button>
-                ))}
-              </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {cashQuickFills(total, settings.currency).map((value) => (
+                      <motion.button
+                        key={value}
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => setReceived(String(value))}
+                        className="h-10 rounded-xl border border-border text-xs font-semibold text-muted-foreground tabular-nums hover:border-primary/40 hover:text-foreground transition-colors"
+                      >
+                        {symbol}{value}
+                      </motion.button>
+                    ))}
+                  </div>
 
-              <div className={`flex justify-between items-center rounded-xl px-4 py-3 ${
-                short ? 'bg-destructive/10' : 'bg-muted/60'
-              }`}>
-                <span className="text-sm font-medium">{short ? 'Short by' : 'Change'}</span>
-                {/* Clamp at zero when nothing has been tendered yet: the raw
-                    difference is negative, and showing its magnitude reads as
-                    the full total being owed back as change. */}
-                <span className={`text-lg font-bold tabular-nums ${short ? 'text-destructive' : ''}`}>
-                  {symbol}{(short ? Math.abs(change) : Math.max(change, 0)).toFixed(2)}
-                </span>
-              </div>
+                  <div className={`flex justify-between items-center rounded-xl px-4 py-3 transition-colors ${
+                    short ? 'bg-destructive/10' : 'bg-muted/60'
+                  }`}>
+                    <span className="text-sm font-medium">{short ? 'Short by' : 'Change'}</span>
+                    <span className={`text-lg font-bold tabular-nums ${short ? 'text-destructive' : ''}`}>
+                      {symbol}{(short ? Math.abs(change) : Math.max(change, 0)).toFixed(2)}
+                    </span>
+                  </div>
 
-              {short && (
-                <p className="text-xs text-destructive">
-                  Amount received cannot be less than the payable amount.
-                </p>
-              )}
-            </section>
-          )}
+                  {short && (
+                    <p className="text-xs text-destructive">
+                      Amount received cannot be less than the payable amount.
+                    </p>
+                  )}
+                </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
 
           <Button className="w-full h-12 rounded-xl text-base" onClick={confirm} disabled={!canConfirm}>
             {busy ? 'Processing…' : 'Confirm Payment'}

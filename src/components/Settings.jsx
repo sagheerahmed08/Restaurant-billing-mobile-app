@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -49,6 +49,13 @@ const Settings = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
   const { session, staff, signOut, can, authRequired, role } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await signOut();
+  };
 
   // Rows this role cannot open are removed rather than shown and refused. With
   // auth not configured there is no role to test and everything shows.
@@ -103,15 +110,24 @@ const Settings = () => {
       </div>
 
       {session && (
-        <button
-          onClick={signOut}
-          className="w-full rounded-2xl bg-card border border-border p-4 flex items-center gap-3 min-h-[44px] text-destructive active:bg-destructive/5 transition-colors"
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.985 }}
+          disabled={signingOut}
+          onClick={handleSignOut}
+          className="w-full rounded-2xl bg-card border border-border p-4 flex items-center gap-3 min-h-[44px] text-destructive active:bg-destructive/5 transition-colors disabled:opacity-60 group"
         >
-          <div className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center shrink-0">
+          <motion.div
+            animate={signingOut ? { x: [0, 3, 0] } : { x: 0 }}
+            transition={{ duration: 0.6, repeat: signingOut ? Infinity : 0 }}
+            className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center shrink-0"
+          >
             <LogOut className="w-5 h-5" />
-          </div>
-          <span className="font-semibold text-sm">Logout</span>
-        </button>
+          </motion.div>
+          <span className="font-semibold text-sm">
+            {signingOut ? 'Signing out…' : 'Logout'}
+          </span>
+        </motion.button>
       )}
     </motion.div>
   );

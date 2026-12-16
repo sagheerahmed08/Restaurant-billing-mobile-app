@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { UtensilsCrossed, Loader2, Eye, EyeOff } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { UtensilsCrossed, Loader2, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,6 +13,7 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [errorNonce, setErrorNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -33,6 +34,7 @@ const Login = () => {
     event.preventDefault();
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
+      setErrorNonce((n) => n + 1);
       return;
     }
     setBusy(true);
@@ -44,6 +46,7 @@ const Login = () => {
       // password is right, and the person has no idea a link is waiting in an
       // inbox. Say where to look and who can fix it.
       const notConfirmed = /not confirmed|confirm.*email/i.test(failure.message || '');
+      setErrorNonce((n) => n + 1);
       setError(
         /invalid login/i.test(failure.message)
           ? 'That email and password combination is not recognised.'
@@ -92,9 +95,14 @@ const Login = () => {
         className="relative z-10 w-full max-w-sm"
       >
         <div className="text-center mb-7">
-          <div className="w-14 h-14 rounded-2xl mx-auto mb-3.5 flex items-center justify-center border border-[#FFF4E5]/20 bg-[#FFF4E5]/10 backdrop-blur-md text-[#F5A65B] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.5)]">
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+            className="w-14 h-14 rounded-2xl mx-auto mb-3.5 flex items-center justify-center border border-[#FFF4E5]/20 bg-[#FFF4E5]/10 backdrop-blur-md text-[#F5A65B] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.5)]"
+          >
             <UtensilsCrossed className="w-6 h-6" strokeWidth={1.9} />
-          </div>
+          </motion.div>
           <h1 className="text-[28px] font-semibold tracking-[-0.025em] leading-tight text-[#F8F5F0]">
             {settings.shopName || 'Digitize'}
           </h1>
@@ -103,8 +111,11 @@ const Login = () => {
           </p>
         </div>
 
-        <form
+        <motion.form
+          key={errorNonce}
           onSubmit={submit}
+          animate={error ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+          transition={{ duration: 0.34 }}
           className="glass-sheen rounded-3xl p-6 space-y-4 border border-[#FFF4E5]/20 bg-[#0C101B]/35 backdrop-blur-2xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]"
           style={{ WebkitBackdropFilter: 'blur(26px) saturate(165%)' }}
         >
@@ -137,30 +148,47 @@ const Login = () => {
                 className="flex h-12 w-full rounded-xl border border-[#FFF4E5]/20 bg-white/[0.08] pl-3.5 pr-12 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:border-[#F5A65B]/70"
                 placeholder="Enter password"
               />
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.88 }}
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg flex items-center justify-center text-[#F8F5F0]/65 hover:text-[#F8F5F0] hover:bg-white/10 transition-colors"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={showPassword ? 'hide' : 'show'}
+                    initial={{ scale: 0.7, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.7, opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.button>
             </div>
           </div>
 
-          {error && (
-            <p
-              className="text-sm text-red-100 bg-red-500/20 border border-red-400/35 rounded-xl px-3.5 py-2.5"
-              role="alert"
-            >
-              {error}
-            </p>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.p
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                className="text-sm text-red-100 bg-red-500/20 border border-red-400/35 rounded-xl px-3.5 py-2.5"
+                role="alert"
+              >
+                {error}
+              </motion.p>
+            )}
+          </AnimatePresence>
 
           <Button
             type="submit"
             disabled={busy}
-            className="w-full h-12 rounded-xl bg-[#F5A65B] hover:bg-[#F7B574] text-[#0C101B] font-semibold text-sm shadow-[0_10px_28px_-8px_rgba(245,166,91,0.55)] focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0"
+            className="w-full h-12 rounded-xl bg-[#F5A65B] hover:bg-[#F7B574] text-[#0C101B] font-semibold text-sm shadow-[0_10px_28px_-8px_rgba(245,166,91,0.55)] focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0 group"
           >
             {busy ? (
               <>
@@ -168,10 +196,13 @@ const Login = () => {
                 Signing in…
               </>
             ) : (
-              'Sign In'
+              <span className="inline-flex items-center gap-1.5">
+                Sign In
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              </span>
             )}
           </Button>
-        </form>
+        </motion.form>
 
         <p className="text-xs text-[#F8F5F0]/65 text-center mt-5 leading-relaxed">
           Accounts are created by the restaurant owner, in Settings → Users &amp; Staff.

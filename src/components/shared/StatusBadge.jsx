@@ -26,11 +26,12 @@ const TONES = {
 
 const StatusBadge = ({ status, label, className = '', dot = false }) => {
   const tone = TONES[status] || TONES.neutral;
+  const urgent = status === 'bill_requested' || status === 'ready';
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold capitalize whitespace-nowrap ${tone} ${className}`}
     >
-      {dot && <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />}
+      {dot && <span className={`w-1.5 h-1.5 rounded-full bg-current opacity-75 ${urgent ? 'animate-pulse' : ''}`} />}
       {label || String(status).replace(/_/g, ' ')}
     </span>
   );
