@@ -1,0 +1,18 @@
+# Normalise line endings so Windows checkouts don't produce whole-file diffs.
+# Text files are stored LF in the repository; Git converts on checkout.
+* text=auto
+
+# Keep shell scripts and the Gradle wrapper LF even on Windows — they are run
+# by tools that reject CRLF.
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Binary assets Git should never try to normalise.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.jar binary
+*.keystore binary

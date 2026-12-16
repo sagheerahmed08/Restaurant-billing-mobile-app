@@ -1,0 +1,481 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail } from 'lucide-react';
+import { supabase, createProvisioningClient } from '@/lib/supabase';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import BackButton from '@/components/shared/BackButton';
+import { ROLES as ROLE_LIST, ROLE_LABELS, ROLE_SUMMARIES } from '@/lib/permissions';
+
+// Labels and summaries come from the permission table, so what this screen
+// promises and what the app enforces cannot drift apart again.
+const ROLES = ROLE_LIST.map((value) => ({
+  value,
+  label: ROLE_LABELS[value],
+  hint: ROLE_SUMMARIES[value],
+}));
+
+const MIN_PASSWORD = 6;
+const EMPTY_FORM = { full_name: '', email: '', password: '', role: 'cashier' };
+
+const StaffSettings = () => {
+  const { toast } = useToast();
+  const { user, authRequired, can } = useAuth();
+  const mayManageStaff = can('staff.manage');
+  const mayChangeRoles = can('staff.roles');
+  const [staff, setStaff] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [password, setPassword] = useState({ next: '', confirm: '' });
+  const [renaming, setRenaming] = useState(null);
+  const [newName, setNewName] = useState('');
+
+  const fetchStaff = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: queryError } = await supabase
+      .from('staff')
+      .select('*')
+      .order('created_at', { ascending: true });
+    // "table missing" isn't a failure worth alarming about — the banner above
+    // already explains that the auth migration hasn't been run yet.
+    const tableMissing = queryError && /does not exist|schema cache/i.test(queryError.message || '');
+    if (queryError && !tableMissing) setError(queryError.message);
+    setStaff(data || []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { fetchStaff(); }, [fetchStaff]);
+
+  const changeRole = async (member, role) => {
+    // Demoting yourself removes the only account that can grant the role back,
+    // leaving the restaurant with no owner and no in-app way to recover.
+    if (member.id === user?.id) {
+      toast({
+        title: 'That’s you',
+        description: 'Ask another owner to change your role — demoting yourself would lock everyone out of staff management.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const { error: updateError } = await supabase.from('staff').update({ role }).eq('id', member.id);
+    if (updateError) {
+      toast({ title: 'Couldn’t change role', description: updateError.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'Role updated', description: `${member.full_name || member.email} is now ${role}.` });
+    fetchStaff();
+  };
+
+  const toggleActive = async (member) => {
+    if (member.id === user?.id) {
+      toast({ title: 'That’s you', description: 'You can’t deactivate your own account.', variant: 'destructive' });
+      return;
+    }
+    const { error: updateError } = await supabase
+      .from('staff').update({ is_active: !member.is_active }).eq('id', member.id);
+    if (updateError) {
+      toast({ title: 'Couldn’t update', description: updateError.message, variant: 'destructive' });
+      return;
+    }
+    fetchStaff();
+  };
+
+  /*
+    Creating someone else's sign-in from inside the app.
+
+    signUp is the only account-creating call a publishable key can make, and it
+    returns a session for the account it just made — which on the shared client
+    would quietly replace the owner with the cashier they were adding. The
+    provisioning client persists nothing, so the owner stays signed in.
+
+    The database trigger writes the staff row from the auth user, defaulting to
+    cashier; the chosen role is applied afterwards, once that row exists.
+  */
+  const addUser = async (event) => {
+    event.preventDefault();
+    const email = form.email.trim();
+    const fullName = form.full_name.trim();
+    if (form.password.length < MIN_PASSWORD) {
+      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} characters.`, variant: 'destructive' });
+      return;
+    }
+    setBusy(true);
+
+    const provisioning = createProvisioningClient();
+    const { data, error: signUpError } = await provisioning.auth.signUp({
+      email,
+      password: form.password,
+      options: { data: { full_name: fullName } },
+    });
+
+    if (signUpError) {
+      setBusy(false);
+      // The limit is on confirmation emails, not on accounts, so the raw
+      // message sends you looking in the wrong place. Nothing was created.
+      const rateLimited = /rate limit/i.test(signUpError.message || '');
+      toast({
+        title: rateLimited ? 'Blocked by the email limit' : 'Couldn’t create the account',
+        description: rateLimited
+          ? 'Supabase emails a confirmation for every new sign-in and its built-in mail service allows only a couple an hour. Turn off “Confirm email” under Authentication → Providers → Email to add staff without sending any mail. Nothing was created just now.'
+          : signUpError.message,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Supabase answers an address that already exists with a success shaped
+    // like a new signup, minus the identity — it won't confirm to a caller
+    // that the address is taken. Read that shape rather than report a success
+    // that created nothing.
+    if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+      setBusy(false);
+      toast({
+        title: 'Address already registered',
+        description: `${email} already has a sign-in. Send them a password reset instead.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const newId = data.user?.id;
+    let row = null;
+    for (let attempt = 0; attempt < 8 && !row; attempt += 1) {
+      const { data: found } = await supabase.from('staff').select('id').eq('id', newId).maybeSingle();
+      if (found) row = found;
+      else await new Promise((resolve) => { setTimeout(resolve, 400); });
+    }
+
+    const record = { email, full_name: fullName || null, role: form.role };
+    const { error: staffError } = row
+      ? await supabase.from('staff').update(record).eq('id', newId)
+      : await supabase.from('staff').insert({ id: newId, ...record });
+
+    setBusy(false);
+    if (staffError) {
+      toast({
+        title: 'Sign-in made, staff record didn’t',
+        description: `${email} can authenticate, but their role wasn’t saved: ${staffError.message}`,
+        variant: 'destructive',
+      });
+    } else {
+      toast({
+        title: 'User added',
+        description: data.session
+          ? `${email} can sign in now as ${form.role}.`
+          : `${email} must confirm the email Supabase just sent before they can sign in.`,
+      });
+    }
+    setAddOpen(false);
+    setForm(EMPTY_FORM);
+    fetchStaff();
+  };
+
+  // Your own password, changed in place. Anyone can do this for themselves;
+  // nobody can do it for someone else without a service key.
+  const changeOwnPassword = async (event) => {
+    event.preventDefault();
+    if (password.next.length < MIN_PASSWORD) {
+      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} characters.`, variant: 'destructive' });
+      return;
+    }
+    if (password.next !== password.confirm) {
+      toast({ title: 'Passwords don’t match', description: 'Type the same password in both fields.', variant: 'destructive' });
+      return;
+    }
+    setBusy(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password: password.next });
+    setBusy(false);
+    if (updateError) {
+      toast({ title: 'Couldn’t change password', description: updateError.message, variant: 'destructive' });
+      return;
+    }
+    setPasswordOpen(false);
+    setPassword({ next: '', confirm: '' });
+    toast({ title: 'Password changed', description: 'Use it the next time you sign in.' });
+  };
+
+  // Someone else's password can only be reset by them, via a link to their
+  // inbox. Setting it directly needs the service key, which cannot live here.
+  const sendReset = async (member) => {
+    if (!member.email) return;
+    setBusy(true);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(member.email, {
+      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+    });
+    setBusy(false);
+    toast(resetError
+      ? { title: 'Couldn’t send reset', description: resetError.message, variant: 'destructive' }
+      : { title: 'Reset sent', description: `${member.email} can set a new password from the link.` });
+  };
+
+  const saveName = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    const { error: updateError } = await supabase
+      .from('staff').update({ full_name: newName.trim() || null }).eq('id', renaming.id);
+    setBusy(false);
+    if (updateError) {
+      toast({ title: 'Couldn’t save the name', description: updateError.message, variant: 'destructive' });
+      return;
+    }
+    setRenaming(null);
+    fetchStaff();
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <BackButton fallback="/settings" label="Back to settings" />
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-bold tracking-tight truncate">Users &amp; Staff</h1>
+            <p className="text-sm text-muted-foreground truncate">Who can use this POS</p>
+          </div>
+        </div>
+        {mayManageStaff && (
+          <Button className="h-10 rounded-xl shrink-0 px-3 sm:px-4" onClick={() => setAddOpen(true)} aria-label="Add user">
+            <UserPlus className="w-4 h-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Add user</span>
+          </Button>
+        )}
+      </div>
+
+      {!authRequired && (
+        <div className="rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm">
+          <p className="font-semibold">Authentication is not enabled yet</p>
+          <p className="text-muted-foreground mt-1">
+            Run <code className="font-mono text-xs">supabase_auth_migration.sql</code> after creating your first
+            user in the Supabase dashboard. Until then the database is open to anyone holding the app’s key.
+          </p>
+        </div>
+      )}
+
+      <div className="rounded-2xl bg-card border border-border p-4 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <KeyRound className="w-5 h-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-sm">Your password</p>
+          <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+        </div>
+        <Button variant="outline" className="tap-safe h-9 rounded-xl text-xs shrink-0" onClick={() => setPasswordOpen(true)}>
+          Change
+        </Button>
+      </div>
+
+      {loading && <div className="space-y-3">{[1, 2].map((n) => <div key={n} className="h-20 rounded-2xl bg-muted animate-pulse" />)}</div>}
+
+      {!loading && error && (
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm">
+          <p className="font-semibold">Couldn’t load staff</p>
+          <p className="mt-1 text-muted-foreground">{error}</p>
+          <Button variant="outline" className="mt-3" onClick={fetchStaff}>Retry</Button>
+        </div>
+      )}
+
+      {!loading && !error && staff.length === 0 && (
+        <div className="rounded-2xl bg-card border border-border p-10 text-center">
+          <UserRound className="w-10 h-10 mx-auto text-primary/50 mb-3" />
+          <p className="font-semibold">No staff accounts</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Add your first user with the button above, or create one in Supabase → Authentication → Users.
+          </p>
+        </div>
+      )}
+
+      {!loading && !error && staff.map((member) => (
+        <div key={member.id} className="rounded-2xl bg-card border border-border p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              {member.role === 'owner' ? <ShieldCheck className="w-5 h-5" /> : <UserRound className="w-5 h-5" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-sm truncate">
+                {member.full_name || member.email}
+                {member.id === user?.id && <span className="text-muted-foreground font-normal"> · you</span>}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">{member.email}</p>
+            </div>
+            <button
+              onClick={() => toggleActive(member)}
+              disabled={!mayManageStaff}
+              className={`text-[10px] font-bold px-2 py-1 rounded-full disabled:opacity-60 tap-safe-all ${
+                member.is_active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {member.is_active ? 'Active' : 'Disabled'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {ROLES.map((role) => (
+              <button
+                key={role.value}
+                onClick={() => changeRole(member, role.value)}
+                disabled={!mayChangeRoles || member.role === role.value || member.id === user?.id}
+                title={member.id === user?.id ? 'You can’t change your own role' : role.hint}
+                className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-60 ${
+                  member.role === role.value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
+                }`}
+              >
+                {role.label}
+              </button>
+            ))}
+          </div>
+
+          {mayManageStaff && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="tap-safe h-9 rounded-xl text-xs flex-1"
+                onClick={() => { setRenaming(member); setNewName(member.full_name || ''); }}
+              >
+                <Pencil className="w-3.5 h-3.5 mr-1.5" /> Rename
+              </Button>
+              <Button
+                variant="outline"
+                className="tap-safe h-9 rounded-xl text-xs flex-1"
+                onClick={() => sendReset(member)}
+                disabled={busy || !member.email}
+              >
+                <Mail className="w-3.5 h-3.5 mr-1.5" /> Reset password
+              </Button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {!mayManageStaff && staff.length > 0 && (
+        <p className="text-xs text-muted-foreground px-1">Only an owner can add users, change roles or deactivate accounts.</p>
+      )}
+
+      <Dialog open={addOpen} onOpenChange={(open) => { if (!open) { setAddOpen(false); setForm(EMPTY_FORM); } }}>
+        <DialogContent>
+          <form onSubmit={addUser} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Add a user</DialogTitle>
+              <DialogDescription>
+                Creates their sign-in and their staff record together. Tell them the password you set here — it
+                is not emailed to them.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="staff-name">Name</Label>
+                <Input
+                  id="staff-name" value={form.full_name} autoComplete="off"
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  placeholder="Priya" required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="staff-email">Email</Label>
+                <Input
+                  id="staff-email" type="email" value={form.email} autoComplete="off"
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder="priya@example.com" required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="staff-password">Password</Label>
+                <Input
+                  id="staff-password" type="text" value={form.password} autoComplete="new-password"
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder={`At least ${MIN_PASSWORD} characters`} required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Role</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {ROLES.map((role) => (
+                    <button
+                      key={role.value} type="button" title={role.hint}
+                      onClick={() => setForm({ ...form, role: role.value })}
+                      className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors ${
+                        form.role === role.value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
+                      }`}
+                    >
+                      {role.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => { setAddOpen(false); setForm(EMPTY_FORM); }}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create user'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={passwordOpen} onOpenChange={(open) => { if (!open) { setPasswordOpen(false); setPassword({ next: '', confirm: '' }); } }}>
+        <DialogContent>
+          <form onSubmit={changeOwnPassword} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Change your password</DialogTitle>
+              <DialogDescription>You stay signed in on this device.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="pw-next">New password</Label>
+                <Input
+                  id="pw-next" type="password" value={password.next} autoComplete="new-password"
+                  onChange={(e) => setPassword({ ...password, next: e.target.value })} required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pw-confirm">Confirm</Label>
+                <Input
+                  id="pw-confirm" type="password" value={password.confirm} autoComplete="new-password"
+                  onChange={(e) => setPassword({ ...password, confirm: e.target.value })} required
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPasswordOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(renaming)} onOpenChange={(open) => { if (!open) setRenaming(null); }}>
+        <DialogContent>
+          <form onSubmit={saveName} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Rename {renaming?.email}</DialogTitle>
+              <DialogDescription>Changes the name shown in this app, not their sign-in address.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="rename-input">Name</Label>
+              <Input id="rename-input" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save name'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </motion.div>
+  );
+};
+
+export default StaffSettings;
