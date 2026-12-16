@@ -1,38 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { IndianRupee, Smartphone, CreditCard, Wallet, Banknote } from 'lucide-react';
+import { Wallet, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
-
-const ALL_METHODS = [
-  { value: 'CASH', key: 'cash', label: 'Cash', icon: IndianRupee },
-  { value: 'UPI', key: 'upi', label: 'UPI', icon: Smartphone },
-  { value: 'CARD', key: 'card', label: 'Card', icon: CreditCard },
-];
-
-// Cash is usually tendered in round notes, so offer the nearest ones up from the
-// total as one-tap fills instead of making the cashier type the amount.
-const quickFills = (total) => {
-  const steps = [100, 500, 2000];
-  const values = new Set([Math.ceil(total)]);
-  steps.forEach((step) => {
-    const rounded = Math.ceil(total / step) * step;
-    if (rounded > 0) values.add(rounded);
-  });
-  return [...values].sort((a, b) => a - b).slice(0, 4);
-};
+import { cashQuickFills, getEnabledPaymentMethods } from '@/lib/paymentMethods';
 
 const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
   const { settings } = useShopSettings();
   const symbol = settings.currency.symbol;
 
-  const enabledMethods = useMemo(() => {
-    const enabled = ALL_METHODS.filter((m) => settings.paymentMethods?.[m.key] !== false);
-    // Never leave the cashier with nothing to pick if every method is disabled.
-    return enabled.length > 0 ? enabled : ALL_METHODS;
-  }, [settings.paymentMethods]);
+  const enabledMethods = useMemo(
+    () => getEnabledPaymentMethods(settings.currency, settings.paymentMethods),
+    [settings.currency, settings.paymentMethods],
+  );
 
   const [method, setMethod] = useState(enabledMethods[0].value);
   const [received, setReceived] = useState('');
@@ -124,7 +106,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
               </div>
 
               <div className="grid grid-cols-4 gap-2">
-                {quickFills(total).map((value) => (
+                {cashQuickFills(total, settings.currency).map((value) => (
                   <button
                     key={value}
                     type="button"

@@ -85,6 +85,8 @@ const CustomerDetail = () => {
       total: order.total_amount,
       invoiceNumber: order.invoice_number,
       paymentMethod: order.payment_method,
+      orderType: order.order_type,
+      date: order.closed_at || order.created_at,
     });
   };
 

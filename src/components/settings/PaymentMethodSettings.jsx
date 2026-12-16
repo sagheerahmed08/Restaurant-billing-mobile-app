@@ -1,22 +1,17 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { IndianRupee, Smartphone, CreditCard } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { getPaymentMethods } from '@/lib/paymentMethods';
 import BackButton from '@/components/shared/BackButton';
-
-const METHODS = [
-  { key: 'cash', label: 'Cash', description: 'Accept cash and calculate change', icon: IndianRupee },
-  { key: 'upi', label: 'UPI', description: 'Accept UPI / QR payments', icon: Smartphone },
-  { key: 'card', label: 'Card', description: 'Accept debit and credit cards', icon: CreditCard },
-];
 
 const PaymentMethodSettings = () => {
   const { settings, updateSetting } = useShopSettings();
   const { toast } = useToast();
 
+  const methods = getPaymentMethods(settings.currency);
   const enabled = settings.paymentMethods || {};
-  const enabledCount = METHODS.filter((m) => enabled[m.key] !== false).length;
+  const enabledCount = methods.filter((m) => enabled[m.key] !== false).length;
 
   const toggle = (method) => {
     const next = enabled[method.key] === false;
@@ -44,14 +39,16 @@ const PaymentMethodSettings = () => {
       </div>
 
       <div className="rounded-2xl bg-card border border-border divide-y divide-border">
-        {METHODS.map((method) => {
+        {methods.map((method) => {
           const Icon = method.icon;
           const isOn = enabled[method.key] !== false;
           return (
             <button
               key={method.key}
+              type="button"
+              role="switch"
+              aria-checked={isOn}
               onClick={() => toggle(method)}
-              aria-pressed={isOn}
               className="w-full flex items-center gap-3 p-4 min-h-[44px] text-left"
             >
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isOn ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>

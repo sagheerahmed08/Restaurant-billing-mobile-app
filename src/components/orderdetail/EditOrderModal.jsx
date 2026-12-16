@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,22 +6,23 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { useMenu } from '@/hooks/useMenu';
 import { useOrderEdit } from '@/hooks/useOrders';
+import { getEnabledPaymentMethods } from '@/lib/paymentMethods';
+import { computeOrderTotals } from '@/lib/orderTotals';
 import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
 import {
-  Minus, Plus, Trash2, IndianRupee, Smartphone, CreditCard, Loader2,
+  Minus, Plus, Trash2, Loader2,
   User, ShoppingCart, Percent, Wallet, ChevronDown,
 } from 'lucide-react';
-
-const PAYMENT_METHODS = [
-  { value: 'CASH', label: 'Cash', icon: IndianRupee },
-  { value: 'UPI', label: 'UPI', icon: Smartphone },
-  { value: 'CARD', label: 'Card', icon: CreditCard },
-];
 
 const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
   const { toast } = useToast();
   const { menuItems } = useMenu();
   const { updateSettledOrder } = useOrderEdit();
+
+  const paymentMethods = useMemo(
+    () => getEnabledPaymentMethods(settings.currency, settings.paymentMethods, order.payment_method),
+    [settings.currency, settings.paymentMethods, order.payment_method],
+  );
 
   const [customerName, setCustomerName] = useState(order.customer_name || '');
   const [customerPhone, setCustomerPhone] = useState(order.customer_phone || '');
@@ -34,13 +35,11 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
   const [showPicker, setShowPicker] = useState(false);
 
   const symbol = settings.currency.symbol;
-  const subtotal = items.reduce((sum, i) => sum + i.total_price, 0);
-  const discountAmount = discountType === 'percent'
-    ? subtotal * ((parseFloat(discountValue) || 0) / 100)
-    : Math.min(parseFloat(discountValue) || 0, subtotal);
-  const taxableAmount = Math.max(subtotal - discountAmount, 0);
-  const taxAmount = taxableAmount * (settings.taxRate || 0);
-  const total = taxableAmount + taxAmount;
+  const { subtotal, discountAmount, taxAmount, totalAmount: total } = computeOrderTotals(items, {
+    discountType,
+    discountValue,
+    taxRate: settings.taxRate,
+  });
 
   const updateQuantity = (index, newQuantity) => {
     if (newQuantity < 1) {
@@ -153,15 +152,15 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
                         {symbol}{Number(item.unit_price).toFixed(2)} × {item.quantity} = {symbol}{Number(item.total_price).toFixed(2)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button onClick={() => updateQuantity(index, item.quantity - 1)} aria-label={`Decrease ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button type="button" onClick={() => updateQuantity(index, item.quantity - 1)} aria-label={`Decrease ${item.item_name}`} className="tap-safe w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span className="w-6 text-center text-sm font-bold tabular-nums">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(index, item.quantity + 1)} aria-label={`Increase ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
+                      <button type="button" onClick={() => updateQuantity(index, item.quantity + 1)} aria-label={`Increase ${item.item_name}`} className="tap-safe w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-background active:scale-95 transition">
                         <Plus className="w-3.5 h-3.5" />
                       </button>
-                      <button onClick={() => removeItemAt(index)} aria-label={`Remove ${item.item_name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-destructive hover:bg-destructive/10 active:scale-95 transition">
+                      <button type="button" onClick={() => removeItemAt(index)} aria-label={`Remove ${item.item_name}`} className="tap-safe w-9 h-9 rounded-lg flex items-center justify-center text-destructive hover:bg-destructive/10 active:scale-95 transition">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -224,7 +223,7 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
               <h3 className="text-sm font-bold">Payment Method</h3>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {PAYMENT_METHODS.map((method) => {
+              {paymentMethods.map((method) => {
                 const Icon = method.icon;
                 const active = paymentMethod === method.value;
                 return (

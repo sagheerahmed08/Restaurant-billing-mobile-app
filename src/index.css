@@ -127,13 +127,16 @@
      time, so setting --tw-bg-opacity does nothing, and a single-class rule here
      would lose to the generated utility anyway. .bg-card.bg-card outranks it
      without depending on stylesheet order. */
+  /* Keep scrolling list cards lightweight on mobile WebViews (no per-card
+     backdrop-filter blur pass); reserve heavy blur for floating chrome below. */
   .bg-card.bg-card {
-    background-color: hsl(var(--card) / var(--glass-surface));
-    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    background-color: hsl(var(--card) / 0.88);
     box-shadow:
       0 1px 2px hsl(220 40% 20% / 0.04),
       0 8px 24px -12px hsl(220 40% 20% / 0.12);
+  }
+  .dark .bg-card.bg-card {
+    background-color: hsl(var(--card) / 0.82);
   }
 
   /* Menus, dialogs and the nav sit above content, so they are more opaque -

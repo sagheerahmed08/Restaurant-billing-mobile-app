@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMenu } from '@/hooks/useMenu';
 import { useTakeawayOrder } from '@/hooks/useOrders';
+import { computeOrderTotals } from '@/lib/orderTotals';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useToast } from '@/components/ui/use-toast';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
@@ -63,13 +63,11 @@ const TakeawayOrder = () => {
 
   const removeItem = (id) => setItems((current) => current.filter((line) => line.id !== id));
 
-  const subtotal = items.reduce((sum, line) => sum + line.total_price, 0);
-  const discountAmount = discountType === 'percent'
-    ? subtotal * ((parseFloat(discountValue) || 0) / 100)
-    : Math.min(parseFloat(discountValue) || 0, subtotal);
-  const taxableAmount = Math.max(subtotal - discountAmount, 0);
-  const taxAmount = taxableAmount * (settings.taxRate || 0);
-  const total = taxableAmount + taxAmount;
+  const { subtotal, discountAmount, taxAmount, totalAmount: total } = computeOrderTotals(items, {
+    discountType,
+    discountValue,
+    taxRate: settings.taxRate,
+  });
 
   // Emptying the cart on the payment step should walk back, as it does on a table.
   useEffect(() => {

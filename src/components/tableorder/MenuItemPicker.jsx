@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, UtensilsCrossed, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
@@ -22,6 +22,11 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   const [pendingItem, setPendingItem] = useState(null);
   const [selectedVariantName, setSelectedVariantName] = useState('');
   const [justAdded, setJustAdded] = useState(null);
+  const flashTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+  }, []);
 
   const availableItems = useMemo(
     () => menuItems.filter((item) => item.is_available),
@@ -66,7 +71,8 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   // shouldn't mean dismissing six notifications.
   const flash = (id) => {
     setJustAdded(id);
-    setTimeout(() => setJustAdded((current) => (current === id ? null : current)), 260);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setJustAdded((current) => (current === id ? null : current)), 260);
   };
 
   const handleItemClick = (item) => {
@@ -129,7 +135,7 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
         </div>
       ) : (
         <div
-          className="overflow-y-auto overscroll-contain custom-scrollbar pr-1.5"
+          className="overflow-y-auto overscroll-contain custom-scrollbar pr-1.5 lg:!h-[480px]"
           style={{ height: GRID_H }}
         >
           <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: ROW_GAP }}>

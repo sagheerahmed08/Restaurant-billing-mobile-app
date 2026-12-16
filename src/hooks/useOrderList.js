@@ -66,9 +66,9 @@ export const useOrderList = ({ search, filter, range, customDate }) => {
   // Guards against an earlier, slower request overwriting a newer one.
   const requestId = useRef(0);
 
-  const fetchPage = useCallback(async (pageIndex, { append }) => {
+  const fetchPage = useCallback(async (pageIndex, { append, silent = false }) => {
     const id = ++requestId.current;
-    if (append) setLoadingMore(true); else setLoading(true);
+    if (append) setLoadingMore(true); else if (!silent) setLoading(true);
     setError('');
 
     let query = supabase.from('orders').select(SELECT, { count: 'exact' });
@@ -103,7 +103,7 @@ export const useOrderList = ({ search, filter, range, customDate }) => {
     const channel = supabase
       .channel('orders_list_channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        if (pageRef.current === 0) fetchPage(0, { append: false });
+        if (pageRef.current === 0) fetchPage(0, { append: false, silent: true });
       })
       .subscribe();
     return () => supabase.removeChannel(channel);

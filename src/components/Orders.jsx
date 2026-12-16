@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useOrderList } from '@/hooks/useOrderList';
 import SearchInput from '@/components/shared/SearchInput';
+import FilterPills from '@/components/shared/FilterPills';
 
 const FILTERS = ['All', 'Dine In', 'Take Away', 'Paid', 'Open', 'Cancelled'];
 
@@ -54,33 +55,20 @@ const Orders = () => {
         inputClassName="h-11 rounded-xl bg-card"
       />
 
-      <div className="scroll-row">
-        {FILTERS.map((name) => (
-          <button
-            key={name}
-            onClick={() => setFilter(name)}
-            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
-              filter === name ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground'
-            }`}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      <FilterPills
+        ariaLabel="Order status and type"
+        value={filter}
+        onChange={setFilter}
+        options={FILTERS.map((name) => ({ value: name, label: name, tone: 'blue' }))}
+      />
 
-      <div className="scroll-row">
-        {RANGES.map((option) => (
-          <button
-            key={option.type}
-            onClick={() => setRange(option.type)}
-            className={`tap-safe press shrink-0 px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
-              range === option.type ? 'bg-foreground text-background' : 'bg-muted/60 text-muted-foreground'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <FilterPills
+        ariaLabel="Date range"
+        value={range}
+        onChange={setRange}
+        compact
+        options={RANGES.map((option) => ({ value: option.type, label: option.label }))}
+      />
 
       {range === 'customDate' && (
         <Input

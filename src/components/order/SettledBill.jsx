@@ -45,6 +45,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
     invoiceNumber: invoice.invoice_number,
     paymentMethod: invoice.payment_method,
     orderType: invoice.order_type,
+    date: invoice.closed_at || invoice.created_at,
   };
 
   const sendWhatsApp = async () => {
@@ -82,7 +83,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
           <h2 className="text-sm font-bold">Invoice Preview</h2>
         </div>
         <div className="rounded-xl border border-border bg-neutral-100 dark:bg-neutral-800 p-3 max-h-[46vh] overflow-y-auto custom-scrollbar flex justify-center">
-          <div className="w-full max-w-[80mm] shadow-sm">
+          <div className="w-full shadow-sm">
             <Invoice variant="compact" {...invoiceProps} />
           </div>
         </div>

@@ -20,7 +20,7 @@ const isOpenOverlay = () => document.querySelector(
 ) || document.querySelector('.fixed.inset-0.z-50');
 
 const isTextEntry = (el) => !!el && (
-  el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
+  el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
 );
 
 export const useAndroidBackButton = () => {
@@ -31,9 +31,13 @@ export const useAndroidBackButton = () => {
   // The listener is registered once, so it must read the current route rather
   // than close over the one that existed when it was attached.
   const pathRef = useRef(location.pathname);
-  pathRef.current = location.pathname;
   const confirmRef = useRef(false);
-  confirmRef.current = confirmExit;
+  useEffect(() => {
+    pathRef.current = location.pathname;
+  }, [location.pathname]);
+  useEffect(() => {
+    confirmRef.current = confirmExit;
+  }, [confirmExit]);
 
   const handleBack = useCallback(() => {
     // 1. The exit prompt itself. A second back press dismisses it rather than

@@ -33,6 +33,7 @@ const OrderDetail = () => {
   const handlePrint = useAppPrint(invoiceRef);
 
   useEffect(() => {
+    let active = true;
     const fetchOrder = async () => {
       setLoading(true);
       try {
@@ -45,6 +46,7 @@ const OrderDetail = () => {
           `)
           .eq('invoice_number', invoiceNumber)
           .single();
+        if (!active) return;
 
         if (error) {
           if (error.code === 'PGRST116') {
@@ -57,16 +59,18 @@ const OrderDetail = () => {
           setOrder(data);
         }
       } catch (error) {
+        if (!active) return;
         console.error('Error fetching order details:', error);
         toast({ title: 'Error', description: 'Could not fetch order data.', variant: 'destructive' });
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     if (invoiceNumber) {
       fetchOrder();
     }
+    return () => { active = false; };
   }, [invoiceNumber, toast]);
 
   if (loading) {
@@ -135,6 +139,7 @@ const OrderDetail = () => {
     invoiceNumber: order.invoice_number,
     paymentMethod: order.payment_method,
     orderType: order.order_type,
+    date: order.closed_at || order.created_at,
   };
 
   const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
@@ -325,7 +330,7 @@ const OrderDetail = () => {
             <AlertDialogAction
               onClick={(event) => { event.preventDefault(); handleDelete(); }}
               disabled={deleting}
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleting ? 'Deleting…' : 'Delete permanently'}
             </AlertDialogAction>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
+import { computeOrderTotals as computeTotals } from '@/lib/orderTotals';
 
 const ORDER_ITEMS_SELECT = `
   id,
@@ -19,17 +20,6 @@ const isMissingColumn = (error) =>
   error?.code === '42703' || error?.code === 'PGRST204' || /does not exist/i.test(error?.message || '');
 
 const recomputeSubtotal = (items) => items.reduce((sum, i) => sum + i.total_price, 0);
-
-const computeTotals = (items, { discountType, discountValue, taxRate }) => {
-  const subtotal = recomputeSubtotal(items);
-  const discountAmount = discountType === 'percent'
-    ? subtotal * ((discountValue || 0) / 100)
-    : Math.min(discountValue || 0, subtotal);
-  const taxableAmount = Math.max(subtotal - discountAmount, 0);
-  const taxAmount = taxableAmount * (taxRate || 0);
-  const totalAmount = taxableAmount + taxAmount;
-  return { subtotal, discountAmount, taxAmount, totalAmount };
-};
 
 // Sequential, never-reused invoice numbers come from a Postgres sequence so the
 // allocation stays atomic under concurrent settlement. Databases that haven't
@@ -68,10 +58,15 @@ export const useTableOrder = (tableId, tableName) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const hasLoaded = useRef(false);
+
+  useEffect(() => {
+    hasLoaded.current = false;
+  }, [tableId]);
 
   const fetchOrder = useCallback(async () => {
     if (!tableId) return;
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       /*
         A table should only ever have one open order, but maybeSingle() turns a
@@ -120,6 +115,7 @@ export const useTableOrder = (tableId, tableName) => {
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to load order: ' + error.message, variant: 'destructive' });
     } finally {
+      hasLoaded.current = true;
       setLoading(false);
     }
   }, [tableId, toast]);
@@ -552,6 +548,7 @@ export const useOrderHistory = () => {
       setOrders([]);
       return [];
     } finally {
+      hasLoaded.current = true;
       setLoading(false);
     }
   }, [toast]);

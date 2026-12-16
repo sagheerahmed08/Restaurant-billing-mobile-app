@@ -44,14 +44,14 @@ const NotificationBell = () => {
               onClick={toggleMute}
               aria-label={muted ? 'Unmute alert sound' : 'Mute alert sound'}
               title={muted ? 'Sound off' : 'Sound on'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted"
+              className="tap-safe w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted"
             >
               {muted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
             </button>
             {count > 0 && (
               <button
                 onClick={clearAll}
-                className="h-8 px-2 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted flex items-center gap-1"
+                className="tap-safe h-9 px-2.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted flex items-center gap-1"
               >
                 <CheckCheck className="w-3.5 h-3.5" /> Clear
               </button>
@@ -86,7 +86,7 @@ const NotificationBell = () => {
                 <button
                   onClick={(event) => { event.stopPropagation(); dismiss(notification.id); }}
                   aria-label={`Dismiss ${notification.title}`}
-                  className="w-8 h-8 mx-1 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted"
+                  className="tap-safe w-9 h-9 mx-1 shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

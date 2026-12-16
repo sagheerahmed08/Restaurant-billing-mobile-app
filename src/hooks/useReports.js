@@ -53,8 +53,8 @@ export const useReports = (filterType, customValues) => {
     [filterType, customValues]
   );
 
-  const fetchReports = useCallback(async () => {
-    setLoading(true);
+  const fetchReports = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
 
     // Only settled orders count as sales — open and cancelled ones are excluded.
@@ -101,7 +101,7 @@ export const useReports = (filterType, customValues) => {
     fetchReports();
     const channel = supabase
       .channel('reports_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchReports)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => fetchReports(true))
       .subscribe();
     return () => supabase.removeChannel(channel);
   }, [fetchReports]);

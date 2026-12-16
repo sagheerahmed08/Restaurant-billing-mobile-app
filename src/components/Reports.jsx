@@ -6,6 +6,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useReports } from '@/hooks/useReports';
 import SalesChart from '@/components/reports/SalesChart';
 import BackButton from '@/components/shared/BackButton';
+import FilterPills from '@/components/shared/FilterPills';
 
 const RANGES = [
   { type: 'today', label: 'Today' },
@@ -75,21 +76,15 @@ const Reports = () => {
         </div>
       </div>
 
-      <div className="scroll-row">
-        {RANGES.map((option) => (
-          <button
-            key={option.type}
-            onClick={() => setRange(option)}
-            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
-              range.type === option.type
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-card border border-border text-muted-foreground'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <FilterPills
+        ariaLabel="Report date range"
+        value={range.type}
+        onChange={(type) => {
+          const found = RANGES.find((r) => r.type === type);
+          if (found) setRange(found);
+        }}
+        options={RANGES.map((option) => ({ value: option.type, label: option.label, tone: 'blue' }))}
+      />
 
       {range.type === 'customDate' && (
         <Input

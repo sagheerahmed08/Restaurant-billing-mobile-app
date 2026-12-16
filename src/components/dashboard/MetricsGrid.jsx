@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { TrendingUp, TrendingDown, UtensilsCrossed, LayoutGrid, ShoppingBag, IndianRupee } from 'lucide-react';
+import { TrendingUp, TrendingDown, UtensilsCrossed, LayoutGrid, ShoppingBag } from 'lucide-react';
+import { currencyIcon } from '@/lib/paymentMethods';
 
 const MetricCard = ({ to, icon: Icon, iconClass, label, value, indicator }) => {
   const content = (
@@ -29,6 +30,7 @@ const Delta = ({ positive, children }) => (
 );
 
 const MetricsGrid = ({
+  currency,
   currencySymbol,
   todaysRevenue,
   revenueChangePct,
@@ -40,11 +42,13 @@ const MetricsGrid = ({
   openOrdersCount,
 }) => {
   const occupancyRate = totalTables > 0 ? Math.round((occupiedCount / totalTables) * 100) : 0;
+  const RevenueIcon = currencyIcon(currency);
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       <MetricCard
-        icon={IndianRupee}
+        to="/reports"
+        icon={RevenueIcon}
         iconClass="bg-primary/10 text-primary"
         label="Today's Revenue"
         value={`${currencySymbol}${todaysRevenue.toFixed(2)}`}
@@ -71,6 +75,7 @@ const MetricsGrid = ({
         indicator={<Delta positive={null}>{occupancyRate}% occupancy</Delta>}
       />
       <MetricCard
+        to="/orders"
         icon={ShoppingBag}
         iconClass="bg-amber-500/10 text-amber-600 dark:text-amber-400"
         label="Total Orders"

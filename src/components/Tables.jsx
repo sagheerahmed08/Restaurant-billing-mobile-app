@@ -151,68 +151,65 @@ const Tables = () => {
               const status = effectiveTableStatus(table);
               const style = STATUS_STYLES[status] || STATUS_STYLES.free;
               return (
-                <motion.button
+                <motion.div
                   key={table.id}
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.12 }}
-                  onClick={() => navigate(`/tables/${table.id}`)}
-                  className={`relative text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
+                  className="relative"
                 >
-                  {status === 'free' && mayManageTables && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Remove ${table.name}`}
-                      onClick={(event) => { event.stopPropagation(); setPendingDelete(table); }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setPendingDelete(table);
-                        }
-                      }}
-                      className="absolute top-2 right-2 p-1.5 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer tap-safe-all"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/tables/${table.id}`)}
+                    className={`w-full text-left rounded-2xl bg-card border-2 ${style.card} shadow-sm p-4 min-h-[112px] flex flex-col active:scale-[.98] transition-transform`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className={`w-2 h-2 rounded-full ${style.dot}`} />
+                      <p className="font-bold text-base truncate pr-8">{table.name}</p>
+                    </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${style.dot}`} />
-                    <p className="font-bold text-base truncate pr-6">{table.name}</p>
-                  </div>
+                    {table.capacity ? (
+                      <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <Users className="w-3 h-3" /> {table.capacity} seat{table.capacity === 1 ? '' : 's'}
+                      </p>
+                    ) : null}
 
-                  {table.capacity ? (
-                    <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
-                      <Users className="w-3 h-3" /> {table.capacity} seat{table.capacity === 1 ? '' : 's'}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-auto pt-2">
-                    <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
-                      {style.label}
-                    </span>
-                    {status !== 'free' && (() => {
-                      const live = tableRunningTotal(table, settings.taxRate);
-                      const lines = tableItemCount(table);
-                      return (
-                        <div className="mt-1.5">
-                          <p className="text-sm font-bold tabular-nums flex items-center gap-1">
-                            <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
-                            {settings.currency.symbol}{live.toFixed(2)}
-                          </p>
-                          {lines > 0 && (
-                            <p className="text-[10px] text-muted-foreground">
-                              {lines} item{lines === 1 ? '' : 's'} · running
+                    <div className="mt-auto pt-2">
+                      <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
+                        {style.label}
+                      </span>
+                      {status !== 'free' && (() => {
+                        const live = tableRunningTotal(table, settings.taxRate);
+                        const lines = tableItemCount(table);
+                        return (
+                          <div className="mt-1.5">
+                            <p className="text-sm font-bold tabular-nums flex items-center gap-1">
+                              <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
+                              {settings.currency.symbol}{live.toFixed(2)}
                             </p>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </motion.button>
+                            {lines > 0 && (
+                              <p className="text-[10px] text-muted-foreground">
+                                {lines} item{lines === 1 ? '' : 's'} · running
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </button>
+
+                  {status === 'free' && mayManageTables && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${table.name}`}
+                      onClick={() => setPendingDelete(table)}
+                      className="tap-safe-all absolute top-2 right-2 p-2 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </motion.div>
               );
             })}
           </AnimatePresence>
@@ -251,7 +248,7 @@ const Tables = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleDeleteTable(pendingDelete)} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => handleDeleteTable(pendingDelete)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Remove
             </AlertDialogAction>
           </AlertDialogFooter>

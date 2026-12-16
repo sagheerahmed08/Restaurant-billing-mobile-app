@@ -341,7 +341,7 @@ const Customers = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleDeleteCustomer(customerToDelete.id)} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => handleDeleteCustomer(customerToDelete.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -367,7 +367,7 @@ const Customers = () => {
         <Dialog open={!!editingCustomer} onOpenChange={() => setEditingCustomer(null)}>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              
+              <DialogTitle>Edit Customer</DialogTitle>
               <DialogDescription>
                 Update the details for {editingCustomer.name}. Click save when you're done.
               </DialogDescription>

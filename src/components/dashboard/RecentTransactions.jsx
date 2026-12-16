@@ -25,7 +25,7 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
     <div className="rounded-[22px] bg-card border border-border/70 shadow-sm p-4 mt-3">
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-base font-bold text-foreground">Recent Transactions</h2>
-        <Link to="/customers" className="text-xs font-semibold text-primary px-2 py-2 -my-2 -mr-2 rounded-lg tap-safe press">View All</Link>
+        <Link to="/orders" className="text-xs font-semibold text-primary px-2 py-2 -my-2 -mr-2 rounded-lg tap-safe press">View All</Link>
       </div>
 
       {recent.length === 0 ? (

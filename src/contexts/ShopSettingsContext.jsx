@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -30,12 +30,13 @@ export const ShopSettingsProvider = ({ children }) => {
   // Once RLS requires a session, the first anonymous read comes back empty.
   // Re-running the fetch when the user id changes picks the real settings up
   // straight after sign-in instead of waiting for a page reload.
-  const { user, authRequired } = useAuth() || {};
+  const { user, authRequired, loading: authLoading } = useAuth() || {};
   // With RLS on and nobody signed in, "no rows" means "not allowed to see them"
   // rather than "none exist" — seeding defaults then would just fail noisily.
   const canSeedDefaults = !authRequired || Boolean(user);
 
   useEffect(() => {
+    if (authLoading) return;
     const fetchSettings = async () => {
       setLoading(true);
       try {
@@ -43,9 +44,9 @@ export const ShopSettingsProvider = ({ children }) => {
           .from('shop_settings')
           .select('*')
           .limit(1)
-          .single();
+          .maybeSingle();
 
-        if (error && error.code !== 'PGRST116') { 
+        if (error) { 
           console.error('Error fetching settings:', error);
           setSettings(defaultSettings);
         } else if (data) {
@@ -103,10 +104,15 @@ export const ShopSettingsProvider = ({ children }) => {
     };
 
     fetchSettings();
-  }, [user?.id, canSeedDefaults]);
+  }, [authLoading, user?.id, canSeedDefaults]);
 
-  const updateSetting = async (key, value) => {
-    const newSettings = { ...settings, [key]: value };
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  const updateSetting = useCallback(async (key, value) => {
+    const newSettings = { ...settingsRef.current, [key]: value };
     setSettings(newSettings);
 
     const dbKeyMap = {
@@ -167,7 +173,7 @@ export const ShopSettingsProvider = ({ children }) => {
     } catch (error) {
         console.error(`Error updating setting ${key}:`, error);
     }
-  };
+  }, []);
   
   useEffect(() => {
     const root = window.document.documentElement;
@@ -179,9 +185,13 @@ export const ShopSettingsProvider = ({ children }) => {
     root.setAttribute('data-theme', settings.theme || 'default');
   }, [settings.darkMode, settings.theme]);
 
+  const value = useMemo(
+    () => ({ settings, updateSetting, loading }),
+    [settings, updateSetting, loading],
+  );
 
   return (
-    <ShopSettingsContext.Provider value={{ settings, updateSetting, loading }}>
+    <ShopSettingsContext.Provider value={value}>
       {children}
     </ShopSettingsContext.Provider>
   );

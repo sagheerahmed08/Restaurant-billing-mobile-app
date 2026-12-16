@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 
 const dayBounds = (daysAgo = 0) => {
@@ -14,9 +14,10 @@ export const useDashboardStats = () => {
   const [todaysOrders, setTodaysOrders] = useState([]);
   const [yesterdayRevenue, setYesterdayRevenue] = useState(0);
   const [loading, setLoading] = useState(true);
+  const hasLoaded = useRef(false);
 
   const fetchStats = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     const today = dayBounds(0);
     const yesterday = dayBounds(1);
 
@@ -38,6 +39,7 @@ export const useDashboardStats = () => {
 
     setTodaysOrders(todayRes.data || []);
     setYesterdayRevenue((yesterdayRes.data || []).reduce((sum, o) => sum + o.total_amount, 0));
+    hasLoaded.current = true;
     setLoading(false);
   }, []);
 

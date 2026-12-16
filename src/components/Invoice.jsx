@@ -11,7 +11,7 @@ import { usePrinterSettings, paperClasses } from '@/hooks/usePrinterSettings';
  */
 const Invoice = React.forwardRef(({
   items, customerInfo, tableName, subtotal, discount, tax, total,
-  invoiceNumber, paymentMethod, orderType, variant = 'full',
+  invoiceNumber, paymentMethod, orderType, date, variant = 'full',
 }, ref) => {
   const { settings } = useShopSettings();
   const { printer } = usePrinterSettings();
@@ -61,7 +61,7 @@ const Invoice = React.forwardRef(({
 
       <div className="mb-2">
         <p>Invoice No: {invoiceNumber}</p>
-        <p>Date: {new Date().toLocaleDateString()}</p>
+        <p>Date: {new Date(date || Date.now()).toLocaleDateString()}</p>
         {/* Fall back to the table for older rows written before order_type
             existed: a bill with a table was a dine-in. */}
         <p>Type: {(orderType || (tableName ? 'dine_in' : 'takeaway')) === 'takeaway' ? 'Take Away' : 'Dine In'}</p>

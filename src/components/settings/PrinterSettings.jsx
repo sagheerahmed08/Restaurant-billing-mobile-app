@@ -113,8 +113,10 @@ const PrinterSettings = () => {
 
       <section className="rounded-2xl bg-card border border-border p-4">
         <button
+          type="button"
+          role="switch"
+          aria-checked={!!printer.autoPrint}
           onClick={() => update({ autoPrint: !printer.autoPrint })}
-          aria-pressed={printer.autoPrint}
           className="w-full flex items-center justify-between min-h-[44px] gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">

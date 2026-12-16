@@ -28,7 +28,7 @@ const AndroidBackHandler = () => {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={exitApp} className="bg-red-600 hover:bg-red-700">
+          <AlertDialogAction onClick={exitApp} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
             Exit
           </AlertDialogAction>
         </AlertDialogFooter>

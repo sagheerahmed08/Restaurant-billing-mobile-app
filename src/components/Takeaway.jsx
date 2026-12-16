@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronRight, CookingPot, Plus, CheckCircle2, CircleDollarSign, Clock, Bell, X,
+  ChevronRight, CookingPot, CheckCircle2, CircleDollarSign, Clock, Bell, X,
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -11,36 +10,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
-import { useToast } from '@/components/ui/use-toast';
+import { useTakeawayQueue, nextTakeawayStage } from '@/hooks/useTakeawayQueue';
 import PaymentModal from '@/components/PaymentModal';
 import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
 import StatusBadge from '@/components/shared/StatusBadge';
-
-// Kitchen states, in the order an order moves through them.
-const FLOW = ['pending', 'preparing', 'ready'];
-
-/**
- * The stage after `current`, or null when there isn't one.
- *
- * Anything outside the kitchen flow — completed, cancelled, whatever a later
- * migration adds — has no next stage. Reading FLOW[indexOf(x) + 1] directly
- * turns a -1 miss into FLOW[0], which quietly walks a finished order back to
- * the start of the queue.
- */
-const nextStage = (current) => {
-  const index = FLOW.indexOf(current);
-  return index === -1 ? null : FLOW[index + 1] || null;
-};
-
-const STATUS_STYLE = {
-  pending: 'bg-slate-100 text-slate-600 dark:bg-slate-700/50 dark:text-slate-300',
-  preparing: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-  ready: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
-  completed: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-  cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
-};
 
 const relativeTime = (iso) => {
   const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -54,140 +28,29 @@ const relativeTime = (iso) => {
 const Takeaway = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
-  const { toast } = useToast();
-  const [activeOrders, setActiveOrders] = useState([]);
-  const [completedToday, setCompletedToday] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const {
+    activeOrders, completedToday, loading, error, saving,
+    refetch: fetchOrders, advance, closeOrder: performCloseOrder, settleOrder,
+  } = useTakeawayQueue(settings.currency.symbol);
   const [tab, setTab] = useState('active');
   const [settling, setSettling] = useState(null);
   const [closing, setClosing] = useState(null);
-  const [saving, setSaving] = useState(false);
   const { can } = useAuth();
   const maySettle = can('orders.settle');
   const mayCloseFree = can('orders.close_free');
-
-  const COLUMNS = 'id, invoice_number, customer_name, total_amount, status, fulfillment_status, created_at, closed_at, order_items(count)';
-
-  /*
-    Two queries rather than one, because the tabs want different windows.
-
-    Active is every open order whatever its age -- a counter order taken just
-    before midnight is still waiting at ten past, and dropping it off the queue
-    would lose it. Completed is today only: the previous query pulled every
-    takeaway ever settled, so the tab read "Completed 14" when 14 was the
-    all-time total, and it grew without bound.
-
-    Completion is dated by closed_at, which settlement writes -- an order taken
-    last night and paid this morning was completed today. Rows from before that
-    column was populated fall back to created_at so they are not stranded.
-  */
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const { startDate } = getStartAndEndDatesForFilter('today');
-    const dayStart = startDate.toISOString();
-
-    const [activeRes, doneRes] = await Promise.all([
-      supabase.from('orders').select(COLUMNS)
-        .eq('order_type', 'takeaway').eq('status', 'open')
-        .order('created_at', { ascending: false }),
-      supabase.from('orders').select(COLUMNS)
-        .eq('order_type', 'takeaway').eq('status', 'paid')
-        .or(`closed_at.gte.${dayStart},and(closed_at.is.null,created_at.gte.${dayStart})`)
-        .order('created_at', { ascending: false }),
-    ]);
-
-    const failure = activeRes.error || doneRes.error;
-    if (failure) setError(failure.message);
-    setActiveOrders(activeRes.data || []);
-    setCompletedToday(doneRes.data || []);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    fetchOrders();
-    const channel = supabase
-      .channel('takeaway-orders')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchOrders)
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-  }, [fetchOrders]);
 
   const active = activeOrders;
   const completed = completedToday;
   const visible = tab === 'active' ? active : completed;
 
-  /*
-    `requireOpen` makes the write conditional on the order still being open, in
-    the same statement that performs it. A queue that is a few seconds stale is
-    normal on a busy counter, so without it a second tap — or a second terminal
-    — settles a bill that is already paid, overwriting the first cashier's
-    record of what was taken and from which tender.
-  */
-  const updateOrder = async (order, changes, { requireOpen = false } = {}) => {
-    let query = supabase.from('orders').update(changes).eq('id', order.id);
-    if (requireOpen) query = query.eq('status', 'open');
-
-    const { data, error: updateError } = await query.select('id');
-    if (updateError) {
-      toast({ title: 'Update failed', description: updateError.message, variant: 'destructive' });
-      return false;
-    }
-    if (requireOpen && (data || []).length === 0) {
-      toast({
-        title: 'Already settled',
-        description: `${order.invoice_number} was closed on another device.`,
-        variant: 'destructive',
-      });
-      await fetchOrders();
-      return false;
-    }
-    await fetchOrders();
-    return true;
-  };
-
-  // Only ever step forward through the kitchen flow — an order that is ready
-  // shouldn't be able to slide back to pending by a mistaken tap.
-  const advance = async (order) => {
-    const next = nextStage(order.fulfillment_status || 'pending');
-    if (!next) return;
-    const ok = await updateOrder(order, { fulfillment_status: next }, { requireOpen: true });
-    if (ok) toast({ title: `Marked ${next}`, description: order.invoice_number });
-  };
-
-  // Same reasoning as the dine-in screen: cancelled, not deleted. The queue
-  // filters on status, so it leaves the counter without leaving the books.
   const closeOrder = async (order) => {
     setClosing(null);
-    const ok = await updateOrder(order, {
-      status: 'cancelled',
-      fulfillment_status: 'cancelled',
-      closed_at: new Date().toISOString(),
-    }, { requireOpen: true });
-    if (ok) toast({ title: 'Order closed', description: `${order.invoice_number} was not charged.` });
+    await performCloseOrder(order);
   };
 
-  const confirmPayment = async ({ paymentMethod, amountReceived, change }) => {
-    if (!settling) return;
-    setSaving(true);
-    const ok = await updateOrder(settling, {
-      status: 'paid',
-      fulfillment_status: 'completed',
-      payment_method: paymentMethod,
-      amount_received: amountReceived,
-      closed_at: new Date().toISOString(),
-    }, { requireOpen: true });
-    setSaving(false);
-    if (!ok) return;
-    const invoice = settling.invoice_number;
-    setSettling(null);
-    toast({
-      title: 'Payment Received',
-      description: change > 0
-        ? `${invoice} · Change ${settings.currency.symbol}${change.toFixed(2)}`
-        : `${invoice} settled.`,
-    });
+  const confirmPayment = async (payment) => {
+    const ok = await settleOrder(settling, payment);
+    if (ok) setSettling(null);
   };
 
   return (
@@ -242,7 +105,7 @@ const Takeaway = () => {
         const itemCount = order.order_items?.[0]?.count || 0;
         const status = order.fulfillment_status || 'pending';
         const isPaid = order.status === 'paid';
-        const nextStep = nextStage(status);
+        const nextStep = nextTakeawayStage(status);
 
         return (
           <div key={order.id} className="rounded-2xl bg-card border border-border shadow-sm p-4 space-y-3">
@@ -319,7 +182,7 @@ const Takeaway = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep order</AlertDialogCancel>
-            <AlertDialogAction onClick={() => closeOrder(closing)} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => closeOrder(closing)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Close order
             </AlertDialogAction>
           </AlertDialogFooter>

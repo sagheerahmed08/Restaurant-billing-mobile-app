@@ -27,7 +27,7 @@ const AVAILABILITY = [
 
 const Menu = () => {
   const {
-    menuItems, categories, addCategory, deleteCategory,
+    menuItems, categories, loading, addCategory, deleteCategory,
     addMenuItem, updateMenuItem, deleteMenuItem, toggleAvailability,
   } = useMenu();
   const { toast } = useToast();
@@ -168,7 +168,11 @@ const Menu = () => {
         ))}
       </div>
 
-      {visibleItems.length === 0 && (
+      {loading ? (
+        <div className="space-y-2" aria-busy="true" aria-label="Loading menu">
+          {[1, 2, 3, 4, 5].map((n) => <div key={n} className="h-[74px] rounded-2xl bg-muted animate-pulse" />)}
+        </div>
+      ) : visibleItems.length === 0 && (
         <div className="rounded-2xl bg-card border border-border p-10 text-center grow flex flex-col items-center justify-center">
           <UtensilsCrossed className="w-10 h-10 mx-auto text-primary/50 mb-3" />
           <p className="font-semibold">{menuItems.length === 0 ? 'No menu items yet' : 'Nothing matches'}</p>
@@ -280,7 +284,7 @@ const Menu = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleDelete(pendingDelete)} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => handleDelete(pendingDelete)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

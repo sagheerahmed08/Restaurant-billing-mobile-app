@@ -11,6 +11,7 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMenu } from '@/hooks/useMenu';
 import { useTableOrder } from '@/hooks/useOrders';
+import { computeOrderTotals } from '@/lib/orderTotals';
 import { supabase } from '@/lib/supabase';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
 import PaymentWorkspace from '@/components/order/PaymentWorkspace';
@@ -22,7 +23,7 @@ const TableOrder = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { settings } = useShopSettings();
-  const { menuItems } = useMenu();
+  const { menuItems, loading: menuLoading } = useMenu();
   const [tableName, setTableName] = useState('');
   const [tableStatus, setTableStatus] = useState(null);
   const { order, items, loading, addItem, updateItemQuantity, removeItem, settleOrder, requestBill, cancelBillRequest, closeOrder } = useTableOrder(tableId, tableName);
@@ -60,13 +61,11 @@ const TableOrder = () => {
     return () => supabase.removeChannel(channel);
   }, [tableId]);
 
-  const subtotal = items.reduce((sum, i) => sum + i.total_price, 0);
-  const discountAmount = discountType === 'percent'
-    ? subtotal * ((parseFloat(discountValue) || 0) / 100)
-    : Math.min(parseFloat(discountValue) || 0, subtotal);
-  const taxableAmount = Math.max(subtotal - discountAmount, 0);
-  const taxAmount = taxableAmount * (settings.taxRate || 0);
-  const total = taxableAmount + taxAmount;
+  const { subtotal, discountAmount, taxAmount, totalAmount: total } = computeOrderTotals(items, {
+    discountType,
+    discountValue,
+    taxRate: settings.taxRate,
+  });
 
   const billRequested = tableStatus === 'bill_requested';
 
@@ -145,7 +144,7 @@ const TableOrder = () => {
     }
   }, [items.length, step]);
 
-  if (loading && !order) {
+  if ((loading || menuLoading) && !order) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -230,7 +229,7 @@ const TableOrder = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep order</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCloseOrder} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={handleCloseOrder} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Close order
             </AlertDialogAction>
           </AlertDialogFooter>

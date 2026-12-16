@@ -40,9 +40,11 @@ const AppearanceSettings = () => {
 
       <div className="rounded-2xl bg-card border border-border p-4">
         <button
+          type="button"
+          role="switch"
+          aria-checked={!!settings.darkMode}
           onClick={toggleDarkMode}
           className="w-full flex items-center justify-between min-h-[44px]"
-          aria-pressed={settings.darkMode}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">

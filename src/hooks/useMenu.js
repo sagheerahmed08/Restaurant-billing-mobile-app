@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -7,9 +7,10 @@ export const useMenu = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const hasLoaded = useRef(false);
 
   const fetchMenu = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       const [itemsRes, categoriesRes] = await Promise.all([
         supabase
@@ -32,6 +33,7 @@ export const useMenu = () => {
       setMenuItems([]);
       setCategories([]);
     } finally {
+      hasLoaded.current = true;
       setLoading(false);
     }
   }, [toast]);
