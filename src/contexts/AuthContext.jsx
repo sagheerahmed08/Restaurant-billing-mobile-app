@@ -71,7 +71,12 @@ export const AuthProvider = ({ children }) => {
   const performSignOut = useCallback(async (notice = '') => {
     intentionalSignOutRef.current = true;
     try {
-      await supabase.auth.signOut();
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]);
+    } catch {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     } finally {
       queryClient.clear();
       clearLocalAppState();
@@ -195,14 +200,21 @@ export const AuthProvider = ({ children }) => {
       password,
     });
     if (!error && data?.user) {
-      supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_in' }).then(() => {});
+      Promise.resolve(supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_in' })).catch(() => {});
     }
     return error;
   }, []);
 
   const signOut = useCallback(async () => {
     if (session?.user?.id) {
-      await supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_out' }).catch(() => {});
+      try {
+        await Promise.race([
+          Promise.resolve(supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_out' })),
+          new Promise((resolve) => setTimeout(resolve, 800)),
+        ]);
+      } catch {
+        // Never block sign-out if audit RPC fails or the table/function is unavailable
+      }
     }
     await performSignOut('');
   }, [performSignOut, session?.user?.id]);
@@ -213,7 +225,11 @@ export const AuthProvider = ({ children }) => {
   }, [loadStaff, session?.user?.id]);
 
   const completePasswordReset = useCallback(async () => {
-    await supabase.rpc('clear_must_change_password').catch(() => {});
+    try {
+      await supabase.rpc('clear_must_change_password');
+    } catch {
+      // Ignore if RPC is not deployed yet
+    }
     setPasswordRecovery(false);
     if (session?.user?.id) {
       await loadStaff(session.user.id);

@@ -55,7 +55,11 @@ const Settings = () => {
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
-    await signOut();
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const allowed = (items) => items.filter(
