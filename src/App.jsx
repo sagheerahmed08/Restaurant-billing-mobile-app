@@ -94,6 +94,8 @@ const RequireStaff = ({ children }) => {
   const baseUrl = import.meta.env.BASE_URL || './';
 
   if (loading) {
+    const splashLandscape = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px), (orientation: landscape)')?.matches;
+    const splashPoster = `${baseUrl}login-bg-${splashLandscape ? 'landscape' : 'portrait'}-poster.jpg`;
     return (
       <div
         className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center bg-[#0C101B] text-[#F8F5F0]"
@@ -101,7 +103,7 @@ const RequireStaff = ({ children }) => {
         aria-label="Loading Digitize"
       >
         <img
-          src={`${baseUrl}login-bg-portrait-poster.jpg`}
+          src={splashPoster}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover opacity-80"

@@ -7,6 +7,12 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
+const withTimeout = (promise, ms, fallbackError = 'Request timed out') =>
+  Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => setTimeout(() => reject(new Error(fallbackError)), ms)),
+  ]);
+
 const USER_CACHE_KEYS = [
   'digibill_notifications',
   'digibill_notifications_muted',
@@ -37,7 +43,11 @@ export const AuthProvider = ({ children }) => {
 
   const refreshAal = useCallback(async () => {
     try {
-      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const { data } = await withTimeout(
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        4000,
+        'MFA level check timed out',
+      );
       if (data?.currentLevel) {
         setAal(data.currentLevel);
       }
@@ -53,19 +63,25 @@ export const AuthProvider = ({ children }) => {
       return null;
     }
     setStaffError('');
-    const { data, error } = await supabase
-      .from('staff')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
+    try {
+      const { data, error } = await withTimeout(
+        supabase.from('staff').select('*').eq('id', userId).maybeSingle(),
+        5000,
+        'Can’t reach the server — retry.',
+      );
 
-    if (error) {
+      if (error) {
+        setStaff(null);
+        setStaffError(error.message || 'Can’t reach the server — retry.');
+        return null;
+      }
+      setStaff(data);
+      return data;
+    } catch (err) {
       setStaff(null);
-      setStaffError(error.message || 'Can’t reach the server — retry.');
+      setStaffError(err?.message || 'Can’t reach the server — retry.');
       return null;
     }
-    setStaff(data);
-    return data;
   }, []);
 
   const performSignOut = useCallback(async (notice = '') => {
@@ -95,10 +111,18 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     let active = true;
+    // Safety net: never trap the user on the splash screen if storage/network locks up.
+    const safetyTimer = setTimeout(() => {
+      if (active) setLoading(false);
+    }, 6000);
 
     const init = async () => {
       try {
-        const { data: { session: current }, error } = await supabase.auth.getSession();
+        const { data: { session: current }, error } = await withTimeout(
+          supabase.auth.getSession(),
+          5000,
+          'Session check timed out',
+        );
         if (!active) return;
         if (error) {
           setSession(null);
@@ -110,7 +134,13 @@ export const AuthProvider = ({ children }) => {
         if (current?.user) {
           await Promise.all([loadStaff(current.user.id), refreshAal()]);
         }
+      } catch {
+        if (active) {
+          setSession(null);
+          setStaff(null);
+        }
       } finally {
+        clearTimeout(safetyTimer);
         if (active) setLoading(false);
       }
     };
@@ -162,6 +192,7 @@ export const AuthProvider = ({ children }) => {
 
     return () => {
       active = false;
+      clearTimeout(safetyTimer);
       listener?.subscription?.unsubscribe();
     };
   }, [loadStaff, performSignOut, refreshAal]);
