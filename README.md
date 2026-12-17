@@ -50,8 +50,47 @@ A mobile-first restaurant point-of-sale and billing app: table management, takea
 - **Live notifications** — in-app bell for "table requesting bill" and "takeaway kitchen stage changed" alerts, with mute/dismiss and a chime.
 - **Dark mode & theming** — 4 accent themes, full light/dark palette, "Liquid Glass" translucent surfaces.
 - **Realtime sync** — tables, orders, menu, and notifications all update live across devices via Supabase Realtime, with optimistic-concurrency guards to prevent two cashiers double-settling the same order.
-- **Works without auth** — if the auth migration hasn't been run yet, the app runs fully open (no login wall, no role checks) so a fresh install isn't locked out of its own database.
+- **Fail-closed authentication** — every route and database table requires an authenticated, active `staff` row (never falls back to open access), with TOTP MFA (`AAL2`) enforced in RLS for owner-only actions.
 - **Native Android shell** — Capacitor-wrapped WebView app with a hardware back-button handler (closes dialogs → blurs inputs → navigates back → confirms exit) and an app-exit confirmation dialog.
+
+## Authentication
+
+### Architecture
+
+```
+Client (React / Capacitor)
+  ├─ Password / Google OAuth (PKCE) / Email 6-digit OTP / TOTP MFA
+  ▼
+Supabase Auth (JWT, AAL1 / AAL2, sign-ups disabled)
+  ├─ Postgres RLS (is_active_staff(), app_can(), is_aal2())
+  │   └─ Tables: orders, order_items, menu_*, customers, staff, audit_log
+  └─ Deno Edge Functions (service_role kept in Supabase secrets only)
+      ├─ admin-create-staff   (verifies owner JWT → creates user + staff row)
+      ├─ admin-update-owner   (verifies owner JWT → updates primary owner email)
+      ├─ send-security-email  (verifies JWT → sends Brevo transactional email)
+      └─ verify-pin           (verifies active session → pgcrypto POS PIN check)
+```
+
+### Dashboard & Secret Checklist
+
+1. **Supabase → Authentication → Sign In / Providers**:
+   - Disable **Allow new users to sign up**.
+   - **Email**: set OTP length to `6` and OTP expiry to `600` seconds (10 minutes).
+   - **Google**: enable provider, set Web Client ID + Secret, and add the Android Client ID (`com.digibill.app` + debug/release SHA-1) under **Authorized Client IDs**.
+   - **Security**: set minimum password length `>= 8`, enable **Leaked Password Protection**, enable **CAPTCHA** (Cloudflare Turnstile or hCaptcha), keep JWT expiry at `3600s` with refresh-token rotation and reuse detection enabled.
+   - **URL Configuration**: set Site URL and Redirect URLs to your GitHub Pages URL (`/auth/callback`) and Android scheme only.
+2. **Brevo SMTP & Edge Function Secrets**:
+   - Configure custom SMTP (`smtp-relay.brevo.com:587`) in Supabase → Authentication → Emails → SMTP Settings, with click/open tracking disabled on auth emails.
+   - Paste the HTML templates from `email-templates/` into Supabase → Authentication → Emails → Templates (`otp-login.html`, `forgot-password-code.html`, `invite-user.html`, `confirm-signup.html`).
+   - Set Edge Function secrets: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, `SUPPORT_EMAIL`.
+3. **Environment Variables**:
+   - Copy `.env.example` to `.env.local` for local builds and set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` as GitHub Actions repository secrets.
+
+### First Owner, Adding Staff & Password Reset
+
+- **First owner**: create the owner user in Supabase → Authentication → Users, run `supabase_auth_hardening_migration.sql` (after the earlier auth/RBAC migrations), edit the email in `bootstrap_owner.sql`, and run it once.
+- **Adding staff**: owners enable TOTP MFA in **Settings → My Account** (`AAL2`), then add staff in **Settings → Users & Staff**. `admin-create-staff` creates the user with `must_change_password = true`, forcing them to set their own password on first sign-in.
+- **Password reset (Web & Android)**: tapping **Forgot password?** emails a 6-digit recovery code (`resetPasswordForEmail` → `verifyOtp({ type: 'recovery' })`), so the flow works identically on web and Android with no deep links. Saving the new password signs out other devices and triggers `send-security-email` via Brevo.
 
 ## Tech stack
 
