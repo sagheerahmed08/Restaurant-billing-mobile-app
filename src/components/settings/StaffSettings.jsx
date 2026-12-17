@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail } from 'lucide-react';
-import { supabase, createProvisioningClient } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,6 +11,8 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { validateEmail } from '@/lib/authErrors';
 import BackButton from '@/components/shared/BackButton';
 import { ROLES as ROLE_LIST, ROLE_LABELS, ROLE_SUMMARIES } from '@/lib/permissions';
 
@@ -21,12 +24,14 @@ const ROLES = ROLE_LIST.map((value) => ({
   hint: ROLE_SUMMARIES[value],
 }));
 
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 const EMPTY_FORM = { full_name: '', email: '', password: '', role: 'cashier' };
 
 const StaffSettings = () => {
+  const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, authRequired, can } = useAuth();
+  const { user, isOwner, isAal2, can, retryStaffLoad } = useAuth();
+  const { settings, updateSetting } = useShopSettings();
   const mayManageStaff = can('staff.manage');
   const mayChangeRoles = can('staff.roles');
   const [staff, setStaff] = useState([]);
@@ -38,6 +43,8 @@ const StaffSettings = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [password, setPassword] = useState({ next: '', confirm: '' });
+  const [ownerEmailOpen, setOwnerEmailOpen] = useState(false);
+  const [nextOwnerEmail, setNextOwnerEmail] = useState('');
   const [renaming, setRenaming] = useState(null);
   const [newName, setNewName] = useState('');
 
@@ -92,17 +99,6 @@ const StaffSettings = () => {
     fetchStaff();
   };
 
-  /*
-    Creating someone else's sign-in from inside the app.
-
-    signUp is the only account-creating call a publishable key can make, and it
-    returns a session for the account it just made — which on the shared client
-    would quietly replace the owner with the cashier they were adding. The
-    provisioning client persists nothing, so the owner stays signed in.
-
-    The database trigger writes the staff row from the auth user, defaulting to
-    cashier; the chosen role is applied afterwards, once that row exists.
-  */
   const addUser = async (event) => {
     event.preventDefault();
     const email = form.email.trim();
@@ -113,70 +109,29 @@ const StaffSettings = () => {
     }
     setBusy(true);
 
-    const provisioning = createProvisioningClient();
-    const { data, error: signUpError } = await provisioning.auth.signUp({
-      email,
-      password: form.password,
-      options: { data: { full_name: fullName } },
+    const { data, error: fnError } = await supabase.functions.invoke('admin-create-staff', {
+      body: {
+        email,
+        password: form.password,
+        full_name: fullName,
+        role: form.role,
+      },
     });
 
-    if (signUpError) {
-      setBusy(false);
-      // The limit is on confirmation emails, not on accounts, so the raw
-      // message sends you looking in the wrong place. Nothing was created.
-      const rateLimited = /rate limit/i.test(signUpError.message || '');
-      toast({
-        title: rateLimited ? 'Blocked by the email limit' : 'Couldn’t create the account',
-        description: rateLimited
-          ? 'Supabase emails a confirmation for every new sign-in and its built-in mail service allows only a couple an hour. Turn off “Confirm email” under Authentication → Providers → Email to add staff without sending any mail. Nothing was created just now.'
-          : signUpError.message,
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Supabase answers an address that already exists with a success shaped
-    // like a new signup, minus the identity — it won't confirm to a caller
-    // that the address is taken. Read that shape rather than report a success
-    // that created nothing.
-    if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
-      setBusy(false);
-      toast({
-        title: 'Address already registered',
-        description: `${email} already has a sign-in. Send them a password reset instead.`,
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    const newId = data.user?.id;
-    let row = null;
-    for (let attempt = 0; attempt < 8 && !row; attempt += 1) {
-      const { data: found } = await supabase.from('staff').select('id').eq('id', newId).maybeSingle();
-      if (found) row = found;
-      else await new Promise((resolve) => { setTimeout(resolve, 400); });
-    }
-
-    const record = { email, full_name: fullName || null, role: form.role };
-    const { error: staffError } = row
-      ? await supabase.from('staff').update(record).eq('id', newId)
-      : await supabase.from('staff').insert({ id: newId, ...record });
-
     setBusy(false);
-    if (staffError) {
+    if (fnError || data?.error) {
       toast({
-        title: 'Sign-in made, staff record didn’t',
-        description: `${email} can authenticate, but their role wasn’t saved: ${staffError.message}`,
+        title: 'Couldn’t create the account',
+        description: data?.error || fnError?.message || 'Unexpected server error.',
         variant: 'destructive',
       });
-    } else {
-      toast({
-        title: 'User added',
-        description: data.session
-          ? `${email} can sign in now as ${form.role}.`
-          : `${email} must confirm the email Supabase just sent before they can sign in.`,
-      });
+      return;
     }
+
+    toast({
+      title: 'User added',
+      description: `${email} can sign in now as ${form.role} and will be asked to set a new password.`,
+    });
     setAddOpen(false);
     setForm(EMPTY_FORM);
     fetchStaff();
@@ -234,6 +189,40 @@ const StaffSettings = () => {
     fetchStaff();
   };
 
+  const changeOwnerEmail = async (event) => {
+    event.preventDefault();
+    const trimmed = nextOwnerEmail.trim().toLowerCase();
+    const emailErr = validateEmail(trimmed);
+    if (emailErr) {
+      toast({ title: 'Invalid email', description: emailErr, variant: 'destructive' });
+      return;
+    }
+    setBusy(true);
+    const { data, error: fnError } = await supabase.functions.invoke('admin-update-owner', {
+      body: { email: trimmed },
+    });
+    if (fnError || data?.error) {
+      setBusy(false);
+      toast({
+        title: 'Couldn’t update owner email',
+        description: data?.error || fnError?.message || 'Unexpected server error.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    await supabase.auth.refreshSession().catch(() => {});
+    await retryStaffLoad?.();
+    await updateSetting('ownerEmail', trimmed).catch(() => {});
+    setBusy(false);
+    setOwnerEmailOpen(false);
+    toast({
+      title: 'Owner email updated',
+      description: `Primary owner email is now ${trimmed}. Use it on your next sign-in.`,
+    });
+    fetchStaff();
+  };
+
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-start justify-between gap-3">
@@ -252,13 +241,43 @@ const StaffSettings = () => {
         )}
       </div>
 
-      {!authRequired && (
-        <div className="rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm">
-          <p className="font-semibold">Authentication is not enabled yet</p>
-          <p className="text-muted-foreground mt-1">
-            Run <code className="font-mono text-xs">supabase_auth_migration.sql</code> after creating your first
-            user in the Supabase dashboard. Until then the database is open to anyone holding the app’s key.
-          </p>
+      {isOwner && !isAal2 && (
+        <div className="rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold">Two-factor verification required for owner changes</p>
+            <p className="text-muted-foreground mt-1">
+              Enable and verify TOTP MFA under <span className="font-medium text-foreground">Settings → My Account</span> to reach AAL2 before changing roles or staff status.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            className="h-9 rounded-xl text-xs shrink-0 self-start sm:self-center"
+            onClick={() => navigate('/settings/account')}
+          >
+            Set up 2FA
+          </Button>
+        </div>
+      )}
+
+      {isOwner && (
+        <div className="rounded-2xl bg-card border border-border p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-sm">Primary owner email</p>
+            <p className="text-xs text-muted-foreground truncate">{settings.ownerEmail || user?.email}</p>
+          </div>
+          <Button
+            variant="outline"
+            className="tap-safe h-9 rounded-xl text-xs shrink-0"
+            onClick={() => {
+              setNextOwnerEmail(settings.ownerEmail || user?.email || '');
+              setOwnerEmailOpen(true);
+            }}
+          >
+            Change
+          </Button>
         </div>
       )}
 
@@ -470,6 +489,38 @@ const StaffSettings = () => {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
               <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save name'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={ownerEmailOpen} onOpenChange={(open) => { if (!open) setOwnerEmailOpen(false); }}>
+        <DialogContent>
+          <form onSubmit={changeOwnerEmail} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Change primary owner email</DialogTitle>
+              <DialogDescription>
+                Updates your owner sign-in email immediately across authentication, staff records, and restaurant settings.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-email-input">Owner email</Label>
+              <Input
+                id="owner-email-input"
+                type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={nextOwnerEmail}
+                onChange={(e) => setNextOwnerEmail(e.target.value)}
+                placeholder="owner@your-restaurant.com"
+                required
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOwnerEmailOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Updating…' : 'Save owner email'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

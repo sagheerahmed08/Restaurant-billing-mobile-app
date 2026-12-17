@@ -110,6 +110,7 @@ export const isLimited = (role, capability) => levelFor(role, capability) === L;
  * staff member; anything listed is admitted only if the role holds it.
  */
 export const ROUTE_CAPABILITY = [
+  ['/settings/account', 'settings.access'],
   ['/settings/staff', 'staff.view'],
   ['/settings/restaurant', 'settings.shop'],
   ['/settings/payments', 'settings.shop'],

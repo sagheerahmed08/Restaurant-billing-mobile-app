@@ -33,6 +33,7 @@ const defaultSettings = {
   address: '123 Main Street, City',
   phone: '123-456-7890',
   email: 'info@myrestaurant.com',
+  ownerEmail: '',
   gstNo: 'GST123456789',
   currency: { name: 'INR', symbol: '₹' },
   taxRate: 0.05,
@@ -54,10 +55,10 @@ export const ShopSettingsProvider = ({ children }) => {
   // Once RLS requires a session, the first anonymous read comes back empty.
   // Re-running the fetch when the user id changes picks the real settings up
   // straight after sign-in instead of waiting for a page reload.
-  const { user, authRequired, loading: authLoading, can } = useAuth() || {};
+  const { user, isActiveStaff, loading: authLoading, can } = useAuth() || {};
   // With RLS on and nobody signed in, "no rows" means "not allowed to see them"
   // rather than "none exist" — seeding defaults then would just fail noisily.
-  const canSeedDefaults = !authRequired || Boolean(user);
+  const canSeedDefaults = Boolean(user && isActiveStaff);
 
   useEffect(() => {
     if (authLoading) return;
@@ -87,6 +88,7 @@ export const ShopSettingsProvider = ({ children }) => {
             address: data.address || defaultSettings.address,
             phone: data.phone || defaultSettings.phone,
             email: data.email || defaultSettings.email,
+            ownerEmail: data.owner_email || '',
             gstNo: data.gstno || defaultSettings.gstNo,
             currency: data.currency ? (typeof data.currency === 'string' ? JSON.parse(data.currency) : data.currency) : defaultSettings.currency,
             taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
@@ -152,13 +154,15 @@ export const ShopSettingsProvider = ({ children }) => {
     // switch it without needing permission to edit shared shop_settings.
     if (key === 'darkMode') {
       writeLocalDarkMode(value);
-      if (authRequired && can && !can('settings.shop')) {
+      if (can && !can('settings.shop')) {
         return { ok: true };
       }
     }
 
     const dbKeyMap = {
       shopName: 'shopname',
+      email: 'email',
+      ownerEmail: 'owner_email',
       gstNo: 'gstno',
       taxRate: 'taxrate',
       returnPolicy: 'returnpolicy',
@@ -219,7 +223,7 @@ export const ShopSettingsProvider = ({ children }) => {
       }
       return { ok: false, error };
     }
-  }, [authRequired, can]);
+  }, [can]);
   
   useEffect(() => {
     const root = window.document.documentElement;

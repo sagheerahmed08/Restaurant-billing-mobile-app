@@ -1,6 +1,8 @@
 node_modules
 dist
 .env
+.env.local
+.env.*.local
 *.apk
 *.aab
 android/local.properties
@@ -11,3 +13,4 @@ android/app/src/main/assets/public
 .DS_Store
 .cache
 .vscode
+supabase/.temp

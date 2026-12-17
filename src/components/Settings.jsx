@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Store, CreditCard, SlidersHorizontal, Printer, Users, LifeBuoy,
-  ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut,
+  ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut, KeyRound,
 } from 'lucide-react';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +17,7 @@ const MANAGE = [
 ];
 
 const CONFIGURE = [
+  { to: '/settings/account', icon: KeyRound, label: 'My Account', description: 'Linked sign-in methods, MFA and POS PIN' },
   { to: '/settings/restaurant', icon: Store, label: 'Restaurant Details', description: 'Name, address, tax and invoice fields', capability: 'settings.shop' },
   { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement', capability: 'settings.shop' },
   { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode and theme colour' },
@@ -48,7 +49,7 @@ const Row = ({ item, onNavigate }) => {
 const Settings = () => {
   const navigate = useNavigate();
   const { settings } = useShopSettings();
-  const { session, staff, signOut, can, authRequired, role } = useAuth();
+  const { session, staff, signOut, can, role } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -57,10 +58,8 @@ const Settings = () => {
     await signOut();
   };
 
-  // Rows this role cannot open are removed rather than shown and refused. With
-  // auth not configured there is no role to test and everything shows.
   const allowed = (items) => items.filter(
-    (item) => !item.capability || !authRequired || !role || can(item.capability),
+    (item) => !item.capability || (role && can(item.capability)),
   );
   const manageRows = allowed(MANAGE);
   const configureRows = allowed(CONFIGURE);

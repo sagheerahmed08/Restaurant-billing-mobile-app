@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { queryClient } from '@/lib/queryClient';
 import { can, isLimited, levelFor } from '@/lib/permissions';
@@ -7,91 +7,266 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
+const USER_CACHE_KEYS = [
+  'digibill_notifications',
+  'digibill_notifications_muted',
+  'digibill_printer_settings',
+  'digibill_shop_settings',
+  'digibill_pos_pin_enabled',
+];
+
+const clearLocalAppState = () => {
+  try {
+    USER_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [session, setSession] = useState(null);
   const [staff, setStaff] = useState(null);
+  const [staffError, setStaffError] = useState('');
   const [loading, setLoading] = useState(true);
-  // Until supabase_auth_migration.sql runs there is no staff table and RLS is
-  // still open, so the app has to keep working without anyone signed in.
-  const [authRequired, setAuthRequired] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState('');
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [aal, setAal] = useState('aal1');
+  const [posLocked, setPosLocked] = useState(false);
+
+  const intentionalSignOutRef = useRef(false);
+
+  const refreshAal = useCallback(async () => {
+    try {
+      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (data?.currentLevel) {
+        setAal(data.currentLevel);
+      }
+    } catch {
+      setAal('aal1');
+    }
+  }, []);
 
   const loadStaff = useCallback(async (userId) => {
     if (!userId) {
       setStaff(null);
-      return;
+      setStaffError('');
+      return null;
     }
-    const { data, error } = await supabase.from('staff').select('*').eq('id', userId).maybeSingle();
+    setStaffError('');
+    const { data, error } = await supabase
+      .from('staff')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
     if (error) {
       setStaff(null);
-      return;
+      setStaffError(error.message || 'Can’t reach the server — retry.');
+      return null;
     }
     setStaff(data);
+    return data;
+  }, []);
+
+  const performSignOut = useCallback(async (notice = '') => {
+    intentionalSignOutRef.current = true;
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      queryClient.clear();
+      clearLocalAppState();
+      setSession(null);
+      setStaff(null);
+      setStaffError('');
+      setPasswordRecovery(false);
+      setPosLocked(false);
+      setAal('aal1');
+      if (notice) setSessionNotice(notice);
+      setTimeout(() => {
+        intentionalSignOutRef.current = false;
+      }, 500);
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
 
     const init = async () => {
-      const { data: { session: current } } = await supabase.auth.getSession();
-      if (!active) return;
-      setSession(current);
-
-      // Probing the staff table tells us whether the auth migration has run.
-      const { error } = await supabase.from('staff').select('id').limit(1);
-      const tableExists = !error || !/does not exist|schema cache/i.test(error.message || '');
-      if (active) setAuthRequired(tableExists);
-
-      if (current?.user) await loadStaff(current.user.id);
-      if (active) setLoading(false);
+      try {
+        const { data: { session: current }, error } = await supabase.auth.getSession();
+        if (!active) return;
+        if (error) {
+          setSession(null);
+          setStaff(null);
+          setLoading(false);
+          return;
+        }
+        setSession(current);
+        if (current?.user) {
+          await Promise.all([loadStaff(current.user.id), refreshAal()]);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     };
 
     init();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, next) => {
+      if (!active) return;
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true);
+      }
+
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear();
+        clearLocalAppState();
+        setSession(null);
+        setStaff(null);
+        setStaffError('');
+        setPasswordRecovery(false);
+        setPosLocked(false);
+        setAal('aal1');
+        if (!intentionalSignOutRef.current) {
+          setSessionNotice('Your session ended, please sign in again.');
+        }
+        return;
+      }
+
+      if (event === 'TOKEN_REFRESHED' && !next) {
+        await performSignOut('Your session ended, please sign in again.');
+        return;
+      }
+
       setSession(next);
-      loadStaff(next?.user?.id);
+      if (next?.user) {
+        if (event === 'SIGNED_IN') {
+          setSessionNotice('');
+        }
+        const loaded = await loadStaff(next.user.id);
+        await refreshAal();
+        if (event === 'TOKEN_REFRESHED' && loaded && !loaded.is_active) {
+          await performSignOut('Your account was deactivated — contact the owner.');
+        }
+      } else {
+        setStaff(null);
+        setAal('aal1');
+      }
     });
 
     return () => {
       active = false;
       listener?.subscription?.unsubscribe();
     };
-  }, [loadStaff]);
+  }, [loadStaff, performSignOut, refreshAal]);
+
+  // Realtime listener: if staff.is_active becomes false while signed in, sign out immediately.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return undefined;
+
+    const channel = supabase
+      .channel(`staff-status-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'staff', filter: `id=eq.${userId}` },
+        (payload) => {
+          if (payload.eventType === 'DELETE' || payload.new?.is_active === false) {
+            performSignOut('Your account was deactivated — contact the owner.');
+            return;
+          }
+          if (payload.new) {
+            setStaff(payload.new);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id, performSignOut]);
 
   const signIn = useCallback(async (email, password) => {
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setSessionNotice('');
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (!error && data?.user) {
+      supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_in' }).then(() => {});
+    }
     return error;
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
-    queryClient.clear();
-    setStaff(null);
-  }, []);
+    if (session?.user?.id) {
+      await supabase.rpc('log_audit_event', { p_event_type: 'auth.signed_out' }).catch(() => {});
+    }
+    await performSignOut('');
+  }, [performSignOut, session?.user?.id]);
 
-  const role = staff?.role || null;
+  const retryStaffLoad = useCallback(async () => {
+    if (!session?.user?.id) return;
+    await loadStaff(session.user.id);
+  }, [loadStaff, session?.user?.id]);
+
+  const completePasswordReset = useCallback(async () => {
+    await supabase.rpc('clear_must_change_password').catch(() => {});
+    setPasswordRecovery(false);
+    if (session?.user?.id) {
+      await loadStaff(session.user.id);
+    }
+  }, [loadStaff, session?.user?.id]);
+
+  const isActiveStaff = Boolean(staff?.is_active && staff?.role);
+  const role = isActiveStaff ? staff.role : null;
+  const mustChangePassword = Boolean(passwordRecovery || staff?.must_change_password);
 
   const value = useMemo(() => ({
     session,
     user: session?.user || null,
     staff,
+    staffError,
+    isActiveStaff,
     role,
+    aal,
+    isAal2: aal === 'aal2',
     isOwner: role === 'owner',
     canManageSettings: role === 'owner' || role === 'manager',
-    /*
-      Ask by capability, not by role name. `can('tables.manage')` survives a
-      new role being added; `role === 'manager'` scattered through the
-      components is what let Manager and Cashier drift into being the same
-      thing while the Staff screen said otherwise.
-    */
     can: (capability) => can(role, capability),
     isLimited: (capability) => isLimited(role, capability),
     levelFor: (capability) => levelFor(role, capability),
     loading,
-    authRequired,
+    sessionNotice,
+    clearSessionNotice: () => setSessionNotice(''),
+    mustChangePassword,
+    completePasswordReset,
+    posLocked,
+    lockPos: () => setPosLocked(true),
+    unlockPos: () => setPosLocked(false),
+    refreshAal,
+    retryStaffLoad,
     signIn,
     signOut,
-  }), [session, staff, role, loading, authRequired, signIn, signOut]);
+  }), [
+    session,
+    staff,
+    staffError,
+    isActiveStaff,
+    role,
+    aal,
+    loading,
+    sessionNotice,
+    mustChangePassword,
+    completePasswordReset,
+    posLocked,
+    refreshAal,
+    retryStaffLoad,
+    signIn,
+    signOut,
+  ]);
 
   return (
     <AuthContext.Provider value={value}>
