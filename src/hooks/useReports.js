@@ -46,9 +46,15 @@ const fetchReportsFromDb = async (startIso, endIso) => {
   // Only settled orders count as sales — open and cancelled ones are excluded.
   let ordersQuery = supabase
     .from('orders')
-    .select('id, invoice_number, order_type, payment_method, total_amount, subtotal, discount_amount, tax_amount, closed_at')
+    .select('id, invoice_number, order_type, table_name, status, payment_method, total_amount, subtotal, discount_amount, tax_amount, created_at, closed_at, updated_at')
     .eq('status', 'paid')
     .order('closed_at', { ascending: true });
+
+  let cancelledQuery = supabase
+    .from('orders')
+    .select('id, invoice_number, order_type, table_name, status, total_amount, subtotal, discount_amount, tax_amount, created_at, closed_at')
+    .eq('status', 'cancelled')
+    .order('closed_at', { ascending: false });
 
   let itemsQuery = supabase
     .from('order_items')
@@ -61,16 +67,23 @@ const fetchReportsFromDb = async (startIso, endIso) => {
 
   if (startIso && endIso) {
     ordersQuery = ordersQuery.gte('closed_at', startIso).lte('closed_at', endIso);
+    cancelledQuery = cancelledQuery.gte('closed_at', startIso).lte('closed_at', endIso);
     itemsQuery = itemsQuery.filter('orders.closed_at', 'gte', startIso).filter('orders.closed_at', 'lte', endIso);
     customersQuery = customersQuery.gte('created_at', startIso).lte('created_at', endIso);
   }
 
-  const [ordersRes, itemsRes, customersRes] = await Promise.all([ordersQuery, itemsQuery, customersQuery]);
-  const failure = ordersRes.error || itemsRes.error || customersRes.error;
+  const [ordersRes, cancelledRes, itemsRes, customersRes] = await Promise.all([
+    ordersQuery,
+    cancelledQuery,
+    itemsQuery,
+    customersQuery,
+  ]);
+  const failure = ordersRes.error || cancelledRes.error || itemsRes.error || customersRes.error;
   if (failure) throw failure;
 
   return {
     orders: ordersRes.data || [],
+    cancelledOrders: cancelledRes.data || [],
     items: itemsRes.data || [],
     newCustomers: customersRes.count || 0,
   };
@@ -105,11 +118,22 @@ export const useReports = (filterType, customValues) => {
 
   const report = useMemo(() => {
     const orders = data?.orders || [];
+    const cancelledOrders = data?.cancelledOrders || [];
     const items = data?.items || [];
     const newCustomers = data?.newCustomers || 0;
 
     const totalSales = sum(orders, (o) => o.total_amount);
+    const totalDiscounts = sum(orders, (o) => o.discount_amount);
+    const totalTax = sum(orders, (o) => o.tax_amount);
     const totalOrders = orders.length;
+
+    const cashTotal = sum(
+      orders.filter((o) => (o.payment_method || '').toUpperCase() === 'CASH'),
+      (o) => o.total_amount
+    );
+    const digitalTotal = Math.max(0, totalSales - cashTotal);
+    const editedOrders = orders.filter((o) => Boolean(o.updated_at));
+    const cancelledTotal = sum(cancelledOrders, (o) => o.total_amount);
 
     const byType = { dine_in: { count: 0, value: 0 }, takeaway: { count: 0, value: 0 } };
     orders.forEach((order) => {
@@ -138,7 +162,15 @@ export const useReports = (filterType, customValues) => {
     });
 
     return {
+      orders,
+      cancelledOrders,
+      editedOrders,
       totalSales,
+      totalDiscounts,
+      totalTax,
+      cashTotal,
+      digitalTotal,
+      cancelledTotal,
       totalOrders,
       averageOrderValue: totalOrders > 0 ? totalSales / totalOrders : 0,
       newCustomers,

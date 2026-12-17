@@ -30,4 +30,19 @@ describe('computeOrderTotals', () => {
     expect(res.taxAmount).toBe(0);
     expect(res.totalAmount).toBe(0);
   });
+
+  it('clamps percentage discount to 100% so discount never exceeds subtotal', () => {
+    const res = computeOrderTotals(items, { discountType: 'percent', discountValue: 150, taxRate: 0.05 });
+    expect(res.discountAmount).toBe(200);
+    expect(res.taxableAmount).toBe(0);
+    expect(res.taxAmount).toBe(0);
+    expect(res.totalAmount).toBe(0);
+  });
+
+  it('avoids floating-point drift on decimal items', () => {
+    const res = computeOrderTotals([{ total_price: 10.1 }, { total_price: 20.2 }], { taxRate: 0.05 });
+    expect(res.subtotal).toBe(30.3);
+    expect(res.taxAmount).toBe(1.52);
+    expect(res.totalAmount).toBe(31.82);
+  });
 });

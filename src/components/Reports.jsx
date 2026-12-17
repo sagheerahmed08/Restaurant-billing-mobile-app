@@ -1,9 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { TrendingUp, ShoppingBag, Receipt, UserPlus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { TrendingUp, ShoppingBag, Receipt, UserPlus, Download, ShieldAlert, Banknote, Smartphone, Pencil, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useReports } from '@/hooks/useReports';
+import { buildOrdersCsv, downloadCsvFile } from '@/lib/csvExport';
+import { formatMoney } from '@/lib/format';
+import { tapLight } from '@/lib/haptics';
 import SalesChart from '@/components/reports/SalesChart';
 import BackButton from '@/components/shared/BackButton';
 import FilterPills from '@/components/shared/FilterPills';
@@ -30,13 +36,13 @@ const SummaryCard = ({ icon: Icon, label, value, sub, tone }) => (
 );
 
 // Proportional bar shared by the order-type and payment breakdowns.
-const BreakdownRow = ({ label, count, value, total, symbol, tone }) => {
+const BreakdownRow = ({ label, count, value, total, currency, tone }) => {
   const pct = total > 0 ? (value / total) * 100 : 0;
   return (
     <div>
       <div className="flex justify-between items-baseline text-sm">
         <span className="font-medium">{label}</span>
-        <span className="tabular-nums font-semibold">{symbol}{value.toFixed(2)}</span>
+        <span className="tabular-nums font-semibold">{formatMoney(value, currency)}</span>
       </div>
       <div className="flex items-center gap-2 mt-1.5">
         <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
@@ -52,28 +58,56 @@ const BreakdownRow = ({ label, count, value, total, symbol, tone }) => {
 
 const Reports = () => {
   const { settings } = useShopSettings();
+  const { can, authRequired, role } = useAuth();
+  const { toast } = useToast();
   const symbol = settings.currency.symbol;
+
+  const allow = (cap) => !authRequired || !role || can(cap);
+  const canExport = allow('reports.export');
+  const canAudit = allow('audit.view');
 
   const [range, setRange] = useState(RANGES[0]);
   const [customDate, setCustomDate] = useState(new Date().toISOString().split('T')[0]);
 
   const customValues = useMemo(() => ({ customDate }), [customDate]);
   const {
-    totalSales, totalOrders, averageOrderValue, newCustomers,
+    orders, cancelledOrders, editedOrders,
+    totalSales, totalDiscounts, totalTax, cashTotal, digitalTotal, cancelledTotal,
+    totalOrders, averageOrderValue, newCustomers,
     byType, payments, topItems, series, loading, error, refetch,
   } = useReports(range.type, customValues);
 
   const typeTotal = byType.dine_in.value + byType.takeaway.value;
   const paymentTotal = payments.reduce((sum, p) => sum + p.value, 0);
 
+  const handleExportCsv = () => {
+    tapLight();
+    const allRows = [...orders, ...cancelledOrders];
+    if (allRows.length === 0) {
+      toast({ title: 'Nothing to export', description: 'No settled or cancelled bills in this date range.' });
+      return;
+    }
+    const stamp = range.type === 'customDate' ? customDate : range.type;
+    const csv = buildOrdersCsv(allRows);
+    downloadCsvFile(csv, `digibill-sales-${stamp}.csv`);
+    toast({ title: 'Report exported', description: `${allRows.length} bill${allRows.length === 1 ? '' : 's'} saved to CSV.` });
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <BackButton fallback="/" label="Back" />
-        <div>
-          <h1 className="text-[26px] font-bold tracking-tight">Reports</h1>
-          <p className="text-sm text-muted-foreground">{range.label} · settled orders only</p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <BackButton fallback="/" label="Back" />
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-bold tracking-tight">Reports</h1>
+            <p className="text-sm text-muted-foreground truncate">{range.label} · settled orders only</p>
+          </div>
         </div>
+        {canExport && !loading && !error && (
+          <Button variant="outline" size="sm" onClick={handleExportCsv} className="shrink-0">
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
+        )}
       </div>
 
       <FilterPills
@@ -117,7 +151,7 @@ const Reports = () => {
           <div className="grid grid-cols-2 gap-3">
             <SummaryCard
               icon={TrendingUp} label="Total Sales" tone="bg-emerald-500/10 text-emerald-600"
-              value={`${symbol}${totalSales.toFixed(2)}`}
+              value={formatMoney(totalSales, settings.currency)}
               sub={`${range.label}`}
             />
             <SummaryCard
@@ -127,7 +161,7 @@ const Reports = () => {
             />
             <SummaryCard
               icon={Receipt} label="Average Order" tone="bg-violet-500/10 text-violet-600"
-              value={`${symbol}${averageOrderValue.toFixed(2)}`}
+              value={formatMoney(averageOrderValue, settings.currency)}
               sub="per settled order"
             />
             <SummaryCard
@@ -137,7 +171,7 @@ const Reports = () => {
             />
           </div>
 
-          {totalOrders === 0 ? (
+          {totalOrders === 0 && (!canAudit || cancelledOrders.length === 0) ? (
             <div className="rounded-2xl bg-card border border-border p-10 text-center">
               <Receipt className="w-10 h-10 mx-auto text-primary/50 mb-3" />
               <p className="font-semibold">No sales in this period</p>
@@ -145,53 +179,154 @@ const Reports = () => {
             </div>
           ) : (
             <>
-              <SalesChart series={series} currencySymbol={symbol} />
+              {totalOrders > 0 && (
+                <>
+                  <SalesChart series={series} currencySymbol={symbol} />
 
-              <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
-                <h2 className="text-base font-bold">Sales Breakdown</h2>
-                <BreakdownRow
-                  label="Dine In" tone="bg-blue-500"
-                  count={byType.dine_in.count} value={byType.dine_in.value}
-                  total={typeTotal} symbol={symbol}
-                />
-                <BreakdownRow
-                  label="Take Away" tone="bg-amber-500"
-                  count={byType.takeaway.count} value={byType.takeaway.value}
-                  total={typeTotal} symbol={symbol}
-                />
-              </div>
+                  <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
+                    <h2 className="text-base font-bold">Sales Breakdown</h2>
+                    <BreakdownRow
+                      label="Dine In" tone="bg-blue-500"
+                      count={byType.dine_in.count} value={byType.dine_in.value}
+                      total={typeTotal} currency={settings.currency}
+                    />
+                    <BreakdownRow
+                      label="Take Away" tone="bg-amber-500"
+                      count={byType.takeaway.count} value={byType.takeaway.value}
+                      total={typeTotal} currency={settings.currency}
+                    />
+                  </div>
 
-              <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
-                <h2 className="text-base font-bold">Payment Breakdown</h2>
-                {payments.map((payment) => (
-                  <BreakdownRow
-                    key={payment.label} label={payment.label} tone="bg-primary"
-                    count={payment.count} value={payment.value}
-                    total={paymentTotal} symbol={symbol}
-                  />
-                ))}
-              </div>
+                  <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
+                    <h2 className="text-base font-bold">Payment Breakdown</h2>
+                    {payments.map((payment) => (
+                      <BreakdownRow
+                        key={payment.label} label={payment.label} tone="bg-primary"
+                        count={payment.count} value={payment.value}
+                        total={paymentTotal} currency={settings.currency}
+                      />
+                    ))}
+                  </div>
 
-              <div className="rounded-2xl bg-card border border-border p-4">
-                <h2 className="text-base font-bold mb-3">Top Selling Items</h2>
-                <div className="space-y-3">
-                  {topItems.slice(0, 10).map((item, index) => (
-                    <div key={`${item.name}-${item.variant || ''}`} className="flex items-center gap-3">
-                      <span className="w-6 h-6 shrink-0 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold truncate">
-                          {item.name}
-                          {item.variant && <span className="text-muted-foreground font-normal"> · {item.variant}</span>}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{item.quantity} sold</p>
-                      </div>
-                      <span className="text-sm font-bold tabular-nums">{symbol}{item.value.toFixed(2)}</span>
+                  <div className="rounded-2xl bg-card border border-border p-4">
+                    <h2 className="text-base font-bold mb-3">Top Selling Items</h2>
+                    <div className="space-y-3">
+                      {topItems.slice(0, 10).map((item, index) => (
+                        <div key={`${item.name}-${item.variant || ''}`} className="flex items-center gap-3">
+                          <span className="w-6 h-6 shrink-0 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">
+                            {index + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold truncate">
+                              {item.name}
+                              {item.variant && <span className="text-muted-foreground font-normal"> · {item.variant}</span>}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{item.quantity} sold</p>
+                          </div>
+                          <span className="text-sm font-bold tabular-nums">{formatMoney(item.value, settings.currency)}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                </>
+              )}
+
+              {canAudit && (
+                <section className="rounded-2xl bg-card border border-border p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-primary" />
+                      <h2 className="text-base font-bold">Register & Shift Audit</h2>
+                    </div>
+                    <span className="text-[11px] font-medium text-muted-foreground">{range.label}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 p-3">
+                      <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                        <Banknote className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        Cash in Drawer
+                      </p>
+                      <p className="text-lg font-bold tabular-nums mt-1">{formatMoney(cashTotal, settings.currency)}</p>
+                    </div>
+                    <div className="rounded-xl bg-blue-500/8 border border-blue-500/20 p-3">
+                      <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                        <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        UPI & Card
+                      </p>
+                      <p className="text-lg font-bold tabular-nums mt-1">{formatMoney(digitalTotal, settings.currency)}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-muted/50 px-3 py-2 flex items-center justify-between">
+                      <span className="text-muted-foreground">Discounts given</span>
+                      <span className="font-semibold tabular-nums">{formatMoney(totalDiscounts, settings.currency)}</span>
+                    </div>
+                    <div className="rounded-xl bg-muted/50 px-3 py-2 flex items-center justify-between">
+                      <span className="text-muted-foreground">Tax collected</span>
+                      <span className="font-semibold tabular-nums">{formatMoney(totalTax, settings.currency)}</span>
+                    </div>
+                  </div>
+
+                  {(editedOrders.length > 0 || cancelledOrders.length > 0) ? (
+                    <div className="space-y-2.5 pt-1">
+                      {editedOrders.length > 0 && (
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
+                          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                            <Pencil className="w-3.5 h-3.5" />
+                            {editedOrders.length} Edited Settled Invoice{editedOrders.length === 1 ? '' : 's'}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {editedOrders.slice(0, 6).map((o) => (
+                              <Link
+                                key={o.id}
+                                to={`/orders/invoice/${encodeURIComponent(o.invoice_number)}`}
+                                className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background/80 border border-border hover:border-primary"
+                              >
+                                {o.invoice_number} · {formatMoney(o.total_amount, settings.currency)}
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {cancelledOrders.length > 0 && (
+                        <div className="rounded-xl border border-destructive/25 bg-destructive/5 p-3 space-y-1.5">
+                          <p className="text-xs font-semibold text-destructive flex items-center gap-1.5">
+                            <Ban className="w-3.5 h-3.5" />
+                            {cancelledOrders.length} Closed Without Charge ({formatMoney(cancelledTotal, settings.currency)})
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {cancelledOrders.slice(0, 6).map((o) => (
+                              o.invoice_number ? (
+                                <Link
+                                  key={o.id}
+                                  to={`/orders/invoice/${encodeURIComponent(o.invoice_number)}`}
+                                  className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background/80 border border-border hover:border-primary"
+                                >
+                                  {o.invoice_number}
+                                </Link>
+                              ) : (
+                                <span
+                                  key={o.id}
+                                  className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background/80 border border-border"
+                                >
+                                  {o.table_name || `Order ${o.id.slice(0, 6)}`}
+                                </span>
+                              )
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No edited settled invoices or cancelled orders in this period.
+                    </p>
+                  )}
+                </section>
+              )}
             </>
           )}
         </>
