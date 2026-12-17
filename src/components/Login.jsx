@@ -158,11 +158,11 @@ const Login = () => {
           initial={errorNonce === 0 ? { opacity: 0, y: 14 } : false}
           animate={error ? { opacity: 1, y: 0, x: [0, -6, 6, -4, 4, 0] } : { opacity: 1, y: 0, x: 0 }}
           transition={{ duration: error ? 0.34 : 0.32, delay: errorNonce === 0 ? 0.12 : 0 }}
-          className="glass-sheen rounded-3xl p-6 space-y-4 border border-[#FFF4E5]/22 bg-[#0C101B]/52 backdrop-blur-2xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.72)]"
-          style={{ WebkitBackdropFilter: 'blur(26px) saturate(165%)' }}
+          className="glass-sheen rounded-3xl p-6 space-y-4 border border-[#FFF4E5]/25 bg-[#0C101B]/12 backdrop-blur-md shadow-[0_20px_50px_-15px_rgba(0,0,0,0.55)]"
+          style={{ WebkitBackdropFilter: 'blur(10px) saturate(135%)' }}
         >
           <div>
-            <Label htmlFor="email" className="text-sm font-medium text-[#F8F5F0]/90">
+            <Label htmlFor="email" className="text-sm font-medium text-[#F8F5F0] drop-shadow-sm">
               Email
             </Label>
             <input
@@ -171,13 +171,13 @@ const Login = () => {
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 flex h-12 w-full rounded-xl border border-[#FFF4E5]/20 bg-white/[0.08] px-3.5 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:border-[#F5A65B]/70"
+              className="mt-1.5 flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/25 backdrop-blur-sm px-3.5 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:border-[#F5A65B]/70"
               placeholder="you@restaurant.com"
             />
           </div>
 
           <div>
-            <Label htmlFor="password" className="text-sm font-medium text-[#F8F5F0]/90">
+            <Label htmlFor="password" className="text-sm font-medium text-[#F8F5F0] drop-shadow-sm">
               Password
             </Label>
             <div className="relative mt-1.5">
@@ -187,7 +187,7 @@ const Login = () => {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="flex h-12 w-full rounded-xl border border-[#FFF4E5]/20 bg-white/[0.08] pl-3.5 pr-12 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:border-[#F5A65B]/70"
+                className="flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/25 backdrop-blur-sm pl-3.5 pr-12 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:border-[#F5A65B]/70"
                 placeholder="Enter password"
               />
               <motion.button
