@@ -1,14 +1,17 @@
-
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { UtensilsCrossed } from 'lucide-react';
+import { UtensilsCrossed, AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
+import { Button } from '@/components/ui/button';
 import Layout from '@/components/Layout';
 import Login from '@/components/Login';
+import AuthCallback from '@/components/auth/AuthCallback';
+import ResetPassword from '@/components/auth/ResetPassword';
+import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
 import { capabilityForPath } from '@/lib/permissions';
@@ -25,6 +28,7 @@ const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSe
 const PaymentMethodSettings = lazy(() => import('@/components/settings/PaymentMethodSettings'));
 const StaffSettings = lazy(() => import('@/components/settings/StaffSettings'));
 const PrinterSettings = lazy(() => import('@/components/settings/PrinterSettings'));
+const AccountSettings = lazy(() => import('@/components/settings/AccountSettings'));
 const Customers = lazy(() => import('@/components/Customers'));
 const CustomerDetail = lazy(() => import('@/components/CustomerDetail'));
 const OrderDetail = lazy(() => import('@/components/OrderDetail'));
@@ -44,11 +48,8 @@ const RouteSkeleton = () => (
   </div>
 );
 
-// The Android WebView has no server to fall back to index.html, so routes live in the hash there.
 const isNative = Capacitor.isNativePlatform();
 const Router = isNative ? HashRouter : BrowserRouter;
-// Web is served under the Vite base path on GitHub Pages, so BrowserRouter needs
-// that as its basename or none of the routes match the deployed URL.
 const routerProps = isNative ? {} : { basename: import.meta.env.BASE_URL };
 
 const ThemeWrapper = ({ children }) => {
@@ -66,11 +67,30 @@ const ThemeWrapper = ({ children }) => {
   return <>{children}</>;
 };
 
-// The login wall only engages once supabase_auth_migration.sql has created the
-// staff table. Before that RLS is still open and the app runs anonymously, so
-// gating here would lock the user out of a database that never asked for auth.
+const FullscreenNotice = ({ title, description, actions }) => (
+  <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
+    <div className="w-full max-w-sm rounded-3xl p-6 border border-[#FFF4E5]/20 bg-[#141A29] text-center space-y-4 shadow-2xl">
+      <div className="w-12 h-12 rounded-2xl bg-[#F5A65B]/15 text-[#F5A65B] flex items-center justify-center mx-auto">
+        <AlertTriangle className="w-6 h-6" />
+      </div>
+      <h1 className="text-lg font-semibold">{title}</h1>
+      <p className="text-sm text-[#F8F5F0]/80">{description}</p>
+      <div className="flex flex-col gap-2 pt-1">{actions}</div>
+    </div>
+  </div>
+);
+
 const RequireStaff = ({ children }) => {
-  const { loading, authRequired, session } = useAuth();
+  const {
+    loading,
+    session,
+    staffError,
+    isActiveStaff,
+    mustChangePassword,
+    posLocked,
+    retryStaffLoad,
+    signOut,
+  } = useAuth();
   const baseUrl = import.meta.env.BASE_URL || './';
 
   if (loading) {
@@ -78,10 +98,10 @@ const RequireStaff = ({ children }) => {
       <div
         className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center bg-[#0C101B] text-[#F8F5F0]"
         aria-busy="true"
-        aria-label="Loading Digibill"
+        aria-label="Loading Digitize"
       >
         <img
-          src={`${baseUrl}login-bg-poster.jpg`}
+          src={`${baseUrl}login-bg-portrait-poster.jpg`}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover opacity-80"
@@ -112,9 +132,9 @@ const RequireStaff = ({ children }) => {
     );
   }
 
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      {authRequired && !session ? (
+  if (!session) {
+    return (
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key="auth-login"
           initial={{ opacity: 0 }}
@@ -124,41 +144,75 @@ const RequireStaff = ({ children }) => {
         >
           <Login />
         </motion.div>
-      ) : (
-        <motion.div
-          key="auth-app"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </AnimatePresence>
+    );
+  }
+
+  if (staffError) {
+    return (
+      <FullscreenNotice
+        title="Can't reach the server"
+        description="We couldn't verify your staff account right now. Check your connection and try again."
+        actions={(
+          <>
+            <Button onClick={retryStaffLoad} className="w-full h-11 rounded-xl bg-[#F5A65B] text-[#0C101B] font-semibold">
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Retry
+            </Button>
+            <Button variant="outline" onClick={signOut} className="w-full h-11 rounded-xl border-white/20 text-[#F8F5F0]">
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign out
+            </Button>
+          </>
+        )}
+      />
+    );
+  }
+
+  if (!isActiveStaff) {
+    return (
+      <FullscreenNotice
+        title="Your account isn't active"
+        description="Your account isn't active — contact the owner to activate your staff access."
+        actions={(
+          <Button onClick={signOut} className="w-full h-11 rounded-xl bg-[#F5A65B] text-[#0C101B] font-semibold">
+            <LogOut className="w-4 h-4 mr-2" />
+            Sign out
+          </Button>
+        )}
+      />
+    );
+  }
+
+  if (mustChangePassword) {
+    return <ResetPassword />;
+  }
+
+  if (posLocked) {
+    return <PinLockScreen />;
+  }
+
+  return (
+    <motion.div
+      key="auth-app"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
+    >
+      {children}
+    </motion.div>
   );
 };
 
-/*
-  Refuses a route the signed-in role may not open, rather than rendering the
-  page and hoping every control inside it remembered to check. Typing the URL
-  is as much a way in as tapping a nav item, so the guard sits on the route.
-
-  Without auth configured there is no role to test, and the app runs open --
-  the Users & Staff screen already says so.
-*/
 const RequireCapability = ({ children }) => {
   const { pathname } = useLocation();
-  const { can, authRequired, role } = useAuth();
+  const { can, role } = useAuth();
   const capability = capabilityForPath(pathname);
-  if (!authRequired || !role || !capability || can(capability)) return children;
+  if (!role) return <AccessRestricted />;
+  if (!capability || can(capability)) return children;
   return <AccessRestricted />;
 };
 
-// AuthProvider sits above ShopSettingsProvider so that settings can refetch
-// once a session exists. Under the locked-down RLS the first anonymous read
-// returns nothing, and without the refetch the app would keep showing default
-// shop details until a manual reload.
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -167,35 +221,44 @@ function App() {
       <AuthProvider>
         <ShopSettingsProvider>
           <ThemeWrapper>
-          <RequireStaff>
           <AndroidBackHandler />
-          <Layout>
-            <RequireCapability>
-            <Suspense fallback={<RouteSkeleton />}>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/tables" element={<Tables />} />
-              <Route path="/tables/:tableId" element={<TableOrder />} />
-              <Route path="/menu" element={<Menu />} />
-              <Route path="/takeaway" element={<Takeaway />} />
-              <Route path="/takeaway/new" element={<TakeawayOrder />} />
-              <Route path="/orders" element={<Orders />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/settings/restaurant" element={<RestaurantSettings />} />
-              <Route path="/settings/appearance" element={<AppearanceSettings />} />
-              <Route path="/settings/payments" element={<PaymentMethodSettings />} />
-              <Route path="/settings/staff" element={<StaffSettings />} />
-              <Route path="/settings/printer" element={<PrinterSettings />} />
-              <Route path="/customers" element={<Customers />} />
-              <Route path="/customers/:customerId" element={<CustomerDetail />} />
-              <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            </Suspense>
-            </RequireCapability>
-          </Layout>
-          </RequireStaff>
+          <Routes>
+            <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route
+              path="/*"
+              element={(
+                <RequireStaff>
+                  <Layout>
+                    <RequireCapability>
+                      <Suspense fallback={<RouteSkeleton />}>
+                        <Routes>
+                          <Route path="/" element={<Dashboard />} />
+                          <Route path="/tables" element={<Tables />} />
+                          <Route path="/tables/:tableId" element={<TableOrder />} />
+                          <Route path="/menu" element={<Menu />} />
+                          <Route path="/takeaway" element={<Takeaway />} />
+                          <Route path="/takeaway/new" element={<TakeawayOrder />} />
+                          <Route path="/orders" element={<Orders />} />
+                          <Route path="/settings" element={<Settings />} />
+                          <Route path="/settings/account" element={<AccountSettings />} />
+                          <Route path="/settings/restaurant" element={<RestaurantSettings />} />
+                          <Route path="/settings/appearance" element={<AppearanceSettings />} />
+                          <Route path="/settings/payments" element={<PaymentMethodSettings />} />
+                          <Route path="/settings/staff" element={<StaffSettings />} />
+                          <Route path="/settings/printer" element={<PrinterSettings />} />
+                          <Route path="/customers" element={<Customers />} />
+                          <Route path="/customers/:customerId" element={<CustomerDetail />} />
+                          <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
+                          <Route path="/reports" element={<Reports />} />
+                          <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                      </Suspense>
+                    </RequireCapability>
+                  </Layout>
+                </RequireStaff>
+              )}
+            />
+          </Routes>
           <Toaster />
           </ThemeWrapper>
         </ShopSettingsProvider>

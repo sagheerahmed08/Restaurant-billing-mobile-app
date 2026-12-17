@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Your Digitize sign-in code</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F4F1EC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your sign-in code is {{ .Token }}. It expires in 10 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F1EC;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+        <!-- Header -->
+        <tr>
+          <td style="background-color:#0C101B;border-radius:16px 16px 0 0;padding:28px 32px;" align="left">
+            <span style="display:inline-block;width:36px;height:36px;line-height:36px;text-align:center;border-radius:10px;background-color:#F5A65B;color:#0C101B;font-weight:700;font-size:18px;vertical-align:middle;">D</span>
+            <span style="color:#F8F5F0;font-size:18px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;padding-left:10px;">Digitize</span>
+          </td>
+        </tr>
+        <!-- Body -->
+        <tr>
+          <td style="background-color:#FFFFFF;padding:32px;border-radius:0 0 16px 16px;">
+            <h1 style="margin:0 0 12px 0;font-size:22px;line-height:1.3;color:#0C101B;font-weight:600;">Your sign-in code</h1>
+            <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#3A3F4B;">Enter this code in the Digitize app to sign in as <strong style="color:#0C101B;">{{ .Email }}</strong>.</p>
+
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td align="center" style="background-color:#FFF6EC;border:1px solid #F5D3AE;border-radius:12px;padding:20px 12px;">
+                  <span style="font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:34px;letter-spacing:10px;font-weight:700;color:#0C101B;">{{ .Token }}</span>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:20px 0 0 0;font-size:14px;line-height:1.6;color:#3A3F4B;">The code expires in <strong>10 minutes</strong> and works once.</p>
+
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:28px;">
+              <tr>
+                <td style="border-top:1px solid #ECE7E0;padding-top:20px;font-size:13px;line-height:1.6;color:#6B7080;">
+                  <strong style="color:#3A3F4B;">Didn't ask for this?</strong> You can ignore this email; nobody can sign in without the code. Never share this code. Digitize staff will never ask you for it.
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <!-- Footer -->
+        <tr>
+          <td align="center" style="padding:20px 16px 0 16px;font-size:12px;line-height:1.6;color:#8A8F9C;">
+            Sent by Digitize, restaurant billing &amp; POS.<br>
+            This is an automated security email, so replies aren't monitored.
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
