@@ -5,8 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const QuickActions = () => {
   const navigate = useNavigate();
-  const { can, authRequired, role } = useAuth();
-  const allowed = (capability) => !capability || !authRequired || !role || can(capability);
+  const { can, role } = useAuth();
+  const allowed = (capability) => !capability || Boolean(role && can(capability));
 
   const actions = [
     {

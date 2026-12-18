@@ -44,8 +44,8 @@ const MetricsGrid = ({
 }) => {
   const occupancyRate = totalTables > 0 ? Math.round((occupiedCount / totalTables) * 100) : 0;
   const RevenueIcon = currencyIcon(currency);
-  const { can, authRequired, role } = useAuth();
-  const canOpen = (capability) => !authRequired || !role || can(capability);
+  const { can, role } = useAuth();
+  const canOpen = (capability) => Boolean(role && can(capability));
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

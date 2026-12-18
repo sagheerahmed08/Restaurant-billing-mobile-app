@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
 
@@ -90,7 +90,6 @@ const fetchReportsFromDb = async (startIso, endIso) => {
 };
 
 export const useReports = (filterType, customValues) => {
-  const queryClient = useQueryClient();
   const { startDate, endDate } = useMemo(
     () => getStartAndEndDatesForFilter(filterType, customValues),
     [filterType, customValues]
@@ -103,16 +102,6 @@ export const useReports = (filterType, customValues) => {
     queryKey: ['reports', filterType, startIso, endIso],
     queryFn: () => fetchReportsFromDb(startIso, endIso),
   });
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('reports_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['reports'] });
-      })
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-  }, [queryClient]);
 
   const fetchReports = useCallback(() => refetch(), [refetch]);
 

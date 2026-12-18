@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { LayoutDashboard, LayoutGrid, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { usePosRealtimeSync } from '@/hooks/usePosRealtimeSync';
 
 // `capability` omitted means every signed-in staff member gets the tab.
 const NAV_ITEMS = [
@@ -15,13 +16,13 @@ const NAV_ITEMS = [
 
 const Layout = ({ children }) => {
   const location = useLocation();
-  const { can, authRequired, role } = useAuth();
+  const { can, role } = useAuth();
+  usePosRealtimeSync();
 
   // A tab that leads straight to "Access Restricted" is worse than no tab, so
-  // the row is built from what this role can actually open. With auth not yet
-  // configured there is no role to test and everything shows, as before.
+  // the row is built from what this role can actually open.
   const navItems = NAV_ITEMS.filter(
-    (item) => !item.capability || !authRequired || !role || can(item.capability),
+    (item) => !item.capability || (role && can(item.capability)),
   );
 
   const isActive = (path) => {

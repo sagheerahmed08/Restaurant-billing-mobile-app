@@ -18,8 +18,8 @@ const THEMES = [
 
 const AppearanceSettings = () => {
   const { settings, updateSetting } = useShopSettings();
-  const { authRequired, can } = useAuth();
-  const canEditShopTheme = !authRequired || can('settings.shop');
+  const { can } = useAuth();
+  const canEditShopTheme = can('settings.shop');
   const { toast } = useToast();
 
   const toggleDarkMode = () => {

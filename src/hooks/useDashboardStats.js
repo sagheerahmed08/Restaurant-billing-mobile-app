@@ -1,5 +1,5 @@
-import { useEffect, useCallback, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
 const DASHBOARD_STATS_KEY = ['dashboardStats'];
@@ -43,22 +43,10 @@ const fetchDashboardStatsFromDb = async () => {
 };
 
 export const useDashboardStats = () => {
-  const queryClient = useQueryClient();
-
   const { data, isLoading: loading, error: queryError, refetch } = useQuery({
     queryKey: DASHBOARD_STATS_KEY,
     queryFn: fetchDashboardStatsFromDb,
   });
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('dashboard_stats_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        queryClient.invalidateQueries({ queryKey: DASHBOARD_STATS_KEY });
-      })
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-  }, [queryClient]);
 
   const fetchStats = useCallback(() => refetch(), [refetch]);
 

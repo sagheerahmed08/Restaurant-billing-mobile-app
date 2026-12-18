@@ -25,7 +25,7 @@ const OrderDetail = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
-  const { can } = useAuth();
+  const { can, isOwner, isAal2 } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
   const invoiceRef = useRef();
@@ -104,13 +104,28 @@ const OrderDetail = () => {
   */
   const handleDelete = async () => {
     setDeleting(true);
+    try {
+      await Promise.resolve(
+        supabase.rpc('log_audit_event', {
+          p_event_type: 'invoice.deleted',
+          p_target_id: order.id,
+          p_metadata: {
+            invoice_number: order.invoice_number,
+            total_amount: order.total_amount,
+            status: order.status,
+          },
+        })
+      ).catch(() => {});
+    } catch {
+      // Never block deletion on audit RPC fallback
+    }
     const { error } = await supabase.from('orders').delete().eq('id', order.id);
     setDeleting(false);
     if (error) {
       toast({
         title: 'Could not delete',
         description: error.message.includes('policy')
-          ? 'Only an owner can delete a settled invoice.'
+          ? 'Only an owner with 2FA (AAL2) can delete a settled invoice.'
           : error.message,
         variant: 'destructive',
       });
@@ -159,18 +174,43 @@ const OrderDetail = () => {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {can('invoice.edit') && (
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setIsEditing(true)} aria-label="Edit invoice">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 rounded-xl"
+              onClick={() => {
+                if (!isAal2) {
+                  toast({
+                    title: 'Two-factor verification required',
+                    description: 'Verify TOTP 2FA in Settings → My Account before editing a settled invoice.',
+                    variant: 'destructive',
+                  });
+                  return;
+                }
+                setIsEditing(true);
+              }}
+              aria-label="Edit invoice"
+            >
               <Pencil className="w-4 h-4" />
             </Button>
           )}
-          {/* Owners only. The database enforces this too for settled invoices,
-              but a button that is going to be refused shouldn't be offered. */}
-          {can('invoice.void') && (
+          {/* Hard deletes of settled/cancelled records are restricted to owners with AAL2 in Postgres RLS. */}
+          {isOwner && (
             <Button
               variant="outline"
               size="icon"
               className="h-10 w-10 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => {
+                if (!isAal2) {
+                  toast({
+                    title: 'Two-factor verification required',
+                    description: 'Verify TOTP 2FA in Settings → My Account before deleting an invoice.',
+                    variant: 'destructive',
+                  });
+                  return;
+                }
+                setConfirmDelete(true);
+              }}
               aria-label="Delete invoice"
             >
               <Trash2 className="w-4 h-4" />

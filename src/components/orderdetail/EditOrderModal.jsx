@@ -81,6 +81,7 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
       discountValue: parseFloat(discountValue) || 0,
       taxRate: settings.taxRate,
       items,
+      previousAmountReceived: order.amount_received,
     });
     setIsSaving(false);
     if (updated) {

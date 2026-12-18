@@ -51,7 +51,10 @@ const RouteSkeleton = () => (
 
 const isNative = Capacitor.isNativePlatform();
 const Router = isNative ? HashRouter : BrowserRouter;
-const routerProps = isNative ? {} : { basename: import.meta.env.BASE_URL };
+const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
+const routerProps = isNative
+  ? { future: routerFuture }
+  : { basename: import.meta.env.BASE_URL, future: routerFuture };
 
 const ThemeWrapper = ({ children }) => {
   const { settings } = useShopSettings();

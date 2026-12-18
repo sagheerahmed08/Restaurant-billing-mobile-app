@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
@@ -57,16 +57,6 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
     queryKey: TAKEAWAY_QUEUE_KEY,
     queryFn: fetchTakeawayFromDb,
   });
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('takeaway-orders')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        queryClient.invalidateQueries({ queryKey: TAKEAWAY_QUEUE_KEY });
-      })
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-  }, [queryClient]);
 
   const fetchOrders = useCallback(() => refetch(), [refetch]);
 

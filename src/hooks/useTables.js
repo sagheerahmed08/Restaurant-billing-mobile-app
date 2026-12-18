@@ -42,19 +42,6 @@ export const useTables = () => {
 
   const fetchTables = useCallback(() => refetch(), [refetch]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel('tables_realtime_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_tables' }, () => {
-        queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        queryClient.invalidateQueries({ queryKey: TABLES_QUERY_KEY });
-      })
-      .subscribe();
-    return () => supabase.removeChannel(channel);
-  }, [queryClient]);
-
   const addTable = async (name, capacity = 4) => {
     const { error: insertError } = await supabase.from('restaurant_tables').insert({ name: name.trim(), capacity });
     if (insertError) {

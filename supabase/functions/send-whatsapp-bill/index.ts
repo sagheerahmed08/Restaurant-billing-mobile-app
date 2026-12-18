@@ -11,6 +11,7 @@
 // with the Supabase CLI: `supabase functions deploy send-whatsapp-bill`.
 
 import { serve } from 'https://deno.land/std@0.203.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,6 +30,37 @@ serve(async (req) => {
   }
 
   try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse({ error: 'Server auth configuration missing' }, 500);
+    }
+
+    const authHeader = req.headers.get('Authorization') || '';
+    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) {
+      return jsonResponse({ error: 'Missing Authorization token' }, 401);
+    }
+
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: callerAuth, error: callerError } = await admin.auth.getUser(jwt);
+    if (callerError || !callerAuth?.user) {
+      return jsonResponse({ error: 'Invalid or expired session' }, 401);
+    }
+
+    const { data: callerStaff, error: staffCheckError } = await admin
+      .from('staff')
+      .select('is_active, role')
+      .eq('id', callerAuth.user.id)
+      .maybeSingle();
+
+    if (staffCheckError || !callerStaff?.is_active || !callerStaff?.role) {
+      return jsonResponse({ error: 'Active staff account required' }, 403);
+    }
+
     const {
       phone,
       customerName,
@@ -47,6 +79,11 @@ serve(async (req) => {
 
     if (!phone || !phoneNumberId) {
       return jsonResponse({ error: 'Missing phone or phoneNumberId' }, 400);
+    }
+
+    const cleanPhoneNumberId = String(phoneNumberId).trim();
+    if (!/^\d+$/.test(cleanPhoneNumberId)) {
+      return jsonResponse({ error: 'Invalid WhatsApp Phone Number ID' }, 400);
     }
 
     const accessToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN');
@@ -79,7 +116,7 @@ serve(async (req) => {
 
     const normalizedPhone = String(phone).replace(/[^\d]/g, '');
 
-    const waRes = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
+    const waRes = await fetch(`https://graph.facebook.com/v20.0/${cleanPhoneNumberId}/messages`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,

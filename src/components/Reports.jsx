@@ -58,11 +58,11 @@ const BreakdownRow = ({ label, count, value, total, currency, tone }) => {
 
 const Reports = () => {
   const { settings } = useShopSettings();
-  const { can, authRequired, role } = useAuth();
+  const { can, role } = useAuth();
   const { toast } = useToast();
   const symbol = settings.currency.symbol;
 
-  const allow = (cap) => !authRequired || !role || can(cap);
+  const allow = (cap) => Boolean(role && can(cap));
   const canExport = allow('reports.export');
   const canAudit = allow('audit.view');
 

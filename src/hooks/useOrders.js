@@ -535,6 +535,7 @@ const ORDER_DETAILS_SELECT = `
   updated_at,
   order_items (
     id,
+    menu_item_id,
     item_name,
     variant_name,
     unit_price,
@@ -592,7 +593,10 @@ export const useOrderHistory = () => {
 export const useOrderEdit = () => {
   const { toast } = useToast();
 
-  const updateSettledOrder = async (orderId, { customerName, customerPhone, tableName, paymentMethod, discountType, discountValue, taxRate, items }) => {
+  const updateSettledOrder = async (
+    orderId,
+    { customerName, customerPhone, tableName, paymentMethod, discountType, discountValue, taxRate, items, previousAmountReceived }
+  ) => {
     try {
       const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, { discountType, discountValue, taxRate });
 
@@ -601,27 +605,61 @@ export const useOrderEdit = () => {
         customerId = await upsertCustomer(customerName || 'Guest', customerPhone);
       }
 
-      const { error: deleteError } = await supabase.from('order_items').delete().eq('order_id', orderId);
-      if (deleteError) throw deleteError;
+      const reconciledReceived = paymentMethod === 'CASH' && Number(previousAmountReceived) >= totalAmount
+        ? Number(previousAmountReceived)
+        : totalAmount;
 
-      if (items.length > 0) {
-        const { error: insertError } = await supabase.from('order_items').insert(
-          items.map((item) => ({
-            order_id: orderId,
-            menu_item_id: item.menu_item_id || null,
-            item_name: item.item_name,
-            variant_name: item.variant_name || null,
-            unit_price: item.unit_price,
-            quantity: item.quantity,
-            total_price: item.total_price,
-          }))
-        );
-        if (insertError) throw insertError;
+      const serializedItems = items.map((item) => ({
+        menu_item_id: item.menu_item_id || null,
+        item_name: item.item_name,
+        variant_name: item.variant_name || null,
+        unit_price: item.unit_price,
+        quantity: item.quantity,
+        total_price: item.total_price,
+      }));
+
+      // Prefer the atomic Postgres RPC (deletes + re-inserts items, updates
+      // totals, and logs audit_log in one transaction). Fall back only if the
+      // SQL migration has not been applied on the connected project yet.
+      const { error: rpcError } = await supabase.rpc('update_settled_invoice', {
+        p_order_id: orderId,
+        p_customer_id: customerId,
+        p_customer_name: customerName || null,
+        p_customer_phone: customerPhone || null,
+        p_table_name: tableName || null,
+        p_payment_method: paymentMethod,
+        p_discount_type: discountType || null,
+        p_discount_value: discountValue || 0,
+        p_subtotal: subtotal,
+        p_discount_amount: discountAmount,
+        p_tax_amount: taxAmount,
+        p_total_amount: totalAmount,
+        p_amount_received: reconciledReceived,
+        p_items: serializedItems,
+      });
+
+      const rpcMissing = rpcError && (
+        rpcError.code === 'PGRST202'
+        || rpcError.code === '42883'
+        || /Could not find the function/i.test(rpcError.message || '')
+      );
+
+      if (rpcError && !rpcMissing) {
+        throw rpcError;
       }
 
-      const { data: updated, error: updateError } = await supabase
-        .from('orders')
-        .update({
+      if (rpcMissing) {
+        const { error: deleteError } = await supabase.from('order_items').delete().eq('order_id', orderId);
+        if (deleteError) throw deleteError;
+
+        if (serializedItems.length > 0) {
+          const { error: insertError } = await supabase.from('order_items').insert(
+            serializedItems.map((item) => ({ order_id: orderId, ...item }))
+          );
+          if (insertError) throw insertError;
+        }
+
+        const updatePayload = {
           customer_id: customerId,
           customer_name: customerName || null,
           customer_phone: customerPhone || null,
@@ -633,12 +671,36 @@ export const useOrderEdit = () => {
           tax_amount: taxAmount,
           total_amount: totalAmount,
           payment_method: paymentMethod,
+          amount_received: reconciledReceived,
           updated_at: new Date().toISOString(),
-        })
-        .eq('id', orderId)
+        };
+
+        let { error: updateError } = await supabase
+          .from('orders')
+          .update(updatePayload)
+          .eq('id', orderId);
+
+        if (updateError && isMissingColumn(updateError)) {
+          const { amount_received: _omit, ...legacy } = updatePayload;
+          ({ error: updateError } = await supabase.from('orders').update(legacy).eq('id', orderId));
+        }
+        if (updateError) throw updateError;
+
+        Promise.resolve(
+          supabase.rpc('log_audit_event', {
+            p_event_type: 'invoice.edited',
+            p_target_id: orderId,
+            p_metadata: { new_total: totalAmount, payment_method: paymentMethod },
+          })
+        ).catch(() => {});
+      }
+
+      const { data: updated, error: fetchError } = await supabase
+        .from('orders')
         .select(ORDER_DETAILS_SELECT)
+        .eq('id', orderId)
         .single();
-      if (updateError) throw updateError;
+      if (fetchError) throw fetchError;
 
       return updated;
     } catch (error) {
