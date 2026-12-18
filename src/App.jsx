@@ -14,6 +14,7 @@ import ResetPassword from '@/components/auth/ResetPassword';
 import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
+import SplashIntro from '@/components/shared/SplashIntro';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -223,6 +224,7 @@ function App() {
       <AuthProvider>
         <ShopSettingsProvider>
           <ThemeWrapper>
+          <SplashIntro />
           <AndroidBackHandler />
           <Routes>
             <Route path="/auth/callback" element={<AuthCallback />} />
