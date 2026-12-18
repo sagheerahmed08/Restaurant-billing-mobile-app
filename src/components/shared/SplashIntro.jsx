@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useAuth } from '@/contexts/AuthContext';
 
 const SPLASH_SESSION_KEY = 'digibill.splashPlayed';
 
@@ -43,30 +44,38 @@ const markSplashPlayed = () => {
  * (tablet/web) MP4 renders, preloads auth underneath, and skips cleanly on tap.
  */
 const SplashIntro = () => {
-  const [visible, setVisible] = useState(
+  const { loading: authLoading } = useAuth();
+  const [animPending, setAnimPending] = useState(
     () => !hasReducedMotion() && !alreadyPlayedInSession(),
   );
+  const [videoDone, setVideoDone] = useState(false);
   const [layout, setLayout] = useState(getInitialVariant);
   const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef(null);
 
+  // Stay visible until the opening logo animation finishes AND initial auth check settles
+  // (capped by the safety timer), so a remembered user goes Logo Screen -> Dashboard cleanly
+  // with no flash of a second loading screen or Login page.
+  const visible = animPending && (!videoDone || authLoading);
+
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!animPending) return undefined;
 
     const updateLayout = () => setLayout(getInitialVariant());
     window.addEventListener('resize', updateLayout);
 
-    // Fallback safety timer in case a browser blocks autoplay and never fires onEnded.
+    // Fallback safety timer in case a browser blocks autoplay or network stalls.
     const safetyTimer = setTimeout(() => {
       markSplashPlayed();
-      setVisible(false);
-    }, 4400);
+      setVideoDone(true);
+      setAnimPending(false);
+    }, 5000);
 
     return () => {
       window.removeEventListener('resize', updateLayout);
       clearTimeout(safetyTimer);
     };
-  }, [visible]);
+  }, [animPending]);
 
   useEffect(() => {
     if (!visible) return;
@@ -76,10 +85,19 @@ const SplashIntro = () => {
     }
   }, [layout.orientation, visible]);
 
-  const finish = () => {
+  const finish = (force = false) => {
     markSplashPlayed();
-    setVisible(false);
+    setVideoDone(true);
+    if (force || !authLoading) {
+      setAnimPending(false);
+    }
   };
+
+  useEffect(() => {
+    if (animPending && videoDone && !authLoading) {
+      setAnimPending(false);
+    }
+  }, [animPending, videoDone, authLoading]);
 
   const baseUrl = import.meta.env.BASE_URL || './';
   const posterSrc = `${baseUrl}splash-${layout.orientation}-poster.jpg`;
@@ -94,7 +112,7 @@ const SplashIntro = () => {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35, ease: 'easeOut' }}
-          onClick={finish}
+          onClick={() => finish(true)}
           role="dialog"
           aria-modal="true"
           aria-label="DigiDine opening animation"
@@ -121,8 +139,8 @@ const SplashIntro = () => {
             playsInline
             preload="auto"
             onCanPlay={() => setVideoReady(true)}
-            onEnded={finish}
-            onError={finish}
+            onEnded={() => finish(false)}
+            onError={() => finish(true)}
             className={`relative z-10 w-full h-full ${fitClass} transition-opacity duration-200 ${
               videoReady ? 'opacity-100' : 'opacity-0'
             }`}
@@ -132,7 +150,7 @@ const SplashIntro = () => {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              finish();
+              finish(true);
             }}
             aria-label="Skip opening animation"
             className="absolute z-20 right-4 top-[calc(env(safe-area-inset-top)+1rem)] min-h-[44px] px-4 rounded-full bg-[#01117A]/10 hover:bg-[#01117A]/20 active:bg-[#01117A]/25 text-[#01117A] text-xs font-semibold backdrop-blur-sm border border-[#01117A]/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#01117A]"

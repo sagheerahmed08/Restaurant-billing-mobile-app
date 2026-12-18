@@ -114,13 +114,13 @@ export const AuthProvider = ({ children }) => {
     // Safety net: never trap the user on the splash screen if storage/network locks up.
     const safetyTimer = setTimeout(() => {
       if (active) setLoading(false);
-    }, 6000);
+    }, 12000);
 
     const init = async () => {
       try {
         const { data: { session: current }, error } = await withTimeout(
           supabase.auth.getSession(),
-          5000,
+          10000,
           'Session check timed out',
         );
         if (!active) return;
@@ -134,8 +134,10 @@ export const AuthProvider = ({ children }) => {
         if (current?.user) {
           await Promise.all([loadStaff(current.user.id), refreshAal()]);
         }
-      } catch {
-        if (active) {
+      } catch (err) {
+        // Only clear session if the stored refresh token itself was rejected;
+        // transient network slowness should let onAuthStateChange finish restoring.
+        if (active && !/timed out|network|fetch/i.test(err?.message || '')) {
           setSession(null);
           setStaff(null);
         }
