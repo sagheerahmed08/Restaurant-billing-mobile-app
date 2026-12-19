@@ -5,7 +5,7 @@ import { buildReportMetrics } from '@/lib/reportAnalytics';
 import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
 
 const BASE_ORDERS_COLUMNS =
-  'id, invoice_number, order_type, table_name, status, payment_method, total_amount, subtotal, discount_amount, tax_amount, created_at, closed_at, updated_at';
+  'id, invoice_number, order_type, table_name, status, fulfillment_status, customer_name, customer_phone, payment_method, total_amount, subtotal, discount_type, discount_value, discount_amount, tax_amount, whatsapp_status, created_at, closed_at, updated_at';
 
 const isMissingColumn = (error) =>
   error?.code === '42703' || error?.code === 'PGRST204' || /does not exist/i.test(error?.message || '');
@@ -23,13 +23,13 @@ const fetchReportsFromDb = async (startIso, endIso) => {
 
   let cancelledQuery = supabase
     .from('orders')
-    .select('id, invoice_number, order_type, table_name, status, total_amount, subtotal, discount_amount, tax_amount, created_at, closed_at')
+    .select('id, invoice_number, order_type, table_name, customer_name, customer_phone, status, total_amount, subtotal, discount_amount, tax_amount, created_at, closed_at, updated_at')
     .eq('status', 'cancelled')
     .order('closed_at', { ascending: false });
 
   let itemsQuery = supabase
     .from('order_items')
-    .select('quantity, unit_price, total_price, item_name, variant_name, orders!inner(status, closed_at)')
+    .select('id, order_id, quantity, unit_price, total_price, item_name, variant_name, created_at, orders!inner(status, closed_at, invoice_number, order_type, table_name)')
     .eq('orders.status', 'paid');
 
   let customersQuery = supabase
@@ -92,5 +92,13 @@ export const useReports = (filterType, customValues) => {
     [data, startDate, endDate]
   );
 
-  return { ...report, loading, error: queryError?.message || '', refetch: fetchReports };
+  return {
+    ...report,
+    items: data?.items || [],
+    startDate,
+    endDate,
+    loading,
+    error: queryError?.message || '',
+    refetch: fetchReports,
+  };
 };

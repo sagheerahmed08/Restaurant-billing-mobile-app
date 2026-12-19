@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  TrendingUp, ShoppingBag, Receipt, Award, Download,
-  ShieldAlert, Banknote, Smartphone, Pencil, Ban, Wallet,
+  TrendingUp, ShoppingBag, Receipt, Award, Download, FileSpreadsheet, FileText,
+  ChevronDown, Loader2, ShieldAlert, Banknote, Smartphone, Pencil, Ban, Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useReports } from '@/hooks/useReports';
-import { buildOrdersCsv, downloadCsvFile } from '@/lib/csvExport';
+import { buildFullSalesReportCsv, downloadCsvFile } from '@/lib/csvExport';
+import { exportSalesWorkbookXlsx } from '@/lib/excelExport';
+import { fetchAllAuditLogs } from '@/lib/auditExportFetch';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
 import SalesChart from '@/components/reports/SalesChart';
@@ -74,10 +79,11 @@ const Reports = () => {
   const [range, setRange] = useState(RANGES[0]);
   const [customDate, setCustomDate] = useState(new Date().toISOString().split('T')[0]);
   const [itemSort, setItemSort] = useState('qty'); // 'qty' | 'revenue'
+  const [exporting, setExporting] = useState(false);
 
   const customValues = useMemo(() => ({ customDate }), [customDate]);
   const {
-    orders, cancelledOrders, editedOrders,
+    orders, cancelledOrders, editedOrders, items, startDate, endDate,
     grossSales, netSales, totalDiscounts, totalTax, salesBreakdown,
     cashTotal, digitalTotal, cashChangeReturned, totalCollected, cancelledTotal,
     totalOrders, averageOrderValue, newCustomers,
@@ -87,17 +93,83 @@ const Reports = () => {
 
   const displayedTopItems = itemSort === 'revenue' ? topItemsByRevenue : topItems;
 
-  const handleExportCsv = () => {
+  const handleExport = async (format) => {
+    if (exporting) return;
     tapLight();
-    const allRows = [...orders, ...cancelledOrders];
-    if (allRows.length === 0) {
+    const hasData = orders.length > 0 || cancelledOrders.length > 0 || items.length > 0;
+    if (!hasData && !canAudit) {
       toast({ title: 'Nothing to export', description: 'No settled or cancelled bills in this date range.' });
       return;
     }
-    const stamp = range.type === 'customDate' ? customDate : range.type;
-    const csv = buildOrdersCsv(allRows);
-    downloadCsvFile(csv, `digibill-sales-${stamp}.csv`);
-    toast({ title: 'Report exported', description: `${allRows.length} bill${allRows.length === 1 ? '' : 's'} saved to CSV.` });
+
+    setExporting(true);
+    try {
+      let auditLogs = null;
+      if (canAudit) {
+        try {
+          auditLogs = await fetchAllAuditLogs({
+            startIso: startDate ? startDate.toISOString() : null,
+            endIso: endDate ? endDate.toISOString() : null,
+          });
+        } catch {
+          auditLogs = [];
+        }
+      }
+
+      const payload = {
+        shopName: settings.shopName,
+        gstNo: settings.gstNo,
+        rangeLabel: range.type === 'customDate' && customDate ? customDate : range.label,
+        currencyCode: settings.currency?.name || 'INR',
+        orders,
+        cancelledOrders,
+        editedOrders,
+        items,
+        grossSales,
+        totalDiscounts,
+        netSales,
+        totalTax,
+        totalCollected,
+        totalOrders,
+        averageOrderValue,
+        cashTotal,
+        digitalTotal,
+        cashChangeReturned,
+        cancelledTotal,
+        newCustomers,
+        channelRatio,
+        peak,
+        payments,
+        topItems,
+        mostSellingItem,
+        topRevenueItem,
+        auditLogs,
+      };
+
+      const stamp = range.type === 'customDate' ? (customDate || 'custom') : range.type;
+      if (format === 'xlsx') {
+        await exportSalesWorkbookXlsx(payload, `digibill-audit-report-${stamp}.xlsx`);
+        toast({
+          title: 'Excel workbook exported',
+          description: `Multi-sheet audit workbook (${orders.length + cancelledOrders.length} orders) ready.`,
+        });
+      } else {
+        const csv = buildFullSalesReportCsv(payload);
+        await downloadCsvFile(csv, `digibill-audit-report-${stamp}.csv`);
+        toast({
+          title: 'Audit CSV exported',
+          description: `Complete report with ${orders.length + cancelledOrders.length} orders and line items saved.`,
+        });
+      }
+    } catch (err) {
+      toast({
+        title: 'Export failed',
+        description: err?.message || 'Could not generate report file.',
+        variant: 'destructive',
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -111,9 +183,35 @@ const Reports = () => {
           </div>
         </div>
         {canExport && !loading && !error && (
-          <Button variant="outline" size="sm" onClick={handleExportCsv} className="shrink-0">
-            <Download className="w-4 h-4 mr-1.5" /> Export CSV
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={exporting} className="shrink-0">
+                {exporting ? (
+                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4 mr-1.5" />
+                )}
+                {exporting ? 'Exporting…' : 'Export'}
+                <ChevronDown className="w-3.5 h-3.5 ml-1 opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onClick={() => handleExport('xlsx')}>
+                <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Excel Workbook (.xlsx)</p>
+                  <p className="text-[11px] text-muted-foreground">Multi-sheet: Summary, Orders, Items, Audit</p>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport('csv')}>
+                <FileText className="w-4 h-4 mr-2 text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Full Audit CSV (.csv)</p>
+                  <p className="text-[11px] text-muted-foreground">All metrics, itemized lines &amp; audit trail</p>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 

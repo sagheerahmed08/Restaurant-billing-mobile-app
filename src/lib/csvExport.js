@@ -1,8 +1,41 @@
+import { Capacitor } from '@capacitor/core';
+import {
+  buildAuditWorkbookSections,
+  buildSalesReportSections,
+  sanitizeSpreadsheetText,
+} from './exportBuilders';
+
 const escapeCell = (raw) => {
-  const str = raw === null || raw === undefined ? '' : String(raw);
-  // Neutralize spreadsheet formula injection (=, +, -, @) when opened in Excel/Sheets.
-  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  const safe = sanitizeSpreadsheetText(raw);
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+const formatCsvCell = (raw, colIdx, moneyCols = []) => {
+  if (typeof raw === 'number' && moneyCols.includes(colIdx)) {
+    return raw.toFixed(2);
+  }
+  return raw;
+};
+
+export const buildSectionedCsv = (sections = []) => {
+  const lines = [];
+  sections.forEach((section, sIdx) => {
+    if (sIdx > 0) lines.push('');
+    lines.push(escapeCell(`=== ${section.name.toUpperCase()} ===`));
+    lines.push(section.headers.map(escapeCell).join(','));
+    if (!section.rows || section.rows.length === 0) {
+      lines.push(escapeCell('(No records in this section)'));
+    } else {
+      for (const row of section.rows) {
+        lines.push(
+          row
+            .map((cell, idx) => escapeCell(formatCsvCell(cell, idx, section.moneyCols)))
+            .join(','),
+        );
+      }
+    }
+  });
+  return lines.join('\r\n');
 };
 
 export const buildOrdersCsv = (orders = []) => {
@@ -39,8 +72,30 @@ export const buildOrdersCsv = (orders = []) => {
     .join('\r\n');
 };
 
-export const downloadCsvFile = (csvContent, filename) => {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+export const buildFullSalesReportCsv = (params) =>
+  buildSectionedCsv(buildSalesReportSections(params));
+
+export const buildAuditLogsCsv = (params) =>
+  buildSectionedCsv(buildAuditWorkbookSections(params));
+
+export const downloadBlobFile = async (blob, filename, mimeType = blob.type) => {
+  if (
+    Capacitor.isNativePlatform()
+    && typeof navigator !== 'undefined'
+    && typeof File !== 'undefined'
+    && typeof navigator.canShare === 'function'
+  ) {
+    try {
+      const file = new File([blob], filename, { type: mimeType });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return;
+      }
+    } catch {
+      // Fall back to standard download anchor if share sheet was dismissed or unsupported.
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -49,4 +104,11 @@ export const downloadCsvFile = (csvContent, filename) => {
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+export const downloadCsvFile = (csvContent, filename) => {
+  // Prefix UTF-8 BOM so currency symbols like ₹ open cleanly in Excel and Google Sheets.
+  const withBom = csvContent.startsWith('\uFEFF') ? csvContent : `\uFEFF${csvContent}`;
+  const blob = new Blob([withBom], { type: 'text/csv;charset=utf-8;' });
+  return downloadBlobFile(blob, filename, 'text/csv;charset=utf-8;');
 };

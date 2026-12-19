@@ -1,10 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { m } from 'motion/react';
-import { ShieldCheck, RefreshCw, AlertTriangle } from 'lucide-react';
+import {
+  ShieldCheck, RefreshCw, AlertTriangle, Download, FileSpreadsheet, FileText, ChevronDown, Loader2,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import BackButton from '@/components/shared/BackButton';
 import FilterPills from '@/components/shared/FilterPills';
+import { AUDIT_EVENT_LABELS, formatAuditMetadata } from '@/lib/exportBuilders';
+import { buildAuditLogsCsv, downloadCsvFile } from '@/lib/csvExport';
+import { exportAuditWorkbookXlsx } from '@/lib/excelExport';
+import { fetchAllAuditLogs, fetchAuditExceptionsAndStaff } from '@/lib/auditExportFetch';
+import { tapLight } from '@/lib/haptics';
 
 const PAGE_SIZE = 25;
 
@@ -16,37 +28,16 @@ const CATEGORIES = [
   { value: 'pos.', label: 'POS PIN' },
 ];
 
-const EVENT_LABELS = {
-  'auth.signed_in': { label: 'Signed in', tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
-  'auth.signed_out': { label: 'Signed out', tone: 'bg-muted text-muted-foreground' },
-  'auth.password_changed': { label: 'Password changed', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
-  'staff.created': { label: 'Staff created', tone: 'bg-blue-500/15 text-blue-700 dark:text-blue-300' },
-  'staff.owner_updated': { label: 'Owner email updated', tone: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
-  'pos.pin_set': { label: 'POS PIN updated', tone: 'bg-blue-500/15 text-blue-700 dark:text-blue-300' },
-  'pos.pin_verified': { label: 'POS unlocked', tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
-  'pos.pin_failed': { label: 'PIN failed', tone: 'bg-destructive/15 text-destructive' },
-  'invoice.edited': { label: 'Invoice edited', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
-  'invoice.deleted': { label: 'Invoice deleted', tone: 'bg-destructive/15 text-destructive' },
-};
-
-const formatMeta = (meta) => {
-  if (!meta || typeof meta !== 'object') return '';
-  const parts = [];
-  if (meta.invoice_number) parts.push(`Invoice ${meta.invoice_number}`);
-  if (meta.new_total !== undefined) parts.push(`New total ${meta.new_total}`);
-  if (meta.role) parts.push(`Role: ${meta.role}`);
-  if (meta.attempts) parts.push(`Attempt #${meta.attempts}`);
-  if (meta.new_email) parts.push(`To ${meta.new_email}`);
-  return parts.join(' · ');
-};
-
 const AuditLogs = () => {
+  const { settings } = useShopSettings();
+  const { toast } = useToast();
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [category, setCategory] = useState('all');
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
 
   const fetchLogs = useCallback(async (pageIndex = 0, append = false) => {
@@ -84,6 +75,54 @@ const AuditLogs = () => {
 
   const hasMore = useMemo(() => rows.length < total, [rows.length, total]);
 
+  const handleExport = async (format) => {
+    if (exporting) return;
+    tapLight();
+    setExporting(true);
+    try {
+      const [allLogs, extras] = await Promise.all([
+        fetchAllAuditLogs({ category }),
+        fetchAuditExceptionsAndStaff().catch(() => ({ editedOrders: [], cancelledOrders: [], staffList: [] })),
+      ]);
+
+      const categoryLabel = CATEGORIES.find((c) => c.value === category)?.label || 'All';
+      const payload = {
+        shopName: settings.shopName,
+        gstNo: settings.gstNo,
+        categoryLabel,
+        logs: allLogs,
+        editedOrders: extras.editedOrders,
+        cancelledOrders: extras.cancelledOrders,
+        staffList: extras.staffList,
+      };
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      const slug = category === 'all' ? 'all' : category.replace('.', '');
+      if (format === 'xlsx') {
+        await exportAuditWorkbookXlsx(payload, `digibill-audit-${slug}-${stamp}.xlsx`);
+        toast({
+          title: 'Audit workbook exported',
+          description: `${allLogs.length} security events, invoice exceptions & staff snapshot saved.`,
+        });
+      } else {
+        const csv = buildAuditLogsCsv(payload);
+        await downloadCsvFile(csv, `digibill-audit-${slug}-${stamp}.csv`);
+        toast({
+          title: 'Audit CSV exported',
+          description: `${allLogs.length} security events and audit snapshot saved.`,
+        });
+      }
+    } catch (err) {
+      toast({
+        title: 'Export failed',
+        description: err?.message || 'Could not export audit logs.',
+        variant: 'destructive',
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -96,9 +135,42 @@ const AuditLogs = () => {
             </p>
           </div>
         </div>
-        <Button variant="outline" size="icon" onClick={() => fetchLogs(0, false)} aria-label="Refresh logs" className="h-10 w-10 rounded-xl shrink-0">
-          <RefreshCw className="w-4 h-4" />
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          {!loading && !error && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={exporting} className="h-10 rounded-xl">
+                  {exporting ? (
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4 mr-1.5" />
+                  )}
+                  {exporting ? 'Exporting…' : 'Export'}
+                  <ChevronDown className="w-3.5 h-3.5 ml-1 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuItem onClick={() => handleExport('xlsx')}>
+                  <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Audit Workbook (.xlsx)</p>
+                    <p className="text-[11px] text-muted-foreground">Summary, Events, Exceptions &amp; Staff</p>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('csv')}>
+                  <FileText className="w-4 h-4 mr-2 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Audit CSV (.csv)</p>
+                    <p className="text-[11px] text-muted-foreground">Complete audit extract for spreadsheets</p>
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Button variant="outline" size="icon" onClick={() => fetchLogs(0, false)} aria-label="Refresh logs" className="h-10 w-10 rounded-xl shrink-0">
+            <RefreshCw className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
 
       <FilterPills
@@ -136,11 +208,11 @@ const AuditLogs = () => {
       {!loading && !error && rows.length > 0 && (
         <div className="space-y-2">
           {rows.map((row) => {
-            const meta = EVENT_LABELS[row.event_type] || {
+            const meta = AUDIT_EVENT_LABELS[row.event_type] || {
               label: row.event_type,
               tone: 'bg-muted text-foreground',
             };
-            const detail = formatMeta(row.metadata);
+            const detail = formatAuditMetadata(row.metadata);
             return (
               <div key={row.id} className="rounded-2xl bg-card border border-border p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
