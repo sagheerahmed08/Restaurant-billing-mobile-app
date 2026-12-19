@@ -117,7 +117,7 @@ const Takeaway = () => {
               </div>
 
               <button
-                onClick={() => order.invoice_number && navigate(`/orders/invoice/${order.invoice_number}`)}
+                onClick={() => order.invoice_number && navigate(`/orders/invoice/${encodeURIComponent(order.invoice_number)}`)}
                 disabled={!order.invoice_number}
                 className="text-left flex-1 min-w-0 disabled:opacity-70"
               >

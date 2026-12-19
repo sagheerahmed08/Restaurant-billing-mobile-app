@@ -134,9 +134,11 @@ const PaymentWorkspace = ({
       </section>
 
       <div className="space-y-2">
-        <Button className="w-full h-12 rounded-xl text-base" onClick={onSettle} disabled={disabled}>
-          Settle Order
-        </Button>
+        {onSettle && (
+          <Button className="w-full h-12 rounded-xl text-base" onClick={onSettle} disabled={disabled}>
+            Settle Order
+          </Button>
+        )}
         {secondaryLabel && (
           <Button
             variant="outline"

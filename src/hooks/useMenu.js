@@ -143,7 +143,11 @@ export const useMenu = () => {
       if (itemError) throw itemError;
 
       if (updated && variants) {
-        await supabase.from('menu_item_variants').delete().eq('menu_item_id', updated.id);
+        const { error: deleteVariantsError } = await supabase
+          .from('menu_item_variants')
+          .delete()
+          .eq('menu_item_id', updated.id);
+        if (deleteVariantsError) throw deleteVariantsError;
         if (variants.length > 0) {
           const { error: variantsError } = await supabase
             .from('menu_item_variants')

@@ -1,12 +1,14 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import Invoice from '@/components/Invoice';
+import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { useAppPrint } from '@/lib/print';
+import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import BackButton from '@/components/shared/BackButton';
 import CustomerInfoCard from '@/components/customer_detail/CustomerInfoCard';
 import CustomerEditModal from '@/components/customer_detail/CustomerEditModal';
@@ -21,6 +23,9 @@ const CustomerDetail = () => {
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
   const { toast } = useToast();
   const { settings } = useShopSettings();
+  const { printer } = usePrinterSettings();
+  const { isLimited } = useAuth();
+  const readOnly = isLimited('customers.manage');
   const navigate = useNavigate();
   const invoiceRef = useRef();
 
@@ -28,7 +33,7 @@ const CustomerDetail = () => {
     onAfterPrint: () => setSelectedInvoiceData(null),
   });
 
-  const fetchCustomerData = async () => {
+  const fetchCustomerData = useCallback(async () => {
     setLoading(true);
     try {
       const { data: customerData, error: customerError } = await supabase
@@ -67,11 +72,11 @@ const CustomerDetail = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [customerId, toast]);
 
   useEffect(() => {
     fetchCustomerData();
-  }, [customerId, toast]);
+  }, [fetchCustomerData]);
 
   const prepareAndPrintInvoice = (order) => {
     if (!customer) return;
@@ -97,6 +102,7 @@ const CustomerDetail = () => {
   }, [selectedInvoiceData, handlePrint]);
 
   const handleSaveCustomerDetails = async (id, updatedData) => {
+    if (readOnly) return;
     try {
       const { error } = await supabase
         .from('customers')
@@ -142,7 +148,7 @@ const CustomerDetail = () => {
         </div>
       </div>
 
-      {isEditingCustomer && customer && (
+      {!readOnly && isEditingCustomer && customer && (
         <CustomerEditModal
           customer={customer}
           onSave={handleSaveCustomerDetails}
@@ -153,7 +159,7 @@ const CustomerDetail = () => {
       <CustomerInfoCard
         customer={customer}
         settings={settings}
-        onEdit={() => setIsEditingCustomer(true)}
+        onEdit={readOnly ? undefined : () => setIsEditingCustomer(true)}
         orderCount={orders.length}
         totalSpent={orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0)}
       />
@@ -162,12 +168,14 @@ const CustomerDetail = () => {
         orders={orders}
         settings={settings}
         onPrintInvoice={prepareAndPrintInvoice}
-        onViewInvoice={(invoiceNumber) => navigate(`/orders/invoice/${invoiceNumber}`)}
+        onViewInvoice={(invoiceNumber) =>
+          invoiceNumber && navigate(`/orders/invoice/${encodeURIComponent(invoiceNumber)}`)
+        }
       />
 
       {selectedInvoiceData && (
         <div style={{ display: 'none' }}>
-          <Invoice ref={invoiceRef} {...selectedInvoiceData} />
+          <PrintableInvoiceCopies ref={invoiceRef} copies={printer.copies} {...selectedInvoiceData} />
         </div>
       )}
     </motion.div>

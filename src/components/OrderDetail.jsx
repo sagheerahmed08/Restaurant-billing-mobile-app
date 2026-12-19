@@ -4,8 +4,9 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'motion/react';
 import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2 } from 'lucide-react';
-import Invoice from '@/components/Invoice';
+import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { useAppPrint } from '@/lib/print';
+import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { Button } from '@/components/ui/button';
 import EditOrderModal from '@/components/orderdetail/EditOrderModal';
@@ -28,6 +29,7 @@ const OrderDetail = () => {
   const { can, isOwner, isAal2 } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
+  const { printer } = usePrinterSettings();
   const invoiceRef = useRef();
 
   const handlePrint = useAppPrint(invoiceRef);
@@ -333,9 +335,7 @@ const OrderDetail = () => {
         </div>
       </section>
 
-      <div style={{ display: 'none' }}>
-        <Invoice ref={invoiceRef} {...invoiceDataForPrint} />
-      </div>
+      <PrintableInvoiceCopies ref={invoiceRef} copies={printer.copies} {...invoiceDataForPrint} />
 
       {isEditing && (
         <EditOrderModal

@@ -4,6 +4,7 @@ import { useMenu } from '@/hooks/useMenu';
 import { useTakeawayOrder } from '@/hooks/useOrders';
 import { computeOrderTotals } from '@/lib/orderTotals';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
 import PaymentWorkspace from '@/components/order/PaymentWorkspace';
@@ -18,8 +19,10 @@ const TakeawayOrder = () => {
   const navigate = useNavigate();
   const { menuItems } = useMenu();
   const { settings } = useShopSettings();
+  const { can } = useAuth();
   const { toast } = useToast();
   const { createOrder } = useTakeawayOrder();
+  const canSettle = can('orders.settle');
 
   const [step, setStep] = useState('order'); // 'order' | 'payment'
   const [items, setItems] = useState([]);
@@ -150,7 +153,7 @@ const TakeawayOrder = () => {
           subtotal={subtotal} discountAmount={discountAmount} taxAmount={taxAmount}
           taxRate={settings.taxRate || 0} total={total}
           settings={settings}
-          onSettle={() => setShowPayment(true)}
+          onSettle={canSettle ? () => setShowPayment(true) : undefined}
           disabled={saving}
           secondaryLabel="Send to Kitchen (pay later)"
           onSecondary={sendToKitchen}

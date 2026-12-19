@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { computeOrderTotals as computeTotals } from '@/lib/orderTotals';
@@ -58,7 +59,14 @@ export const useTableOrder = (tableId, tableName) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const hasLoaded = useRef(false);
+
+  const invalidateLivePos = useCallback((includeReports = false) => {
+    queryClient.invalidateQueries({ queryKey: ['tables'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    if (includeReports) queryClient.invalidateQueries({ queryKey: ['reports'] });
+  }, [queryClient]);
 
   useEffect(() => {
     hasLoaded.current = false;
@@ -140,9 +148,10 @@ export const useTableOrder = (tableId, tableName) => {
       .single();
     if (error) throw error;
     await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
+    invalidateLivePos();
     setOrder(newOrder);
     return newOrder;
-  }, [order, tableId, tableName]);
+  }, [order, tableId, tableName, invalidateLivePos]);
 
   const performAddItem = async (menuItem, variant, quantity = 1) => {
     try {
@@ -204,6 +213,7 @@ export const useTableOrder = (tableId, tableName) => {
         .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
         .eq('id', currentOrder.id);
       if (subtotalError) throw subtotalError;
+      invalidateLivePos();
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to add item: ' + error.message, variant: 'destructive' });
@@ -240,6 +250,7 @@ export const useTableOrder = (tableId, tableName) => {
       return false;
     }
     if (tableId) await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
+    invalidateLivePos();
     setOrder(null);
     setItems([]);
     return true;
@@ -272,6 +283,7 @@ export const useTableOrder = (tableId, tableName) => {
         .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
         .eq('id', order.id);
       if (subtotalError) throw subtotalError;
+      invalidateLivePos();
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to update item: ' + error.message, variant: 'destructive' });
@@ -296,6 +308,7 @@ export const useTableOrder = (tableId, tableName) => {
         .update({ subtotal: recomputeSubtotal(refreshedItems || []) })
         .eq('id', order.id);
       if (subtotalError) throw subtotalError;
+      invalidateLivePos();
       await fetchOrder();
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to remove item: ' + error.message, variant: 'destructive' });
@@ -307,6 +320,8 @@ export const useTableOrder = (tableId, tableName) => {
     const { error } = await supabase.from('restaurant_tables').update({ status: 'bill_requested' }).eq('id', tableId);
     if (error) {
       toast({ title: 'Error', description: 'Couldn’t request bill: ' + error.message, variant: 'destructive' });
+    } else {
+      invalidateLivePos();
     }
   };
 
@@ -318,6 +333,8 @@ export const useTableOrder = (tableId, tableName) => {
     const { error } = await supabase.from('restaurant_tables').update({ status: 'occupied' }).eq('id', tableId);
     if (error) {
       toast({ title: 'Error', description: 'Couldn’t cancel bill request: ' + error.message, variant: 'destructive' });
+    } else {
+      invalidateLivePos();
     }
   };
 
@@ -363,6 +380,7 @@ export const useTableOrder = (tableId, tableName) => {
     if (tableId) {
       await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
     }
+    invalidateLivePos(true);
     setOrder(null);
     setItems([]);
     return true;
@@ -424,6 +442,7 @@ export const useTableOrder = (tableId, tableName) => {
 
       await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', tableId);
 
+      invalidateLivePos(true);
       setOrder(null);
       setItems([]);
       return { ...settled, items, customerId };
@@ -447,6 +466,7 @@ export const useTableOrder = (tableId, tableName) => {
  */
 export const useTakeawayOrder = () => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const createOrder = async ({
     items, customerName, customerPhone, discountType, discountValue, taxRate, payment,
@@ -503,6 +523,9 @@ export const useTakeawayOrder = () => {
         throw itemsError;
       }
 
+      queryClient.invalidateQueries({ queryKey: ['takeawayQueue'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
       return { ...order, items };
     } catch (error) {
       toast({ title: 'Couldn’t create order', description: error.message, variant: 'destructive' });
@@ -592,6 +615,7 @@ export const useOrderHistory = () => {
 
 export const useOrderEdit = () => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const updateSettledOrder = async (
     orderId,
@@ -702,6 +726,8 @@ export const useOrderEdit = () => {
         .single();
       if (fetchError) throw fetchError;
 
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
       return updated;
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to update invoice: ' + error.message, variant: 'destructive' });

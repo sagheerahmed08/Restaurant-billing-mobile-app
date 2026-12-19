@@ -57,8 +57,16 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
       toast({ title: 'Invalid Variants', description: 'Every variant needs a name and a valid price.', variant: 'destructive' });
       return;
     }
+    const parsedBasePrice =
+      variants.length > 0 && (formData.price === '' || formData.price === null || formData.price === undefined)
+        ? 0
+        : parseFloat(formData.price);
+    if (Number.isNaN(parsedBasePrice) || parsedBasePrice < 0) {
+      toast({ title: 'Invalid Price', description: 'Please enter a valid price.', variant: 'destructive' });
+      return;
+    }
     onSubmit(
-      { ...formData, price: parseFloat(formData.price) },
+      { ...formData, price: parsedBasePrice },
       variants.map((v) => ({ ...v, price: parseFloat(v.price) }))
     );
   };
@@ -70,9 +78,7 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
 
   const handleVariantChange = (index, e) => {
     const { name, value } = e.target;
-    const newVariants = [...variants];
-    newVariants[index][name] = value;
-    setVariants(newVariants);
+    setVariants((prev) => prev.map((v, i) => (i === index ? { ...v, [name]: value } : v)));
   };
 
   const addVariant = () => setVariants([...variants, { name: '', price: '' }]);
@@ -120,7 +126,7 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
             <Label htmlFor="menu-item-price">
               Price {variants.length > 0 && <span className="font-normal text-xs text-muted-foreground">(used only if no variants below)</span>}
             </Label>
-            <Input id="menu-item-price" type="number" name="price" value={formData.price} onChange={handleChange} className="mt-1 w-full" step="0.01" min="0" required />
+            <Input id="menu-item-price" type="number" name="price" value={formData.price} onChange={handleChange} className="mt-1 w-full" step="0.01" min="0" required={variants.length === 0} />
           </div>
           <div>
             <Label htmlFor="menu-item-category">Category</Label>

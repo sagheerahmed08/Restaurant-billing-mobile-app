@@ -72,30 +72,55 @@ const RestaurantSettings = () => {
     });
   };
 
+  const [saving, setSaving] = useState(false);
+
   // These values are printed on every invoice, so don't let them go blank.
   const validate = () => {
     const next = {};
     if (!formData.shopName?.trim()) next.shopName = 'Restaurant name is required.';
     if (formData.email && !/^\S+@\S+\.\S+$/.test(formData.email)) next.email = 'Enter a valid email address.';
+    const waId = String(formData.whatsappPhoneNumberId || '').trim();
+    if (waId && !/^\d+$/.test(waId)) next.whatsappPhoneNumberId = 'Phone Number ID must contain digits only.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!validate()) {
       toast({ title: 'Check the form', description: 'Some fields need attention.', variant: 'destructive' });
       return;
     }
     const dataToSave = {
       ...formData,
+      shopName: formData.shopName.trim(),
+      whatsappPhoneNumberId: String(formData.whatsappPhoneNumberId || '').trim(),
+      whatsappTemplateName: String(formData.whatsappTemplateName || '').trim(),
       customFields: formData.customFields && typeof formData.customFields === 'object' ? formData.customFields : {},
     };
-    Object.keys(dataToSave).forEach((key) => {
-      if (JSON.stringify(settings[key]) !== JSON.stringify(dataToSave[key])) {
-        updateSetting(key, dataToSave[key]);
-      }
-    });
+
+    const changedKeys = Object.keys(dataToSave).filter(
+      (key) => JSON.stringify(settings[key]) !== JSON.stringify(dataToSave[key]),
+    );
+    if (changedKeys.length === 0) {
+      toast({ title: 'No changes', description: 'Settings are already up to date.' });
+      return;
+    }
+
+    setSaving(true);
+    const results = await Promise.all(changedKeys.map((key) => updateSetting(key, dataToSave[key])));
+    setSaving(false);
+
+    const failed = results.find((res) => res && !res.ok);
+    if (failed) {
+      toast({
+        title: 'Couldn’t save settings',
+        description: failed.error?.message || 'Only owners or managers can update shop settings.',
+        variant: 'destructive',
+      });
+      return;
+    }
     toast({ title: 'Settings Saved', description: 'These details now appear on new invoices.' });
   };
 
@@ -188,6 +213,7 @@ const RestaurantSettings = () => {
             <div>
               <Label htmlFor="whatsappPhoneNumberId">Phone Number ID</Label>
               <Input id="whatsappPhoneNumberId" name="whatsappPhoneNumberId" value={formData.whatsappPhoneNumberId || ''} onChange={handleChange} placeholder="e.g. 123456789012345" className="mt-1" />
+              {errors.whatsappPhoneNumberId && <p className="text-xs text-destructive mt-1">{errors.whatsappPhoneNumberId}</p>}
             </div>
             <div>
               <Label htmlFor="whatsappTemplateName">Template Name</Label>
@@ -222,7 +248,9 @@ const RestaurantSettings = () => {
           </div>
         </div>
 
-        <Button type="submit" className="w-full h-12">Save Settings</Button>
+        <Button type="submit" disabled={saving} className="w-full h-12">
+          {saving ? 'Saving…' : 'Save Settings'}
+        </Button>
       </form>
     </motion.div>
   );

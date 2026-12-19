@@ -15,7 +15,7 @@ const PaymentMethodSettings = () => {
   const enabled = settings.paymentMethods || {};
   const enabledCount = methods.filter((m) => enabled[m.key] !== false).length;
 
-  const toggle = (method) => {
+  const toggle = async (method) => {
     tapLight();
     const next = enabled[method.key] === false;
     // At least one method has to stay on or settlement becomes impossible.
@@ -27,7 +27,15 @@ const PaymentMethodSettings = () => {
       });
       return;
     }
-    updateSetting('paymentMethods', { ...enabled, [method.key]: next });
+    const res = await updateSetting('paymentMethods', { ...enabled, [method.key]: next });
+    if (res && !res.ok) {
+      toast({
+        title: 'Could not update payment method',
+        description: res.error || 'Please try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
     toast({ title: `${method.label} ${next ? 'enabled' : 'disabled'}` });
   };
 

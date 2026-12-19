@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { formatMoney } from '@/lib/format';
 import { notifySuccess } from '@/lib/haptics';
 import Invoice from '@/components/Invoice';
+import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 
 /**
@@ -165,15 +166,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
       */}
       {/* One node holds the ref and every requested copy, so the print job
           carries them all rather than opening the dialog repeatedly. */}
-      <div style={{ display: 'none' }} aria-hidden="true">
-        <div ref={invoiceRef}>
-          {Array.from({ length: Math.max(1, printer.copies || 1) }).map((_, copy) => (
-            <div key={copy} style={{ pageBreakAfter: 'always' }}>
-              <Invoice {...invoiceProps} />
-            </div>
-          ))}
-        </div>
-      </div>
+      <PrintableInvoiceCopies ref={invoiceRef} copies={printer.copies} {...invoiceProps} />
 
       <div className="space-y-2">
         <Button className="w-full h-12 rounded-xl text-base" onClick={handlePrint}>

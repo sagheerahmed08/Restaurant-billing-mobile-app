@@ -103,8 +103,8 @@ const StaffSettings = () => {
     event.preventDefault();
     const email = form.email.trim();
     const fullName = form.full_name.trim();
-    if (form.password.length < MIN_PASSWORD) {
-      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} characters.`, variant: 'destructive' });
+    if (form.password.trim().length < MIN_PASSWORD) {
+      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} non-space characters.`, variant: 'destructive' });
       return;
     }
     setBusy(true);
@@ -141,8 +141,8 @@ const StaffSettings = () => {
   // nobody can do it for someone else without a service key.
   const changeOwnPassword = async (event) => {
     event.preventDefault();
-    if (password.next.length < MIN_PASSWORD) {
-      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} characters.`, variant: 'destructive' });
+    if (password.next.trim().length < MIN_PASSWORD) {
+      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} non-space characters.`, variant: 'destructive' });
       return;
     }
     if (password.next !== password.confirm) {
@@ -151,28 +151,33 @@ const StaffSettings = () => {
     }
     setBusy(true);
     const { error: updateError } = await supabase.auth.updateUser({ password: password.next });
-    setBusy(false);
     if (updateError) {
+      setBusy(false);
       toast({ title: 'Couldn’t change password', description: updateError.message, variant: 'destructive' });
       return;
     }
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+    await supabase.functions.invoke('send-security-email', {
+      body: {
+        event: 'password_changed',
+        device: navigator.userAgent?.slice(0, 100) || 'Web / Mobile POS',
+      },
+    }).catch(() => {});
+    setBusy(false);
     setPasswordOpen(false);
     setPassword({ next: '', confirm: '' });
-    toast({ title: 'Password changed', description: 'Use it the next time you sign in.' });
+    toast({ title: 'Password changed', description: 'Other devices were signed out.' });
   };
 
-  // Someone else's password can only be reset by them, via a link to their
-  // inbox. Setting it directly needs the service key, which cannot live here.
+  // Staff reset their own password using the emailed code on Login -> Forgot password?.
   const sendReset = async (member) => {
     if (!member.email) return;
     setBusy(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(member.email, {
-      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
-    });
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(member.email);
     setBusy(false);
     toast(resetError
-      ? { title: 'Couldn’t send reset', description: resetError.message, variant: 'destructive' }
-      : { title: 'Reset sent', description: `${member.email} can set a new password from the link.` });
+      ? { title: 'Couldn’t send reset code', description: resetError.message, variant: 'destructive' }
+      : { title: 'Reset code sent', description: `${member.email} can enter the emailed code under Login → Forgot password?.` });
   };
 
   const saveName = async (event) => {
