@@ -33,18 +33,22 @@ jobs:
       - name: Install Dependencies
         run: |
           npm ci
-          chmod +x ./node_modules/.bin/vite android/gradlew
+          chmod -R +x ./node_modules/.bin android/gradlew
+          mkdir -p android/app/src/main/assets
 
       - name: Lint & Unit Tests
         run: |
           npm run lint
           npm test
 
-      - name: Build & Sync Capacitor Android
+      - name: Build Capacitor Web Bundle
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run sync:android
+        run: npx vite build --mode capacitor
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
 
       - name: Build Debug APK
         working-directory: android
