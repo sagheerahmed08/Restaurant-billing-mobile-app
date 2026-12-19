@@ -1,4 +1,4 @@
-# Digitize (Digibill) — Restaurant Billing & POS
+# Digitize (digidine) — Restaurant Billing & POS
 
 [![React](https://img.shields.io/badge/React-18.2.0-61DAFB?logo=react)](https://reactjs.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.3.5-646CFF?logo=vite)](https://vitejs.dev/)
@@ -8,7 +8,7 @@
 
 A mobile-first restaurant point-of-sale and billing app: table management, takeaway orders, a kitchen-stage order queue, a menu editor, customer records, staff accounts with role-based permissions, sales reports, and printable/WhatsApp-able invoices — backed by Supabase (Postgres + Auth + Realtime) and shippable both as a web app (GitHub Pages) and a native Android app (Capacitor).
 
-> **Naming note:** this codebase has gone through three names and shows all of them. The in-app title/branding is **Digitize**, `package.json`'s internal name is still `dress-shop-billing` (left over from the app's original dress-shop-billing incarnation — see [restaurant_schema.sql](restaurant_schema.sql), which migrates *away* from that domain), and the Android app ID/display name is `com.digibill.app` / **Digibill**. They're all the same app.
+> **Naming note:** this codebase has gone through three names and shows all of them. The in-app title/branding is **Digitize**, `package.json`'s internal name is still `dress-shop-billing` (left over from the app's original dress-shop-billing incarnation — see [restaurant_schema.sql](restaurant_schema.sql), which migrates *away* from that domain), and the Android app display name is **digidine** (`com.digibill.app` package ID). They're all the same app.
 
 ---
 
@@ -400,7 +400,7 @@ shop_settings                (single row, no FK — global config)
 
 ## Mobile app (Capacitor / Android)
 
-- **App identity** — `appId: com.digibill.app`, display name **Digibill** ([capacitor.config.json](capacitor.config.json)).
+- **App identity** — `appId: com.digibill.app`, display name **digidine** ([capacitor.config.json](capacitor.config.json)).
 - **WebView serving** — `webDir: dist`, `androidScheme: https`, mixed content disabled.
 - **Routing** — the Android WebView has no server to fall back to `index.html`, so native builds use `HashRouter`; the web build uses `BrowserRouter` with the GitHub Pages sub-path as `basename`.
 - **Asset paths** — `vite.config.js` builds with `base: './'` under `--mode capacitor` (relative paths, needed for the WebView) vs `base: '/bill.v4/'` for the web build.
@@ -457,7 +457,7 @@ Run the SQL files from the [Database schema](#database-schema) table, in order, 
 
 ## Known quirks
 
-- **Three names, one app** — `package.json` name `dress-shop-billing`, in-app branding `Digitize`, Android app `Digibill` (`com.digibill.app`). Harmless, but easy to be confused by when searching the repo.
+- **Three names, one app** — `package.json` name `dress-shop-billing`, in-app branding `Digitize`, Android app `digidine` (`com.digibill.app`). Harmless, but easy to be confused by when searching the repo.
 - **Dead dashboard components** — [`InfoTabs.jsx`](src/components/dashboard/InfoTabs.jsx), [`MainContentTabs.jsx`](src/components/dashboard/MainContentTabs.jsx), and [`SoldItemsReport.jsx`](src/components/dashboard/SoldItemsReport.jsx) are no longer imported by `Dashboard.jsx` and appear to be leftovers from an earlier dashboard layout.
 - **No file uploads for menu images** — `MenuItemForm` takes an image *URL*; wiring up real uploads would need a Supabase Storage bucket.
 - **Printer settings are client-only** — there is no server-side printer configuration; it's per-device `localStorage`, by design (every counter device may have a different printer).

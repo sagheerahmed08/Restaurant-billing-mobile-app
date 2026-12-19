@@ -99,14 +99,14 @@ const AuditLogs = () => {
       const stamp = new Date().toISOString().slice(0, 10);
       const slug = category === 'all' ? 'all' : category.replace('.', '');
       if (format === 'xlsx') {
-        await exportAuditWorkbookXlsx(payload, `digibill-audit-${slug}-${stamp}.xlsx`);
+        await exportAuditWorkbookXlsx(payload, `digidine-audit-${slug}-${stamp}.xlsx`);
         toast({
           title: 'Audit workbook exported',
           description: `${allLogs.length} security events, invoice exceptions & staff snapshot saved.`,
         });
       } else {
         const csv = buildAuditLogsCsv(payload);
-        await downloadCsvFile(csv, `digibill-audit-${slug}-${stamp}.csv`);
+        await downloadCsvFile(csv, `digidine-audit-${slug}-${stamp}.csv`);
         toast({
           title: 'Audit CSV exported',
           description: `${allLogs.length} security events and audit snapshot saved.`,

@@ -66,7 +66,7 @@ const Settings = () => {
   const [supportNote, setSupportNote] = useState('');
   const [copiedSupport, setCopiedSupport] = useState(false);
 
-  const supportSubject = `Digibill POS Support — ${settings.shopName || 'Restaurant'}`;
+  const supportSubject = `digidine POS Support — ${settings.shopName || 'Restaurant'}`;
   const supportDetails = [
     `Restaurant: ${settings.shopName || 'N/A'}`,
     `Account: ${staff?.email || 'N/A'}`,

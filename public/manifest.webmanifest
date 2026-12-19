@@ -1,6 +1,6 @@
 {
-  "name": "Digibill — Digitize POS",
-  "short_name": "Digibill",
+  "name": "digidine — Digitize POS",
+  "short_name": "digidine",
   "description": "Restaurant billing, table management, and kitchen POS powered by Digitize.",
   "start_url": "./",
   "display": "standalone",

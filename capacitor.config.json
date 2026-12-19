@@ -1,6 +1,6 @@
 {
   "appId": "com.digibill.app",
-  "appName": "Digibill",
+  "appName": "digidine",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,

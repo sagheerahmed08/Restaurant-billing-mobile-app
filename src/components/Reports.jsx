@@ -148,14 +148,14 @@ const Reports = () => {
 
       const stamp = range.type === 'customDate' ? (customDate || 'custom') : range.type;
       if (format === 'xlsx') {
-        await exportSalesWorkbookXlsx(payload, `digibill-audit-report-${stamp}.xlsx`);
+        await exportSalesWorkbookXlsx(payload, `digidine-audit-report-${stamp}.xlsx`);
         toast({
           title: 'Excel workbook exported',
           description: `Multi-sheet audit workbook (${orders.length + cancelledOrders.length} orders) ready.`,
         });
       } else {
         const csv = buildFullSalesReportCsv(payload);
-        await downloadCsvFile(csv, `digibill-audit-report-${stamp}.csv`);
+        await downloadCsvFile(csv, `digidine-audit-report-${stamp}.csv`);
         toast({
           title: 'Audit CSV exported',
           description: `Complete report with ${orders.length + cancelledOrders.length} orders and line items saved.`,
