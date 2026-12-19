@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPABILITIES, can, levelFor } from './permissions';
+import { CAPABILITIES, can, capabilityForPath, levelFor } from './permissions';
 
 describe('permissions fail-closed behaviour', () => {
   it('refuses every capability when role is null, undefined, or unknown', () => {
@@ -21,5 +21,8 @@ describe('permissions fail-closed behaviour', () => {
     expect(can('server', 'orders.take')).toBe(true);
     expect(can('server', 'orders.settle')).toBe(false);
     expect(can('server', 'staff.manage')).toBe(false);
+    expect(capabilityForPath('/settings/audit')).toBe('audit.view');
+    expect(can('owner', 'audit.view')).toBe(true);
+    expect(can('cashier', 'audit.view')).toBe(false);
   });
 });

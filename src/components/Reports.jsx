@@ -291,7 +291,15 @@ const Reports = () => {
                       <ShieldAlert className="w-4 h-4 text-primary" />
                       <h2 className="text-base font-bold">Register &amp; Shift Audit</h2>
                     </div>
-                    <span className="text-[11px] font-medium text-muted-foreground">{range.label}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium text-muted-foreground">{range.label}</span>
+                      <Link
+                        to="/settings/audit"
+                        className="text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        Security log
+                      </Link>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">

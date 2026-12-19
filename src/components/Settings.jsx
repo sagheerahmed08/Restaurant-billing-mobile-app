@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Store, CreditCard, SlidersHorizontal, Printer, Users, LifeBuoy,
-  ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut, KeyRound,
+  ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut, KeyRound, ShieldCheck,
 } from 'lucide-react';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,6 +14,7 @@ const MANAGE = [
   { to: '/orders', icon: ClipboardList, label: 'Orders & Invoices', description: 'Every order, searchable and filterable' },
   { to: '/customers', icon: UserRound, label: 'Customers', description: 'Contacts, spend and order history', capability: 'customers.manage' },
   { to: '/reports', icon: BarChart3, label: 'Reports', description: 'Sales, payments and top items', capability: 'reports.view' },
+  { to: '/settings/audit', icon: ShieldCheck, label: 'Audit Logs', description: 'Sign-ins, PIN locks, and invoice edits', capability: 'audit.view' },
 ];
 
 const CONFIGURE = [

@@ -29,6 +29,7 @@ const PaymentMethodSettings = lazy(() => import('@/components/settings/PaymentMe
 const StaffSettings = lazy(() => import('@/components/settings/StaffSettings'));
 const PrinterSettings = lazy(() => import('@/components/settings/PrinterSettings'));
 const AccountSettings = lazy(() => import('@/components/settings/AccountSettings'));
+const AuditLogs = lazy(() => import('@/components/settings/AuditLogs'));
 const Customers = lazy(() => import('@/components/Customers'));
 const CustomerDetail = lazy(() => import('@/components/CustomerDetail'));
 const OrderDetail = lazy(() => import('@/components/OrderDetail'));
@@ -242,6 +243,7 @@ function App() {
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/settings/account" element={<AccountSettings />} />
+                    <Route path="/settings/audit" element={<AuditLogs />} />
                     <Route path="/settings/restaurant" element={<RestaurantSettings />} />
                     <Route path="/settings/appearance" element={<AppearanceSettings />} />
                     <Route path="/settings/payments" element={<PaymentMethodSettings />} />

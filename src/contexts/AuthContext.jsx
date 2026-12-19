@@ -14,12 +14,23 @@ const withTimeout = (promise, ms, fallbackError = 'Request timed out') =>
   ]);
 
 const USER_CACHE_KEYS = [
+  'digibill.dismissedNotifications',
+  'digibill.muteAlerts',
   'digibill_notifications',
   'digibill_notifications_muted',
-  'digibill_printer_settings',
   'digibill_shop_settings',
-  'digibill_pos_pin_enabled',
 ];
+
+const POS_IDLE_KEY = 'digibill.posIdleMinutes';
+
+const readPosIdleMinutes = () => {
+  try {
+    const val = Number(localStorage.getItem(POS_IDLE_KEY) || 0);
+    return [0, 2, 5, 15].includes(val) ? val : 0;
+  } catch {
+    return 0;
+  }
+};
 
 const clearLocalAppState = () => {
   try {
@@ -38,6 +49,7 @@ export const AuthProvider = ({ children }) => {
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [aal, setAal] = useState('aal1');
   const [posLocked, setPosLocked] = useState(false);
+  const [posIdleMinutes, setPosIdleMinutesState] = useState(readPosIdleMinutes);
 
   const intentionalSignOutRef = useRef(false);
 
@@ -279,9 +291,56 @@ export const AuthProvider = ({ children }) => {
     return { ok: true, error: null };
   }, [loadStaff, session?.user?.id]);
 
+  const setPosIdleMinutes = useCallback((minutes) => {
+    const allowed = [0, 2, 5, 15].includes(Number(minutes)) ? Number(minutes) : 0;
+    setPosIdleMinutesState(allowed);
+    try {
+      localStorage.setItem(POS_IDLE_KEY, String(allowed));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
   const isActiveStaff = Boolean(staff?.is_active && staff?.role);
   const role = isActiveStaff ? staff.role : null;
   const mustChangePassword = Boolean(passwordRecovery || staff?.must_change_password);
+  const hasPosPin = Boolean(staff?.pin_hash);
+
+  // Shared-device POS idle auto-lock when configured and a PIN is set.
+  useEffect(() => {
+    if (!session || !isActiveStaff || posLocked || mustChangePassword || !hasPosPin || posIdleMinutes <= 0) {
+      return undefined;
+    }
+
+    let timer = null;
+    let lastReset = 0;
+
+    const arm = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setPosLocked(true);
+      }, posIdleMinutes * 60 * 1000);
+    };
+
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastReset < 5000) return;
+      lastReset = now;
+      arm();
+    };
+
+    arm();
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity);
+    window.addEventListener('touchstart', onActivity, { passive: true });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('touchstart', onActivity);
+    };
+  }, [session, isActiveStaff, posLocked, mustChangePassword, hasPosPin, posIdleMinutes]);
 
   const value = useMemo(() => ({
     session,
@@ -302,6 +361,9 @@ export const AuthProvider = ({ children }) => {
     clearSessionNotice: () => setSessionNotice(''),
     mustChangePassword,
     completePasswordReset,
+    hasPosPin,
+    posIdleMinutes,
+    setPosIdleMinutes,
     posLocked,
     lockPos: () => setPosLocked(true),
     unlockPos: () => setPosLocked(false),
@@ -320,6 +382,9 @@ export const AuthProvider = ({ children }) => {
     sessionNotice,
     mustChangePassword,
     completePasswordReset,
+    hasPosPin,
+    posIdleMinutes,
+    setPosIdleMinutes,
     posLocked,
     refreshAal,
     retryStaffLoad,

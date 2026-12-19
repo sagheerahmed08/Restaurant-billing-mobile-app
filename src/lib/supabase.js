@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { App as CapacitorApp } from '@capacitor/app';
 import { rememberManager, rememberStorage } from '@/lib/rememberStorage';
@@ -13,13 +13,29 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
+const isNative = Capacitor.isNativePlatform();
+const SecureAuthStorage = isNative ? registerPlugin('SecureAuthStorage') : null;
 const nativeSessionMemory = new Map();
 
 const nativeRememberStorage = {
   getItem: async (key) => {
     try {
+      const res = await SecureAuthStorage.getItem({ key });
+      if (res?.value !== null && res?.value !== undefined) return res.value;
+    } catch {
+      // Fall through to legacy migration / memory
+    }
+
+    // One-time migration from unencrypted Capacitor Preferences into Keystore storage
+    try {
       const { value } = await Preferences.get({ key });
-      if (value !== null && value !== undefined) return value;
+      if (value !== null && value !== undefined) {
+        if (rememberManager.isRemembered()) {
+          await SecureAuthStorage?.setItem({ key, value }).catch(() => {});
+        }
+        await Preferences.remove({ key }).catch(() => {});
+        return value;
+      }
     } catch {
       // Fall back to in-memory Map
     }
@@ -30,31 +46,24 @@ const nativeRememberStorage = {
     if (remember) {
       nativeSessionMemory.delete(key);
       try {
-        await Preferences.set({ key, value });
+        await SecureAuthStorage.setItem({ key, value });
+        await Preferences.remove({ key }).catch(() => {});
         return;
       } catch {
-        // Fall through to memory if native storage fails
+        // Fall through to memory if native Keystore storage fails
       }
     } else {
-      try {
-        await Preferences.remove({ key });
-      } catch {
-        // Ignore removal error
-      }
+      await SecureAuthStorage?.removeItem({ key }).catch(() => {});
+      await Preferences.remove({ key }).catch(() => {});
     }
     nativeSessionMemory.set(key, String(value));
   },
   removeItem: async (key) => {
     nativeSessionMemory.delete(key);
-    try {
-      await Preferences.remove({ key });
-    } catch {
-      // Ignore removal error
-    }
+    await SecureAuthStorage?.removeItem({ key }).catch(() => {});
+    await Preferences.remove({ key }).catch(() => {});
   },
 };
-
-const isNative = Capacitor.isNativePlatform();
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

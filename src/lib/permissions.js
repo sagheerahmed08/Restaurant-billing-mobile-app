@@ -111,6 +111,7 @@ export const isLimited = (role, capability) => levelFor(role, capability) === L;
  */
 export const ROUTE_CAPABILITY = [
   ['/settings/account', 'settings.access'],
+  ['/settings/audit', 'audit.view'],
   ['/settings/staff', 'staff.view'],
   ['/settings/restaurant', 'settings.shop'],
   ['/settings/payments', 'settings.shop'],

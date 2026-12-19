@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { KeyRound, Loader2, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,20 +12,20 @@ const PinLockScreen = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const handleDigit = (d) => {
-    if (busy || pin.length >= 6) return;
+  const handleDigit = useCallback((d) => {
+    if (busy) return;
     tapLight();
     setError('');
-    setPin((prev) => prev + d);
-  };
+    setPin((prev) => (prev.length >= 6 ? prev : prev + d));
+  }, [busy]);
 
-  const handleBackspace = () => {
+  const handleBackspace = useCallback(() => {
     if (busy) return;
     tapLight();
     setPin((prev) => prev.slice(0, -1));
-  };
+  }, [busy]);
 
-  const handleVerify = async (e) => {
+  const handleVerify = useCallback(async (e) => {
     e?.preventDefault();
     if (busy || pin.length < 4) {
       setError('Enter your 4–6 digit POS PIN.');
@@ -54,7 +54,25 @@ const PinLockScreen = () => {
 
     setPin('');
     unlockPos();
-  };
+  }, [busy, pin, staff?.id, unlockPos]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        handleDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Enter' && pin.length >= 4) {
+        e.preventDefault();
+        handleVerify();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleBackspace, handleDigit, handleVerify, pin.length]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">

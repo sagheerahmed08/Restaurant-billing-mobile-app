@@ -11,7 +11,7 @@ import BackButton from '@/components/shared/BackButton';
 
 const AccountSettings = () => {
   const { toast } = useToast();
-  const { user, aal, isAal2, isOwner, refreshAal, lockPos } = useAuth();
+  const { user, aal, isAal2, isOwner, hasPosPin, posIdleMinutes, setPosIdleMinutes, refreshAal, retryStaffLoad, lockPos } = useAuth();
 
   const [factors, setFactors] = useState([]);
   const [enrolling, setEnrolling] = useState(null); // { id, totp: { qr_code, secret } }
@@ -91,6 +91,7 @@ const AccountSettings = () => {
       return;
     }
     setPin('');
+    await retryStaffLoad?.();
     toast({ title: 'POS PIN saved', description: 'You can now lock and unlock this shared device with your PIN.' });
   };
 
@@ -199,7 +200,54 @@ const AccountSettings = () => {
             Save PIN
           </Button>
         </form>
-        <Button variant="outline" onClick={lockPos} className="w-full h-11 rounded-xl text-xs">
+
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium">Auto-lock after inactivity</span>
+            {!hasPosPin && <span className="text-muted-foreground">Save a PIN first</span>}
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { value: 0, label: 'Off' },
+              { value: 2, label: '2 min' },
+              { value: 5, label: '5 min' },
+              { value: 15, label: '15 min' },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                disabled={!hasPosPin}
+                onClick={() => {
+                  setPosIdleMinutes(opt.value);
+                  toast({
+                    title: opt.value === 0 ? 'Auto-lock disabled' : `Auto-lock set to ${opt.label}`,
+                  });
+                }}
+                aria-pressed={posIdleMinutes === opt.value}
+                className={`min-h-[40px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  posIdleMinutes === opt.value
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-border text-muted-foreground'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Button
+          variant="outline"
+          disabled={!hasPosPin}
+          onClick={() => {
+            if (!hasPosPin) {
+              toast({ title: 'Set a PIN first', description: 'Save a 4–6 digit PIN before locking.', variant: 'destructive' });
+              return;
+            }
+            lockPos();
+          }}
+          className="w-full h-11 rounded-xl text-xs"
+        >
           <Lock className="w-3.5 h-3.5 mr-1.5" />
           Lock POS screen now
         </Button>
