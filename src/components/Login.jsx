@@ -258,8 +258,6 @@ const Login = () => {
     }
   };
 
-  const termsUrl = import.meta.env.VITE_TERMS_URL || 'https://digitize.in/terms';
-  const privacyUrl = import.meta.env.VITE_PRIVACY_URL || 'https://digitize.in/privacy';
   const appVersion = import.meta.env.VITE_APP_VERSION || '1.0.0';
 
   return (
@@ -666,14 +664,7 @@ const Login = () => {
         <div className="mt-5 text-center space-y-1.5 text-xs text-[#F8F5F0]/85 drop-shadow-sm">
           <p>Accounts are created by the restaurant owner, in Settings → Users &amp; Staff.</p>
           <p className="text-[#F8F5F0]/75">
-            Powered by Digitize · v{appVersion} ·{' '}
-            <a href={termsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-[44px] px-1.5 -my-2 underline hover:text-[#F5A65B]">
-              Terms
-            </a>
-            {' · '}
-            <a href={privacyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-[44px] px-1.5 -my-2 underline hover:text-[#F5A65B]">
-              Privacy
-            </a>
+            Powered by Digitize · v{appVersion}
           </p>
         </div>
       </m.div>
