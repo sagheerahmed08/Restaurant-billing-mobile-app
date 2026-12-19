@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import {
   Store, CreditCard, SlidersHorizontal, Printer, Users, LifeBuoy,
   ChevronRight, ClipboardList, UserRound, BarChart3, Lock, LogOut, KeyRound, ShieldCheck,
@@ -70,7 +70,7 @@ const Settings = () => {
   const configureRows = allowed(CONFIGURE);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div>
         <h1 className="text-[26px] font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
@@ -114,26 +114,26 @@ const Settings = () => {
       </div>
 
       {session && (
-        <motion.button
+        <m.button
           type="button"
           whileTap={{ scale: 0.985 }}
           disabled={signingOut}
           onClick={handleSignOut}
           className="w-full rounded-2xl bg-card border border-border p-4 flex items-center gap-3 min-h-[44px] text-destructive active:bg-destructive/5 transition-colors disabled:opacity-60 group"
         >
-          <motion.div
+          <m.div
             animate={signingOut ? { x: [0, 3, 0] } : { x: 0 }}
             transition={{ duration: 0.6, repeat: signingOut ? Infinity : 0 }}
             className="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center shrink-0"
           >
             <LogOut className="w-5 h-5" />
-          </motion.div>
+          </m.div>
           <span className="font-semibold text-sm">
             {signingOut ? 'Signing out…' : 'Logout'}
           </span>
-        </motion.button>
+        </m.button>
       )}
-    </motion.div>
+    </m.div>
   );
 };
 

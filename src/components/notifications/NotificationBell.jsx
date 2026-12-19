@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Bell, BellOff, X, CheckCheck, ChevronRight } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -34,22 +34,22 @@ const NotificationBell = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <motion.button
+        <m.button
           whileTap={{ scale: 0.92 }}
           aria-label={count > 0 ? `${count} alert${count === 1 ? '' : 's'}` : 'Alerts'}
           className="relative shrink-0 w-11 h-11 rounded-full bg-card border border-border shadow-sm flex items-center justify-center transition-colors hover:border-primary/40"
         >
-          <motion.span
+          <m.span
             key={ringKey}
             animate={ringKey > 0 ? { rotate: [0, -14, 14, -9, 7, 0] } : { rotate: 0 }}
             transition={{ duration: 0.45 }}
             className="inline-flex"
           >
             <Bell className="w-5 h-5 text-foreground" />
-          </motion.span>
+          </m.span>
           <AnimatePresence>
             {count > 0 && (
-              <motion.span
+              <m.span
                 key={count > 9 ? '9+' : count}
                 initial={{ scale: 0.4, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
@@ -58,17 +58,17 @@ const NotificationBell = () => {
                 className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-bold flex items-center justify-center tabular-nums shadow-sm"
               >
                 {count > 9 ? '9+' : count}
-              </motion.span>
+              </m.span>
             )}
           </AnimatePresence>
-        </motion.button>
+        </m.button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-[320px] p-0">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border">
           <p className="text-sm font-bold">Alerts{count > 0 ? ` (${count})` : ''}</p>
           <div className="flex items-center gap-1">
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.9 }}
               onClick={toggleMute}
@@ -77,7 +77,7 @@ const NotificationBell = () => {
               className="tap-safe w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted"
             >
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span
+                <m.span
                   key={muted ? 'muted' : 'unmuted'}
                   initial={{ scale: 0.7, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
@@ -85,24 +85,24 @@ const NotificationBell = () => {
                   transition={{ duration: 0.14 }}
                 >
                   {muted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                </motion.span>
+                </m.span>
               </AnimatePresence>
-            </motion.button>
+            </m.button>
             {count > 0 && (
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={clearAll}
                 className="tap-safe h-9 px-2.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted flex items-center gap-1"
               >
                 <CheckCheck className="w-3.5 h-3.5" /> Clear
-              </motion.button>
+              </m.button>
             )}
           </div>
         </div>
 
         {count === 0 ? (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             className="px-4 py-8 text-center"
@@ -112,12 +112,12 @@ const NotificationBell = () => {
             <p className="text-xs text-muted-foreground mt-0.5">
               Bill requests and takeaway updates land here.
             </p>
-          </motion.div>
+          </m.div>
         ) : (
           <div className="max-h-[320px] overflow-y-auto custom-scrollbar divide-y divide-border">
             <AnimatePresence initial={false}>
               {notifications.map((notification) => (
-                <motion.div
+                <m.div
                   key={notification.id}
                   layout
                   initial={{ opacity: 0, y: -6 }}
@@ -145,7 +145,7 @@ const NotificationBell = () => {
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
-                </motion.div>
+                </m.div>
               ))}
             </AnimatePresence>
           </div>

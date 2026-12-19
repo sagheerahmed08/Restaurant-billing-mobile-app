@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { MessageCircle, PlusCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -129,7 +129,7 @@ const RestaurantSettings = () => {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div>
@@ -252,7 +252,7 @@ const RestaurantSettings = () => {
           {saving ? 'Saving…' : 'Save Settings'}
         </Button>
       </form>
-    </motion.div>
+    </m.div>
   );
 };
 

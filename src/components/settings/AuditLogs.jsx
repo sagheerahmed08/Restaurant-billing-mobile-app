@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ShieldCheck, RefreshCw, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -85,7 +85,7 @@ const AuditLogs = () => {
   const hasMore = useMemo(() => rows.length < total, [rows.length, total]);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/settings" label="Back" />
@@ -172,7 +172,7 @@ const AuditLogs = () => {
           )}
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 };
 

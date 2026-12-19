@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { LayoutDashboard, LayoutGrid, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePosRealtimeSync } from '@/hooks/usePosRealtimeSync';
@@ -57,7 +57,7 @@ const Layout = ({ children }) => {
                 aria-label={item.label}
               >
                 {active && (
-                  <motion.div
+                  <m.div
                     layoutId="sideNavActive"
                     className="absolute inset-0.5 bg-primary/15 border border-primary/25 rounded-2xl shadow-[0_2px_10px_-2px_hsl(var(--primary)/0.45)]"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
@@ -90,7 +90,7 @@ const Layout = ({ children }) => {
                 aria-label={item.label}
               >
                 {active && (
-                  <motion.div
+                  <m.div
                     layoutId="bottomNavActive"
                     className="absolute inset-x-1 inset-y-0.5 bg-primary/15 border border-primary/25 rounded-2xl shadow-[0_2px_10px_-2px_hsl(var(--primary)/0.45)]"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}

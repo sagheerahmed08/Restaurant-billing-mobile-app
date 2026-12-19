@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Printer, Ruler, Type, Copy, Zap, RotateCcw, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -49,7 +49,7 @@ const PrinterSettings = () => {
   );
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div>
@@ -114,7 +114,7 @@ const PrinterSettings = () => {
       </section>
 
       <section className="rounded-2xl bg-card border border-border p-4">
-        <motion.button
+        <m.button
           type="button"
           role="switch"
           aria-checked={!!printer.autoPrint}
@@ -123,7 +123,7 @@ const PrinterSettings = () => {
           className="w-full flex items-center justify-between min-h-[44px] gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <motion.div
+            <m.div
               animate={{ scale: printer.autoPrint ? [1, 1.12, 1] : 1 }}
               transition={{ duration: 0.25 }}
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
@@ -131,7 +131,7 @@ const PrinterSettings = () => {
               }`}
             >
               <Zap className="w-5 h-5" />
-            </motion.div>
+            </m.div>
             <div className="text-left min-w-0">
               <p className="font-semibold text-sm">Print on settle</p>
               <p className="text-xs text-muted-foreground">
@@ -140,7 +140,7 @@ const PrinterSettings = () => {
             </div>
           </div>
           <SwitchIndicator checked={!!printer.autoPrint} />
-        </motion.button>
+        </m.button>
       </section>
 
       <div className="space-y-2">
@@ -176,7 +176,7 @@ const PrinterSettings = () => {
           paymentMethod="CASH"
         />
       </div>
-    </motion.div>
+    </m.div>
   );
 };
 

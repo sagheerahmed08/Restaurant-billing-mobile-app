@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useToast } from '@/components/ui/use-toast';
 import { SwitchIndicator } from '@/components/ui/switch';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -40,7 +40,7 @@ const PaymentMethodSettings = () => {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div>
@@ -54,7 +54,7 @@ const PaymentMethodSettings = () => {
           const Icon = method.icon;
           const isOn = enabled[method.key] !== false;
           return (
-            <motion.button
+            <m.button
               key={method.key}
               type="button"
               role="switch"
@@ -63,19 +63,19 @@ const PaymentMethodSettings = () => {
               onClick={() => toggle(method)}
               className="w-full flex items-center gap-3 p-4 min-h-[44px] text-left"
             >
-              <motion.div
+              <m.div
                 animate={{ scale: isOn ? 1 : 0.94 }}
                 transition={{ type: 'spring', stiffness: 450, damping: 28 }}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isOn ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
               >
                 <Icon className="w-5 h-5" />
-              </motion.div>
+              </m.div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{method.label}</p>
                 <p className="text-xs text-muted-foreground truncate">{method.description}</p>
               </div>
               <SwitchIndicator checked={isOn} />
-            </motion.button>
+            </m.button>
           );
         })}
       </div>
@@ -84,7 +84,7 @@ const PaymentMethodSettings = () => {
         Disabled methods are hidden from the Settle Order screen. Invoices already settled with a disabled
         method keep their original payment record.
       </p>
-    </motion.div>
+    </m.div>
   );
 };
 

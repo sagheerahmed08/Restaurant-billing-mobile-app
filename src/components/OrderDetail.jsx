@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2 } from 'lucide-react';
 import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { useAppPrint } from '@/lib/print';
@@ -169,7 +169,7 @@ const OrderDetail = () => {
   const isCancelled = order.status === 'cancelled';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/orders" label="Back" />
@@ -383,7 +383,7 @@ const OrderDetail = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </motion.div>
+    </m.div>
   );
 };
 

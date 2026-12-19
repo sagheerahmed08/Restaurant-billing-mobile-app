@@ -1,5 +1,5 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Moon, Sun, Palette, Check } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { SwitchIndicator } from '@/components/ui/switch';
@@ -51,7 +51,7 @@ const AppearanceSettings = () => {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div>
@@ -61,7 +61,7 @@ const AppearanceSettings = () => {
       </div>
 
       <div className="rounded-2xl bg-card border border-border p-4">
-        <motion.button
+        <m.button
           type="button"
           role="switch"
           aria-checked={!!settings.darkMode}
@@ -73,7 +73,7 @@ const AppearanceSettings = () => {
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center overflow-hidden">
               <AnimatePresence mode="wait" initial={false}>
                 {settings.darkMode ? (
-                  <motion.span
+                  <m.span
                     key="moon"
                     initial={{ rotate: -45, scale: 0.6, opacity: 0 }}
                     animate={{ rotate: 0, scale: 1, opacity: 1 }}
@@ -81,9 +81,9 @@ const AppearanceSettings = () => {
                     transition={{ duration: 0.18 }}
                   >
                     <Moon className="w-5 h-5" />
-                  </motion.span>
+                  </m.span>
                 ) : (
-                  <motion.span
+                  <m.span
                     key="sun"
                     initial={{ rotate: 45, scale: 0.6, opacity: 0 }}
                     animate={{ rotate: 0, scale: 1, opacity: 1 }}
@@ -91,7 +91,7 @@ const AppearanceSettings = () => {
                     transition={{ duration: 0.18 }}
                   >
                     <Sun className="w-5 h-5" />
-                  </motion.span>
+                  </m.span>
                 )}
               </AnimatePresence>
             </div>
@@ -101,7 +101,7 @@ const AppearanceSettings = () => {
             </div>
           </div>
           <SwitchIndicator checked={!!settings.darkMode} />
-        </motion.button>
+        </m.button>
       </div>
 
       <div className="rounded-2xl bg-card border border-border p-4 space-y-3">
@@ -133,7 +133,7 @@ const AppearanceSettings = () => {
           })}
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 };
 

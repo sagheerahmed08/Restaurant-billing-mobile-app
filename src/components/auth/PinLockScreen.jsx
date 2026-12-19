@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { KeyRound, Loader2, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
@@ -78,7 +78,7 @@ const PinLockScreen = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
-      <motion.form
+      <m.form
         onSubmit={handleVerify}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -153,7 +153,7 @@ const PinLockScreen = () => {
           <LogOut className="w-3.5 h-3.5" />
           Sign out &amp; switch account
         </button>
-      </motion.form>
+      </m.form>
     </div>
   );
 };

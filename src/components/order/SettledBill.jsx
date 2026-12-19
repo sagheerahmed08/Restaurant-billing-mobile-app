@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ReceiptText, Printer, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
@@ -93,7 +93,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   }, []);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
+    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
       <section className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#071914] text-white p-6 text-center shadow-lg">
         {/* HyperFrames celebratory emerald & gold ambient graphic */}
         <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
@@ -115,31 +115,31 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
         </div>
 
         <div className="relative z-10">
-          <motion.div
+          <m.div
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 380, damping: 22 }}
             className="w-14 h-14 rounded-full bg-emerald-400/20 border border-emerald-300/40 backdrop-blur-md text-emerald-300 flex items-center justify-center mx-auto mb-3 shadow-[0_8px_24px_-6px_rgba(16,185,129,0.5)]"
           >
             <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <motion.path
+              <m.path
                 d="M20 6 9 17l-5-5"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ duration: 0.42, delay: 0.12, ease: 'easeOut' }}
               />
             </svg>
-          </motion.div>
+          </m.div>
           <h1 className="text-xl font-bold tracking-tight text-white">Bill Settled</h1>
           <p className="text-xs text-emerald-100/75 mt-0.5">Invoice {invoice.invoice_number}</p>
-          <motion.p
+          <m.p
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12, duration: 0.25 }}
             className="text-3xl font-bold tabular-nums mt-3 text-white"
           >
             {formatMoney(invoice.total_amount, settings.currency)}
-          </motion.p>
+          </m.p>
           <p className="text-xs text-emerald-100/80 mt-1">
             Paid by {invoice.payment_method}
             {invoice.table_name ? ` · ${invoice.table_name}` : ' · Take Away'}
@@ -181,7 +181,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
           {doneLabel}
         </Button>
       </div>
-    </motion.div>
+    </m.div>
   );
 };
 

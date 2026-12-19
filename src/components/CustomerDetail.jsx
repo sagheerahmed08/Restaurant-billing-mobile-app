@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { useAppPrint } from '@/lib/print';
@@ -135,7 +135,7 @@ const CustomerDetail = () => {
   }
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-4"
@@ -178,7 +178,7 @@ const CustomerDetail = () => {
           <PrintableInvoiceCopies ref={invoiceRef} copies={printer.copies} {...selectedInvoiceData} />
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 };
 
