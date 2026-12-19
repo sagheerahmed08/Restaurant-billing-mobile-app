@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { TrendingUp, ShoppingBag, Receipt, UserPlus, Download, ShieldAlert, Banknote, Smartphone, Pencil, Ban } from 'lucide-react';
+import {
+  TrendingUp, ShoppingBag, Receipt, Award, Download,
+  ShieldAlert, Banknote, Smartphone, Pencil, Ban, Wallet,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
@@ -11,6 +14,9 @@ import { buildOrdersCsv, downloadCsvFile } from '@/lib/csvExport';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
 import SalesChart from '@/components/reports/SalesChart';
+import PeakTimingCard from '@/components/reports/PeakTimingCard';
+import GrossNetCard from '@/components/reports/GrossNetCard';
+import ChannelRatioCard from '@/components/reports/ChannelRatioCard';
 import BackButton from '@/components/shared/BackButton';
 import FilterPills from '@/components/shared/FilterPills';
 
@@ -23,19 +29,18 @@ const RANGES = [
 ];
 
 const SummaryCard = ({ icon: Icon, label, value, sub, tone }) => (
-  <div className="rounded-2xl bg-card border border-border shadow-sm p-4">
+  <div className="rounded-2xl bg-card border border-border shadow-sm p-4 min-w-0">
     <div className="flex items-start justify-between gap-2">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${tone}`}>
         <Icon className="w-4 h-4" />
       </div>
     </div>
-    <p className="text-2xl font-bold mt-2 tabular-nums">{value}</p>
-    {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
+    <p className="text-xl sm:text-2xl font-bold mt-2 tabular-nums truncate">{value}</p>
+    {sub && <p className="text-xs text-muted-foreground mt-1 truncate">{sub}</p>}
   </div>
 );
 
-// Proportional bar shared by the order-type and payment breakdowns.
 const BreakdownRow = ({ label, count, value, total, currency, tone }) => {
   const pct = total > 0 ? (value / total) * 100 : 0;
   return (
@@ -48,7 +53,7 @@ const BreakdownRow = ({ label, count, value, total, currency, tone }) => {
         <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
           <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
         </div>
-        <span className="text-[11px] text-muted-foreground tabular-nums w-20 text-right">
+        <span className="text-[11px] text-muted-foreground tabular-nums w-24 text-right shrink-0">
           {count} order{count === 1 ? '' : 's'} · {pct.toFixed(0)}%
         </span>
       </div>
@@ -68,17 +73,19 @@ const Reports = () => {
 
   const [range, setRange] = useState(RANGES[0]);
   const [customDate, setCustomDate] = useState(new Date().toISOString().split('T')[0]);
+  const [itemSort, setItemSort] = useState('qty'); // 'qty' | 'revenue'
 
   const customValues = useMemo(() => ({ customDate }), [customDate]);
   const {
     orders, cancelledOrders, editedOrders,
-    totalSales, totalDiscounts, totalTax, cashTotal, digitalTotal, cancelledTotal,
+    grossSales, netSales, totalDiscounts, totalTax, salesBreakdown,
+    cashTotal, digitalTotal, cashChangeReturned, totalCollected, cancelledTotal,
     totalOrders, averageOrderValue, newCustomers,
-    byType, payments, topItems, series, loading, error, refetch,
+    channelRatio, peak, payments, topItems, topItemsByRevenue,
+    mostSellingItem, topRevenueItem, series, loading, error, refetch,
   } = useReports(range.type, customValues);
 
-  const typeTotal = byType.dine_in.value + byType.takeaway.value;
-  const paymentTotal = payments.reduce((sum, p) => sum + p.value, 0);
+  const displayedTopItems = itemSort === 'revenue' ? topItemsByRevenue : topItems;
 
   const handleExportCsv = () => {
     tapLight();
@@ -131,7 +138,7 @@ const Reports = () => {
 
       {loading && (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[1, 2, 3, 4].map((n) => <div key={n} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
           </div>
           <div className="h-40 rounded-2xl bg-muted animate-pulse" />
@@ -148,26 +155,34 @@ const Reports = () => {
 
       {!loading && !error && (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <SummaryCard
-              icon={TrendingUp} label="Total Sales" tone="bg-emerald-500/10 text-emerald-600"
-              value={formatMoney(totalSales, settings.currency)}
-              sub={`${range.label}`}
+              icon={Wallet} label="Total Collected" tone="bg-emerald-500/10 text-emerald-600"
+              value={formatMoney(totalCollected, settings.currency)}
+              sub={totalOrders > 0 ? `${formatMoney(netSales, settings.currency)} net + tax` : range.label}
+            />
+            <SummaryCard
+              icon={TrendingUp} label="Net Sales" tone="bg-primary/10 text-primary"
+              value={formatMoney(netSales, settings.currency)}
+              sub={grossSales > 0 ? `Gross ${formatMoney(grossSales, settings.currency)}` : 'Excl. tax'}
             />
             <SummaryCard
               icon={ShoppingBag} label="Total Orders" tone="bg-blue-500/10 text-blue-600"
               value={totalOrders}
-              sub={totalOrders === 0 ? 'No sales yet' : 'settled'}
+              sub={
+                totalOrders === 0
+                  ? `${newCustomers} new customer${newCustomers === 1 ? '' : 's'}`
+                  : `Avg ${formatMoney(averageOrderValue, settings.currency)} · ${newCustomers} new`
+              }
             />
             <SummaryCard
-              icon={Receipt} label="Average Order" tone="bg-violet-500/10 text-violet-600"
-              value={formatMoney(averageOrderValue, settings.currency)}
-              sub="per settled order"
-            />
-            <SummaryCard
-              icon={UserPlus} label="New Customers" tone="bg-amber-500/10 text-amber-600"
-              value={newCustomers}
-              sub="first seen in range"
+              icon={Award} label="Most Selling Item" tone="bg-amber-500/10 text-amber-600"
+              value={mostSellingItem ? mostSellingItem.name : '—'}
+              sub={
+                mostSellingItem
+                  ? `${mostSellingItem.quantity} sold · ${formatMoney(mostSellingItem.value, settings.currency)}`
+                  : 'No items sold'
+              }
             />
           </div>
 
@@ -183,35 +198,71 @@ const Reports = () => {
                 <>
                   <SalesChart series={series} currencySymbol={symbol} />
 
-                  <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
-                    <h2 className="text-base font-bold">Sales Breakdown</h2>
-                    <BreakdownRow
-                      label="Dine In" tone="bg-blue-500"
-                      count={byType.dine_in.count} value={byType.dine_in.value}
-                      total={typeTotal} currency={settings.currency}
-                    />
-                    <BreakdownRow
-                      label="Take Away" tone="bg-amber-500"
-                      count={byType.takeaway.count} value={byType.takeaway.value}
-                      total={typeTotal} currency={settings.currency}
-                    />
-                  </div>
+                  <PeakTimingCard peak={peak} currency={settings.currency} />
 
-                  <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
-                    <h2 className="text-base font-bold">Payment Breakdown</h2>
+                  <GrossNetCard salesBreakdown={salesBreakdown} currency={settings.currency} />
+
+                  <ChannelRatioCard channelRatio={channelRatio} currency={settings.currency} />
+
+                  <section className="rounded-2xl bg-card border border-border p-4 space-y-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-base font-bold">All Payment Collections</h2>
+                      <span className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatMoney(totalCollected, settings.currency)}
+                      </span>
+                    </div>
                     {payments.map((payment) => (
                       <BreakdownRow
                         key={payment.label} label={payment.label} tone="bg-primary"
                         count={payment.count} value={payment.value}
-                        total={paymentTotal} currency={settings.currency}
+                        total={totalCollected} currency={settings.currency}
                       />
                     ))}
-                  </div>
+                    {cashChangeReturned > 0 && (
+                      <p className="text-[11px] text-muted-foreground pt-1 border-t border-border tabular-nums">
+                        Includes {formatMoney(cashChangeReturned, settings.currency)} change returned on cash bills
+                      </p>
+                    )}
+                  </section>
 
-                  <div className="rounded-2xl bg-card border border-border p-4">
-                    <h2 className="text-base font-bold mb-3">Top Selling Items</h2>
+                  <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-base font-bold">Top Selling Items</h2>
+                      <div
+                        role="group"
+                        aria-label="Sort top selling items"
+                        className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5 text-[11px] font-semibold"
+                      >
+                        {[
+                          { id: 'qty', label: 'By Qty' },
+                          { id: 'revenue', label: 'By Revenue' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => { tapLight(); setItemSort(opt.id); }}
+                            aria-pressed={itemSort === opt.id}
+                            className={`px-2.5 py-1 rounded-md transition-colors ${
+                              itemSort === opt.id
+                                ? 'bg-background text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {topRevenueItem && mostSellingItem && topRevenueItem.name !== mostSellingItem.name && (
+                      <p className="text-xs text-muted-foreground bg-muted/40 rounded-xl px-3 py-2">
+                        Highest revenue: <strong className="text-foreground">{topRevenueItem.name}</strong>{' '}
+                        <span className="tabular-nums">({formatMoney(topRevenueItem.value, settings.currency)})</span>
+                      </p>
+                    )}
+
                     <div className="space-y-3">
-                      {topItems.slice(0, 10).map((item, index) => (
+                      {displayedTopItems.slice(0, 10).map((item, index) => (
                         <div key={`${item.name}-${item.variant || ''}`} className="flex items-center gap-3">
                           <span className="w-6 h-6 shrink-0 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">
                             {index + 1}
@@ -221,13 +272,15 @@ const Reports = () => {
                               {item.name}
                               {item.variant && <span className="text-muted-foreground font-normal"> · {item.variant}</span>}
                             </p>
-                            <p className="text-xs text-muted-foreground">{item.quantity} sold</p>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {item.quantity} sold · {item.sharePct.toFixed(0)}% of item sales
+                            </p>
                           </div>
                           <span className="text-sm font-bold tabular-nums">{formatMoney(item.value, settings.currency)}</span>
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 </>
               )}
 
@@ -236,7 +289,7 @@ const Reports = () => {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 text-primary" />
-                      <h2 className="text-base font-bold">Register & Shift Audit</h2>
+                      <h2 className="text-base font-bold">Register &amp; Shift Audit</h2>
                     </div>
                     <span className="text-[11px] font-medium text-muted-foreground">{range.label}</span>
                   </div>
@@ -252,7 +305,7 @@ const Reports = () => {
                     <div className="rounded-xl bg-blue-500/8 border border-blue-500/20 p-3">
                       <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
                         <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        UPI & Card
+                        UPI &amp; Card
                       </p>
                       <p className="text-lg font-bold tabular-nums mt-1">{formatMoney(digitalTotal, settings.currency)}</p>
                     </div>
