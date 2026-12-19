@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { AnimatePresence, m } from 'motion/react';
-import { UtensilsCrossed, Loader2, Eye, EyeOff, ArrowRight, WifiOff, Check } from 'lucide-react';
+import { Loader2, Eye, EyeOff, ArrowRight, WifiOff, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ import { tapLight } from '@/lib/haptics';
 import { mapAuthError, parseRateLimitSeconds, validateEmail } from '@/lib/authErrors';
 import OtpCodeInput from '@/components/auth/OtpCodeInput';
 import ForgotPassword from '@/components/auth/ForgotPassword';
+
+const DigiDineLogo3D = lazy(() => import('@/components/auth/DigiDineLogo3D'));
 
 const LANDSCAPE_QUERY = '(min-width: 768px), (orientation: landscape)';
 
@@ -305,14 +307,27 @@ const Login = () => {
         transition={{ duration: 0.35, ease: 'easeOut' }}
         className="relative z-10 w-full max-w-sm"
       >
-        <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center border border-[#FFF4E5]/25 bg-[#0C101B]/55 backdrop-blur-md text-[#F5A65B] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)]">
-            <UtensilsCrossed className="w-6 h-6" strokeWidth={1.9} />
-          </div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.025em] leading-tight text-[#F8F5F0] drop-shadow-sm">
-            {settings.shopName || 'Digitize'}
-          </h1>
-          <p className="text-sm text-[#F8F5F0]/90 mt-1">
+        <div className="text-center mb-5">
+          <h1 className="sr-only">{settings.shopName || 'DigiDine'}</h1>
+          <Suspense
+            fallback={(
+              <div className="mx-auto w-64 sm:w-72 h-[84px] sm:h-[96px] mb-1.5 flex items-center justify-center">
+                <div className="inline-flex items-center gap-2.5 select-none">
+                  <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.04em] leading-none text-[#F8F5F0]">
+                    digidin
+                  </span>
+                  <span className="w-7 h-9 rounded-md border border-[#FFF4E5]/40 bg-[#F8F5F0]/95 p-1 flex flex-col justify-between">
+                    <span className="h-2 rounded-[2px] bg-[#F5A65B]" />
+                    <span className="h-2 rounded-[2px] bg-[#F5A65B]" />
+                    <span className="h-2 rounded-[2px] bg-[#F5A65B]" />
+                  </span>
+                </div>
+              </div>
+            )}
+          >
+            <DigiDineLogo3D reduceMotion={reduceMotion} />
+          </Suspense>
+          <p className="text-sm text-[#F8F5F0]/90">
             Sign in to take orders
           </p>
         </div>
