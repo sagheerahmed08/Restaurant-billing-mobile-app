@@ -661,11 +661,8 @@ const Login = () => {
           )}
         </m.div>
 
-        <div className="mt-5 text-center space-y-1.5 text-xs text-[#F8F5F0]/85 drop-shadow-sm">
-          <p>Accounts are created by the restaurant owner, in Settings → Users &amp; Staff.</p>
-          <p className="text-[#F8F5F0]/75">
-            Powered by Digitize · v{appVersion}
-          </p>
+        <div className="mt-5 text-center text-xs text-[#F8F5F0]/75 drop-shadow-sm">
+          <p>Powered by Digitize · v{appVersion}</p>
         </div>
       </m.div>
     </div>
