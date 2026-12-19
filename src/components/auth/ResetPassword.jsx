@@ -21,8 +21,8 @@ const ResetPassword = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (busy) return;
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.trim().length < 8) {
+      setError('Password must be at least 8 non-space characters.');
       return;
     }
     if (password !== confirm) {
@@ -48,8 +48,11 @@ const ResetPassword = () => {
       },
     }).catch(() => {});
 
-    await completePasswordReset();
+    const done = await completePasswordReset();
     setBusy(false);
+    if (done && !done.ok && done.error) {
+      setError(done.error);
+    }
   };
 
   const strengthColors = [
@@ -88,7 +91,10 @@ const ResetPassword = () => {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 placeholder="At least 8 characters"
                 className="flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/40 pl-3.5 pr-12 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B]"
               />
@@ -127,7 +133,10 @@ const ResetPassword = () => {
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="Re-enter password"
               className="mt-1.5 flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/40 px-3.5 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B]"
             />

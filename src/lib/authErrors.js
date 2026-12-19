@@ -38,11 +38,10 @@ export const parseRateLimitSeconds = (error) => {
 
 export const mapAuthError = (error, context = {}) => {
   if (!error) return '';
-  const code = String(error.code || '').toLowerCase();
+  const code = String(error.code || error.error_code || '').toLowerCase();
   const msg = String(error.message || '').toLowerCase();
   const status = Number(error.status || 0);
   const email = context.email ? String(context.email).trim() : '';
-  const shopName = context.shopName || 'Digitize';
 
   if (status === 429 || code === 'over_request_rate_limit' || /rate limit|too many requests|for security purposes/i.test(msg)) {
     const secs = parseRateLimitSeconds(error);
@@ -65,21 +64,18 @@ export const mapAuthError = (error, context = {}) => {
     return 'This account has been disabled. Contact the restaurant owner.';
   }
 
-  if (code === 'otp_expired' || (/expired/i.test(msg) && !/or is invalid/i.test(msg))) {
+  // GoTrue returns code "otp_expired" with "Token has expired or is invalid" for
+  // wrong 6-digit codes too; check invalid-token phrasing before expired.
+  if (/token has expired or is invalid|invalid token|invalid otp/i.test(msg)) {
+    return 'That code isn’t right. Double-check the digits or send a new one.';
+  }
+
+  if (code === 'otp_expired' || /expired/i.test(msg)) {
     return 'That code expired. Send a new one.';
   }
 
   if (code === 'otp_disabled' || /signups not allowed|user not found|signup_disabled/i.test(msg)) {
-    if (context.provider === 'google') {
-      return email
-        ? `This Google account isn't registered with ${shopName}. Ask the owner to add ${email}.`
-        : `This Google account isn't registered with ${shopName}. Ask the owner to add you.`;
-    }
     return 'No active staff account matches that email.';
-  }
-
-  if (/token has expired or is invalid|invalid token|invalid otp/i.test(msg)) {
-    return 'That code isn’t right. Double-check the 6 digits or send a new one.';
   }
 
   if (code === 'same_password' || /different from the old password/i.test(msg)) {
@@ -88,6 +84,14 @@ export const mapAuthError = (error, context = {}) => {
 
   if (code === 'weak_password' || /password.*at least/i.test(msg)) {
     return 'Use a stronger password with at least 8 characters.';
+  }
+
+  if (
+    status >= 500
+    || code === 'unexpected_failure'
+    || /error sending .*email|smtp|mail/i.test(msg)
+  ) {
+    return 'Could not send email right now. Check Supabase SMTP settings or sign in with your password.';
   }
 
   if (/failed to fetch|network|timeout|offline|load failed/i.test(msg)) {

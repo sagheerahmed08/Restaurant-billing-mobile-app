@@ -7,7 +7,7 @@ import { mapAuthError, parseRateLimitSeconds, validateEmail } from '@/lib/authEr
 import { tapLight } from '@/lib/haptics';
 import OtpCodeInput from './OtpCodeInput';
 
-const NEUTRAL_RESET_NOTICE = "If that email has an account, we've sent a 6-digit reset code.";
+const NEUTRAL_RESET_NOTICE = "If that email has an account, we've sent a verification code.";
 
 const ForgotPassword = ({ initialEmail = '', onBack }) => {
   const [step, setStep] = useState('email'); // 'email' | 'code'
@@ -47,7 +47,14 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
         setError(`Too many attempts, try again in ${secs}s.`);
         return;
       }
-      // Still avoid leaking whether an email exists on non-rate-limit errors
+      const status = Number(resetError.status || 0);
+      const code = String(resetError.code || resetError.error_code || '').toLowerCase();
+      const msg = String(resetError.message || '').toLowerCase();
+      if (status >= 500 || code === 'unexpected_failure' || /error sending|smtp|mail|network|fetch/i.test(msg)) {
+        setError(mapAuthError(resetError, { email }));
+        return;
+      }
+      // Avoid leaking whether an email exists on other client responses
     }
 
     setNotice(NEUTRAL_RESET_NOTICE);
@@ -57,7 +64,7 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
 
   const verifyCode = async (tokenValue = code) => {
     const token = String(tokenValue || '').trim();
-    if (busy || token.length !== 6) return;
+    if (busy || token.length < 6 || token.length > 8) return;
 
     setBusy(true);
     setError('');
@@ -89,13 +96,13 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
         <div>
           <h2 className="text-base font-semibold text-[#F8F5F0]">Reset password</h2>
           <p className="text-xs text-[#F8F5F0]/75">
-            {step === 'email' ? 'We’ll email a 6-digit reset code.' : `Enter the code sent to ${email.trim()}`}
+            {step === 'email' ? 'We’ll email a reset verification code.' : `Enter the code sent to ${email.trim()}`}
           </p>
         </div>
       </div>
 
       {step === 'email' ? (
-        <form onSubmit={sendCode} className="space-y-4">
+        <form onSubmit={sendCode} className="space-y-4" noValidate>
           <div>
             <Label htmlFor="forgot-email" className="text-sm font-medium text-[#F8F5F0]">
               Email
@@ -110,7 +117,10 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
               autoComplete="username"
               enterKeyHint="send"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="you@restaurant.com"
               aria-invalid={error ? 'true' : 'false'}
               className="mt-1.5 flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/25 backdrop-blur-sm px-3.5 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B]"
@@ -150,8 +160,11 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
 
           <OtpCodeInput
             value={code}
-            onChange={setCode}
-            onComplete={verifyCode}
+            onChange={(next) => {
+              setCode(next);
+              if (error) setError('');
+            }}
+            onSubmit={verifyCode}
             disabled={busy}
             hasError={Boolean(error)}
           />
@@ -164,7 +177,7 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
 
           <Button
             type="button"
-            disabled={busy || code.length !== 6}
+            disabled={busy || code.length < 6 || code.length > 8}
             onClick={() => verifyCode(code)}
             className="w-full h-12 rounded-xl bg-gradient-to-b from-[#F8B671] to-[#F29C47] text-[#0C101B] font-semibold text-sm"
           >
@@ -189,7 +202,7 @@ const ForgotPassword = ({ initialEmail = '', onBack }) => {
             </button>
             <button
               type="button"
-              onClick={() => { setStep('email'); setCode(''); setError(''); }}
+              onClick={() => { setStep('email'); setCode(''); setError(''); setResendLeft(0); }}
               className="min-h-[44px] px-1 text-[#F8F5F0]/80 hover:text-[#F8F5F0]"
             >
               Use a different email

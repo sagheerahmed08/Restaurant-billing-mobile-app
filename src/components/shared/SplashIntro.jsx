@@ -21,9 +21,6 @@ const hasReducedMotion = () =>
 
 const alreadyPlayedInSession = () => {
   try {
-    if (typeof window !== 'undefined' && window.location.pathname.endsWith('/auth/callback')) {
-      return true;
-    }
     return sessionStorage.getItem(SPLASH_SESSION_KEY) === '1';
   } catch {
     return false;

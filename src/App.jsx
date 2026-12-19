@@ -9,7 +9,6 @@ import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import Layout from '@/components/Layout';
 import Login from '@/components/Login';
-import AuthCallback from '@/components/auth/AuthCallback';
 import ResetPassword from '@/components/auth/ResetPassword';
 import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
@@ -229,43 +228,35 @@ function App() {
           <ThemeWrapper>
           <SplashIntro />
           <AndroidBackHandler />
-          <Routes>
-            <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route
-              path="/*"
-              element={(
-                <RequireStaff>
-                  <Layout>
-                    <RequireCapability>
-                      <Suspense fallback={<RouteSkeleton />}>
-                        <Routes>
-                          <Route path="/" element={<Dashboard />} />
-                          <Route path="/tables" element={<Tables />} />
-                          <Route path="/tables/:tableId" element={<TableOrder />} />
-                          <Route path="/menu" element={<Menu />} />
-                          <Route path="/takeaway" element={<Takeaway />} />
-                          <Route path="/takeaway/new" element={<TakeawayOrder />} />
-                          <Route path="/orders" element={<Orders />} />
-                          <Route path="/settings" element={<Settings />} />
-                          <Route path="/settings/account" element={<AccountSettings />} />
-                          <Route path="/settings/restaurant" element={<RestaurantSettings />} />
-                          <Route path="/settings/appearance" element={<AppearanceSettings />} />
-                          <Route path="/settings/payments" element={<PaymentMethodSettings />} />
-                          <Route path="/settings/staff" element={<StaffSettings />} />
-                          <Route path="/settings/printer" element={<PrinterSettings />} />
-                          <Route path="/customers" element={<Customers />} />
-                          <Route path="/customers/:customerId" element={<CustomerDetail />} />
-                          <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
-                          <Route path="/reports" element={<Reports />} />
-                          <Route path="*" element={<Navigate to="/" replace />} />
-                        </Routes>
-                      </Suspense>
-                    </RequireCapability>
-                  </Layout>
-                </RequireStaff>
-              )}
-            />
-          </Routes>
+          <RequireStaff>
+            <Layout>
+              <RequireCapability>
+                <Suspense fallback={<RouteSkeleton />}>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/tables" element={<Tables />} />
+                    <Route path="/tables/:tableId" element={<TableOrder />} />
+                    <Route path="/menu" element={<Menu />} />
+                    <Route path="/takeaway" element={<Takeaway />} />
+                    <Route path="/takeaway/new" element={<TakeawayOrder />} />
+                    <Route path="/orders" element={<Orders />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/settings/account" element={<AccountSettings />} />
+                    <Route path="/settings/restaurant" element={<RestaurantSettings />} />
+                    <Route path="/settings/appearance" element={<AppearanceSettings />} />
+                    <Route path="/settings/payments" element={<PaymentMethodSettings />} />
+                    <Route path="/settings/staff" element={<StaffSettings />} />
+                    <Route path="/settings/printer" element={<PrinterSettings />} />
+                    <Route path="/customers" element={<Customers />} />
+                    <Route path="/customers/:customerId" element={<CustomerDetail />} />
+                    <Route path="/orders/invoice/:invoiceNumber" element={<OrderDetail />} />
+                    <Route path="/reports" element={<Reports />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
+              </RequireCapability>
+            </Layout>
+          </RequireStaff>
           <Toaster />
           </ThemeWrapper>
         </ShopSettingsProvider>

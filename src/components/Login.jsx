@@ -12,20 +12,10 @@ import { supabase } from '@/lib/supabase';
 import { rememberManager } from '@/lib/rememberStorage';
 import { tapLight } from '@/lib/haptics';
 import { mapAuthError, parseRateLimitSeconds, validateEmail } from '@/lib/authErrors';
-import GoogleIcon from '@/components/icons/GoogleIcon';
 import OtpCodeInput from '@/components/auth/OtpCodeInput';
 import ForgotPassword from '@/components/auth/ForgotPassword';
 
 const LANDSCAPE_QUERY = '(min-width: 768px), (orientation: landscape)';
-
-const generateNoncePair = async () => {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  const rawNonce = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
-  const hashedNonce = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  return { rawNonce, hashedNonce };
-};
 
 const shouldSkipBackdropVideo = () => {
   if (typeof navigator === 'undefined') return false;
@@ -53,7 +43,6 @@ const Login = () => {
   const [notice, setNotice] = useState('');
   const [errorNonce, setErrorNonce] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [cooldownLeft, setCooldownLeft] = useState(0);
   const [resendLeft, setResendLeft] = useState(0);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -242,12 +231,12 @@ const Login = () => {
 
     setResendLeft(60);
     setOtpStep('code');
-    setNotice(`Sent a 6-digit sign-in code to ${email.trim()}.`);
+    setNotice(`Sent a verification code to ${email.trim()}.`);
   };
 
   const handleVerifyOtp = async (tokenValue = otpCode) => {
     const token = String(tokenValue || '').trim();
-    if (busy || token.length !== 6) return;
+    if (busy || token.length < 6 || token.length > 8) return;
 
     persistRememberPreference(email);
     setBusy(true);
@@ -261,61 +250,6 @@ const Login = () => {
 
     if (verifyError) {
       triggerError(mapAuthError(verifyError, { email, shopName: settings.shopName }));
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    if (busy || googleBusy) return;
-    tapLight();
-    clearSessionNotice?.();
-    setError('');
-    setNotice('');
-    persistRememberPreference(email);
-    setGoogleBusy(true);
-
-    try {
-      if (Capacitor.isNativePlatform()) {
-        const socialPlugin = window.Capacitor?.Plugins?.SocialLogin;
-        if (!socialPlugin) {
-          setGoogleBusy(false);
-          triggerError('Native Google sign-in is not configured on this Android build yet. Use Password or Email code.');
-          return;
-        }
-        const { rawNonce, hashedNonce } = await generateNoncePair();
-        const res = await socialPlugin.login({
-          provider: 'google',
-          options: { nonce: hashedNonce },
-        });
-        const idToken = res?.result?.idToken;
-        if (!idToken) {
-          setGoogleBusy(false);
-          triggerError('Google sign-in was cancelled.');
-          return;
-        }
-        const { error: idTokenError } = await supabase.auth.signInWithIdToken({
-          provider: 'google',
-          token: idToken,
-          nonce: rawNonce,
-        });
-        setGoogleBusy(false);
-        if (idTokenError) {
-          triggerError(mapAuthError(idTokenError, { provider: 'google', email, shopName: settings.shopName }));
-        }
-        return;
-      }
-
-      const callbackUrl = `${window.location.origin}${baseUrl}auth/callback`;
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: callbackUrl },
-      });
-      if (oauthError) {
-        setGoogleBusy(false);
-        triggerError(mapAuthError(oauthError, { provider: 'google', shopName: settings.shopName }));
-      }
-    } catch {
-      setGoogleBusy(false);
-      triggerError('Google sign-in could not be started.');
     }
   };
 
@@ -381,8 +315,7 @@ const Login = () => {
         </div>
 
         <motion.div
-          key={errorNonce}
-          initial={errorNonce === 0 ? { opacity: 0, y: 14 } : false}
+          initial={{ opacity: 0, y: 14 }}
           animate={error ? { opacity: 1, y: 0, x: [0, -6, 6, -4, 4, 0] } : { opacity: 1, y: 0, x: 0 }}
           transition={{ duration: error ? 0.34 : 0.3 }}
           className="glass-sheen rounded-3xl p-5 sm:p-6 space-y-4 border border-[#FFF4E5]/25 bg-[#0C101B]/35 backdrop-blur-md shadow-[0_20px_50px_-15px_rgba(0,0,0,0.65)]"
@@ -405,26 +338,6 @@ const Login = () => {
             />
           ) : (
             <>
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={busy || googleBusy || !isOnline}
-                className="w-full h-12 rounded-xl bg-white hover:bg-[#F7F7F7] active:bg-[#EFEFEF] text-[#1F1F1F] border border-[#747775]/40 font-medium text-sm flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] disabled:opacity-60"
-              >
-                {googleBusy ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#1F1F1F]" />
-                ) : (
-                  <GoogleIcon />
-                )}
-                <span>Continue with Google</span>
-              </button>
-
-              <div className="flex items-center gap-3 text-xs text-[#F8F5F0]/80" aria-hidden="true">
-                <div className="h-px flex-1 bg-[#FFF4E5]/20" />
-                <span>or</span>
-                <div className="h-px flex-1 bg-[#FFF4E5]/20" />
-              </div>
-
               <div
                 role="tablist"
                 aria-label="Sign in method"
@@ -480,6 +393,7 @@ const Login = () => {
                       onChange={(e) => {
                         setEmail(e.target.value);
                         if (emailFieldError) setEmailFieldError('');
+                        if (error) setError('');
                       }}
                       aria-invalid={emailFieldError ? 'true' : 'false'}
                       aria-describedby={emailFieldError ? 'login-email-error' : undefined}
@@ -509,6 +423,7 @@ const Login = () => {
                         onChange={(e) => {
                           setPassword(e.target.value);
                           if (passwordFieldError) setPasswordFieldError('');
+                          if (error) setError('');
                         }}
                         aria-invalid={passwordFieldError ? 'true' : 'false'}
                         aria-describedby={passwordFieldError ? 'login-password-error' : undefined}
@@ -539,7 +454,7 @@ const Login = () => {
                             tapLight();
                             handleRememberChange(checked === true);
                           }}
-                          className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-[#FFF4E5]/35 bg-[#0C101B]/25 text-[#0C101B] transition-colors data-[state=checked]:border-[#F5A65B] data-[state=checked]:bg-[#F5A65B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0 before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-2"
+                          className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-[#FFF4E5]/35 bg-[#0C101B]/25 text-[#0C101B] transition-colors data-[state=checked]:border-[#F5A65B] data-[state=checked]:bg-[#F5A65B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] focus-visible:ring-offset-0"
                         >
                           <Checkbox.Indicator className="flex items-center justify-center text-[#0C101B]">
                             <Check className="h-3.5 w-3.5 stroke-[2.75]" />
@@ -584,7 +499,7 @@ const Login = () => {
                     )}
                     {error && (
                       <motion.p
-                        key="login-error"
+                        key={`login-error-${errorNonce}`}
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
@@ -637,10 +552,21 @@ const Login = () => {
                           enterKeyHint="send"
                           value={email}
                           onFocus={scrollFieldIntoView}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (emailFieldError) setEmailFieldError('');
+                            if (error) setError('');
+                          }}
+                          aria-invalid={emailFieldError ? 'true' : 'false'}
+                          aria-describedby={emailFieldError ? 'otp-email-error' : undefined}
                           placeholder="you@restaurant.com"
                           className="mt-1.5 flex h-12 w-full rounded-xl border border-[#FFF4E5]/25 bg-[#0C101B]/35 backdrop-blur-sm px-3.5 py-2 text-sm text-[#F8F5F0] placeholder:text-[#F8F5F0]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B]"
                         />
+                        {emailFieldError && (
+                          <p id="otp-email-error" className="mt-1 text-xs text-red-200">
+                            {emailFieldError}
+                          </p>
+                        )}
                       </div>
 
                       {error && (
@@ -676,8 +602,11 @@ const Login = () => {
 
                       <OtpCodeInput
                         value={otpCode}
-                        onChange={setOtpCode}
-                        onComplete={handleVerifyOtp}
+                        onChange={(next) => {
+                          setOtpCode(next);
+                          if (error) setError('');
+                        }}
+                        onSubmit={handleVerifyOtp}
                         disabled={busy}
                         hasError={Boolean(error)}
                       />
@@ -690,7 +619,7 @@ const Login = () => {
 
                       <Button
                         type="button"
-                        disabled={busy || otpCode.length !== 6}
+                        disabled={busy || otpCode.length < 6 || otpCode.length > 8}
                         onClick={() => handleVerifyOtp(otpCode)}
                         className="w-full h-12 rounded-xl bg-gradient-to-b from-[#F8B671] to-[#F29C47] text-[#0C101B] font-semibold text-sm"
                       >
@@ -715,7 +644,7 @@ const Login = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => { setOtpStep('email'); setOtpCode(''); setError(''); setNotice(''); }}
+                          onClick={() => { setOtpStep('email'); setOtpCode(''); setError(''); setNotice(''); setResendLeft(0); }}
                           className="min-h-[44px] px-1 text-[#F8F5F0]/85 hover:text-[#F8F5F0]"
                         >
                           Use a different email

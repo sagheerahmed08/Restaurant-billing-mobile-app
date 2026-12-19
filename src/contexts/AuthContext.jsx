@@ -258,15 +258,25 @@ export const AuthProvider = ({ children }) => {
   }, [loadStaff, session?.user?.id]);
 
   const completePasswordReset = useCallback(async () => {
+    let rpcError = null;
     try {
-      await supabase.rpc('clear_must_change_password');
-    } catch {
-      // Ignore if RPC is not deployed yet
+      const res = await supabase.rpc('clear_must_change_password');
+      rpcError = res?.error || null;
+    } catch (err) {
+      rpcError = err;
     }
     setPasswordRecovery(false);
+    let updatedStaff = null;
     if (session?.user?.id) {
-      await loadStaff(session.user.id);
+      updatedStaff = await loadStaff(session.user.id);
     }
+    if (rpcError && updatedStaff?.must_change_password) {
+      return {
+        ok: false,
+        error: 'Password was updated, but account status could not be refreshed. Please sign out and sign in again.',
+      };
+    }
+    return { ok: true, error: null };
   }, [loadStaff, session?.user?.id]);
 
   const isActiveStaff = Boolean(staff?.is_active && staff?.role);

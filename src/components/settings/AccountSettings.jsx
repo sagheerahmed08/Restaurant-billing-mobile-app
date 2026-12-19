@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { ShieldCheck, KeyRound, Lock, Unlink, Loader2, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, KeyRound, Lock, Loader2, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
@@ -13,7 +13,6 @@ const AccountSettings = () => {
   const { toast } = useToast();
   const { user, aal, isAal2, isOwner, refreshAal, lockPos } = useAuth();
 
-  const [identities, setIdentities] = useState([]);
   const [factors, setFactors] = useState([]);
   const [enrolling, setEnrolling] = useState(null); // { id, totp: { qr_code, secret } }
   const [totpCode, setTotpCode] = useState('');
@@ -22,11 +21,7 @@ const AccountSettings = () => {
   const [busy, setBusy] = useState(false);
 
   const loadSecurityState = useCallback(async () => {
-    const [{ data: idData }, { data: mfaData }] = await Promise.all([
-      supabase.auth.getUserIdentities(),
-      supabase.auth.mfa.listFactors(),
-    ]);
-    setIdentities(idData?.identities || []);
+    const { data: mfaData } = await supabase.auth.mfa.listFactors();
     const totpList = mfaData?.totp || [];
     setFactors(totpList);
     const verified = totpList.find((f) => f.status === 'verified');
@@ -36,26 +31,6 @@ const AccountSettings = () => {
   useEffect(() => {
     loadSecurityState();
   }, [loadSecurityState]);
-
-  const handleUnlink = async (identity) => {
-    if (identities.length <= 1) {
-      toast({
-        title: 'Cannot unlink',
-        description: 'Keep at least one sign-in method on your account.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.auth.unlinkIdentity(identity);
-    setBusy(false);
-    if (error) {
-      toast({ title: 'Could not unlink', description: error.message, variant: 'destructive' });
-      return;
-    }
-    toast({ title: 'Method unlinked' });
-    loadSecurityState();
-  };
 
   const startMfaEnroll = async () => {
     setBusy(true);
@@ -131,31 +106,11 @@ const AccountSettings = () => {
         </div>
       </div>
 
-      {/* Linked sign-in methods */}
-      <div className="rounded-2xl bg-card border border-border p-4 space-y-3">
-        <h2 className="font-semibold text-sm">Linked sign-in methods</h2>
-        <div className="divide-y divide-border">
-          {identities.map((idn) => (
-            <div key={idn.id} className="py-2.5 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium capitalize">{idn.provider}</p>
-                <p className="text-xs text-muted-foreground">{idn.identity_data?.email || user?.email}</p>
-              </div>
-              {idn.provider === 'google' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy || identities.length <= 1}
-                  onClick={() => handleUnlink(idn)}
-                  className="h-9 rounded-xl text-xs"
-                >
-                  <Unlink className="w-3.5 h-3.5 mr-1.5" />
-                  Unlink
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+      {/* Sign-in details */}
+      <div className="rounded-2xl bg-card border border-border p-4 space-y-1">
+        <h2 className="font-semibold text-sm">Sign-in account</h2>
+        <p className="text-sm font-medium">Email &amp; Password / Email code</p>
+        <p className="text-xs text-muted-foreground">{user?.email}</p>
       </div>
 
       {/* TOTP MFA */}
