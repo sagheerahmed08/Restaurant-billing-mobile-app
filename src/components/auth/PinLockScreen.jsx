@@ -4,6 +4,7 @@ import { KeyRound, Loader2, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { readEdgeFunctionResult } from '@/lib/edgeFunctionError';
 import { tapLight } from '@/lib/haptics';
 
 const PinLockScreen = () => {
@@ -36,18 +37,19 @@ const PinLockScreen = () => {
     const { data, error: fnError } = await supabase.functions.invoke('verify-pin', {
       body: { staffId: staff?.id, pin },
     });
+    const { payload, errorMessage } = await readEdgeFunctionResult(data, fnError);
     setBusy(false);
 
-    if (fnError || !data?.ok) {
+    if (fnError || !payload?.ok) {
       setPin('');
-      if (data?.reason === 'locked') {
+      if (payload?.reason === 'locked') {
         setError('Too many wrong PIN attempts. Locked for 15 minutes.');
-      } else if (data?.reason === 'no_pin') {
+      } else if (payload?.reason === 'no_pin') {
         setError('No POS PIN set yet. Sign out and set one in Settings → My Account.');
-      } else if (typeof data?.attempts_remaining === 'number') {
-        setError(`Incorrect PIN. ${data.attempts_remaining} attempt(s) left.`);
+      } else if (typeof payload?.attempts_remaining === 'number') {
+        setError(`Incorrect PIN. ${payload.attempts_remaining} attempt(s) left.`);
       } else {
-        setError('Could not verify PIN right now.');
+        setError(errorMessage || 'Could not verify PIN right now.');
       }
       return;
     }

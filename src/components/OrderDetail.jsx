@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'motion/react';
@@ -26,6 +27,7 @@ const OrderDetail = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { can, isOwner, isAal2 } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
@@ -137,6 +139,10 @@ const OrderDetail = () => {
     if (order.table_id && order.status === 'open') {
       await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', order.table_id);
     }
+    queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    queryClient.invalidateQueries({ queryKey: ['reports'] });
+    queryClient.invalidateQueries({ queryKey: ['tables'] });
+    queryClient.invalidateQueries({ queryKey: ['takeawayQueue'] });
     setConfirmDelete(false);
     toast({ title: 'Invoice deleted', description: `${order.invoice_number || 'The order'} and its items are gone.` });
     navigate('/orders');

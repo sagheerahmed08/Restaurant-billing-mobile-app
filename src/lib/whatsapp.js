@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { readEdgeFunctionResult } from '@/lib/edgeFunctionError';
 
 export const sendWhatsAppBill = async ({ order, items, settings }) => {
   if (!order.customer_phone) {
@@ -31,7 +32,9 @@ export const sendWhatsAppBill = async ({ order, items, settings }) => {
     },
   });
 
-  if (error) throw error;
-  if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
-  return data;
+  const { payload, errorMessage } = await readEdgeFunctionResult(data, error);
+  if (error || payload?.error) {
+    throw new Error(errorMessage || 'Failed to send WhatsApp bill.');
+  }
+  return payload ?? data;
 };

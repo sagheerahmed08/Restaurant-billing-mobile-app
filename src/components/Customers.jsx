@@ -103,13 +103,12 @@ const Customers = () => {
 
       const customersWithOrderCount = data.map((customer) => {
         const orders = customer.orders || [];
+        const paidOrders = orders.filter((o) => o.status === 'paid');
         return {
           ...customer,
-          orders_count: orders.length,
+          orders_count: paidOrders.length,
           // Only settled orders count as money taken; an open tab isn't spend yet.
-          total_spent: orders
-            .filter((o) => o.status === 'paid')
-            .reduce((sum, o) => sum + Number(o.total_amount || 0), 0),
+          total_spent: paidOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0),
         };
       });
       setCustomers(customersWithOrderCount);
@@ -135,6 +134,7 @@ const Customers = () => {
   };
   
   const handleSaveCustomer = async (customerId, updatedData) => {
+    if (readOnly) return;
     try {
       const { error } = await supabase
         .from('customers')
@@ -156,6 +156,7 @@ const Customers = () => {
   };
 
   const handleCreateCustomer = async (_id, newData) => {
+    if (readOnly) return;
     const { error } = await supabase.from('customers').insert({
       name: newData.name.trim(),
       phone: newData.phone.trim(),
@@ -178,6 +179,7 @@ const Customers = () => {
   };
 
   const handleDeleteCustomer = async (customerId) => {
+    if (readOnly) return;
     try {
       const { data: orders, error: checkError } = await supabase
         .from('orders')

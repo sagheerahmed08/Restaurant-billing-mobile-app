@@ -144,14 +144,14 @@ serve(async (req) => {
 
     const { data: shopRow } = await admin
       .from('shop_settings')
-      .select('shop_name')
+      .select('shopname')
       .limit(1)
       .maybeSingle();
 
     const userEmail = callerAuth.user.email;
     const nowFormatted = new Date().toUTCString();
     const deviceLabel = String(body?.device || req.headers.get('User-Agent') || 'Unknown device').slice(0, 120);
-    const shopName = String(shopRow?.shop_name || 'Digitize');
+    const shopName = String(shopRow?.shopname || 'Digitize');
 
     const htmlContent = PASSWORD_CHANGED_TEMPLATE
       .replaceAll('{{EMAIL}}', escapeHtml(userEmail))

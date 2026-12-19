@@ -31,7 +31,7 @@ const PaymentMethodSettings = () => {
     if (res && !res.ok) {
       toast({
         title: 'Could not update payment method',
-        description: res.error || 'Please try again.',
+        description: res.error?.message || (typeof res.error === 'string' ? res.error : 'Please try again.'),
         variant: 'destructive',
       });
       return;

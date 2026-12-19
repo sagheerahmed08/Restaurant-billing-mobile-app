@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { validateEmail } from '@/lib/authErrors';
+import { readEdgeFunctionResult } from '@/lib/edgeFunctionError';
 import BackButton from '@/components/shared/BackButton';
 import { ROLES as ROLE_LIST, ROLE_LABELS, ROLE_SUMMARIES } from '@/lib/permissions';
 
@@ -117,12 +118,13 @@ const StaffSettings = () => {
         role: form.role,
       },
     });
+    const { payload, errorMessage } = await readEdgeFunctionResult(data, fnError);
 
     setBusy(false);
-    if (fnError || data?.error) {
+    if (fnError || payload?.error) {
       toast({
         title: 'Couldn’t create the account',
-        description: data?.error || fnError?.message || 'Unexpected server error.',
+        description: errorMessage || 'Unexpected server error.',
         variant: 'destructive',
       });
       return;
@@ -206,11 +208,12 @@ const StaffSettings = () => {
     const { data, error: fnError } = await supabase.functions.invoke('admin-update-owner', {
       body: { email: trimmed },
     });
-    if (fnError || data?.error) {
+    const { payload, errorMessage } = await readEdgeFunctionResult(data, fnError);
+    if (fnError || payload?.error) {
       setBusy(false);
       toast({
         title: 'Couldn’t update owner email',
-        description: data?.error || fnError?.message || 'Unexpected server error.',
+        description: errorMessage || 'Unexpected server error.',
         variant: 'destructive',
       });
       return;

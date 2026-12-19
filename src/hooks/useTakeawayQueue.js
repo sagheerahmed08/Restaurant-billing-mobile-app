@@ -95,9 +95,13 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
       fulfillment_status: 'cancelled',
       closed_at: new Date().toISOString(),
     }, { requireOpen: true });
-    if (ok) toast({ title: 'Order closed', description: `${order.invoice_number} was not charged.` });
+    if (ok) {
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      toast({ title: 'Order closed', description: `${order.invoice_number} was not charged.` });
+    }
     return ok;
-  }, [toast, updateOrder]);
+  }, [queryClient, toast, updateOrder]);
 
   const settleOrder = useCallback(async (order, { paymentMethod, amountReceived, change }) => {
     if (!order) return false;
@@ -111,6 +115,8 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
     }, { requireOpen: true });
     setSaving(false);
     if (!ok) return false;
+    queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    queryClient.invalidateQueries({ queryKey: ['reports'] });
     toast({
       title: 'Payment Received',
       description: change > 0
@@ -118,7 +124,7 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
         : `${order.invoice_number} settled.`,
     });
     return true;
-  }, [currencySymbol, toast, updateOrder]);
+  }, [currencySymbol, queryClient, toast, updateOrder]);
 
   return {
     activeOrders: data?.activeOrders || [],
