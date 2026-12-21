@@ -45,7 +45,8 @@ const upsertCustomer = async (name, phone) => {
  * Shared order creation hook for both Dine In and Take Away.
  *
  * `payment` null sends the order to the kitchen unpaid; passing
- * { paymentMethod, amountReceived } settles it in the same write.
+ * { paymentMethod, amountReceived } settles it straight away: the order is
+ * inserted open, its items added, then it is updated to paid.
  */
 export const useCounterOrder = (orderType = 'takeaway') => {
   const { toast } = useToast();
@@ -67,10 +68,14 @@ export const useCounterOrder = (orderType = 'takeaway') => {
       const invoiceNumber = await nextInvoiceNumber();
       const settled = Boolean(payment);
 
+      // Always insert the order as open first, even when settling now. The
+      // order_items RLS policy only lets non-owner staff add lines to an order
+      // that is not yet 'paid', so a paid-on-insert order rejected its own
+      // items. Items go in while it is open; payment is applied afterwards.
       const payload = {
         order_type: orderType,
-        status: settled ? 'paid' : 'open',
-        fulfillment_status: settled ? 'completed' : 'pending',
+        status: 'open',
+        fulfillment_status: 'pending',
         invoice_number: invoiceNumber,
         customer_id: customerId,
         customer_name: customerName || defaultCustomer,
@@ -81,14 +86,15 @@ export const useCounterOrder = (orderType = 'takeaway') => {
         discount_amount: discountAmount,
         tax_amount: taxAmount,
         total_amount: totalAmount,
-        payment_method: settled ? payment.paymentMethod : null,
-        amount_received: settled ? payment.amountReceived : null,
-        closed_at: settled ? new Date().toISOString() : null,
+        payment_method: null,
+        amount_received: null,
+        closed_at: null,
       };
 
-      const { data: order, error: orderError } = await supabase
+      const { data: openOrder, error: orderError } = await supabase
         .from('orders').insert(payload).select().single();
       if (orderError) throw orderError;
+      let order = openOrder;
 
       const { error: itemsError } = await supabase.from('order_items').insert(
         items.map((item) => ({
@@ -102,9 +108,34 @@ export const useCounterOrder = (orderType = 'takeaway') => {
         }))
       );
       if (itemsError) {
-        // Never leave a total with nothing behind it.
+        // Never leave a total with nothing behind it. The order is still open
+        // with no items, which staff are allowed to delete.
         await supabase.from('orders').delete().eq('id', order.id);
         throw itemsError;
+      }
+
+      if (settled) {
+        const { data: paidOrder, error: settleError } = await supabase
+          .from('orders')
+          .update({
+            status: 'paid',
+            fulfillment_status: 'completed',
+            payment_method: payment.paymentMethod,
+            amount_received: payment.amountReceived,
+            closed_at: new Date().toISOString(),
+          })
+          .eq('id', order.id)
+          .select()
+          .single();
+        if (settleError) {
+          // Payment wasn't recorded: undo the whole sale rather than leave an
+          // unpaid order the cashier believes was settled. Lines first, since
+          // staff may only delete an open order that has none.
+          await supabase.from('order_items').delete().eq('order_id', order.id);
+          await supabase.from('orders').delete().eq('id', order.id);
+          throw settleError;
+        }
+        order = paidOrder;
       }
 
       queryClient.invalidateQueries({ queryKey: ['orderQueue'] });
