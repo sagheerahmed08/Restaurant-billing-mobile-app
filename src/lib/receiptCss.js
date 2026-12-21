@@ -175,9 +175,11 @@ export const POS_BASE_CSS = `
   letter-spacing: 0.03em;
 }
 .pos-footer-brand {
-  margin-top: 3px;
-  font-size: 0.82em;
-  color: #444444;
+  margin-top: 5px;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #555555;
 }
 .pos-copy-break {
   page-break-after: always;

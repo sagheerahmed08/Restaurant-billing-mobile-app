@@ -38,6 +38,14 @@ const Layout = ({ children }) => {
     <div className="min-h-screen text-foreground md:pl-24">
       <main className="max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+92px)] md:pb-10 min-h-screen flex flex-col [&>*]:min-w-0 [&>*]:w-full">
         {children}
+        <footer
+          aria-label="App watermark"
+          className="mt-auto pt-6 pb-2 text-center select-none pointer-events-none shrink-0"
+        >
+          <p className="text-[11px] font-medium tracking-[0.05em] text-muted-foreground/55">
+            Powered by <span className="font-semibold text-foreground/55">Digitize</span>
+          </p>
+        </footer>
       </main>
 
       {/* Tablet & desktop side navigation rail */}

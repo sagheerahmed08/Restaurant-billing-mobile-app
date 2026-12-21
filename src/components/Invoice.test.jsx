@@ -67,6 +67,7 @@ describe('POS Invoice template & receipt CSS', () => {
     expect(html).toContain('₹660.80');
     expect(html).toContain('CASH');
     expect(html).toContain('THANK YOU');
+    expect(html).toContain('Powered by Digitize');
     expect(html).not.toContain('Return Policy');
   });
 

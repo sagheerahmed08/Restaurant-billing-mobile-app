@@ -71,6 +71,7 @@ describe('escpos thermal receipt formatter', () => {
     expect(text).toContain('Rate');
     expect(text).toContain('Total');
     expect(text).toContain('Payment Method: UPI');
+    expect(text).toContain('Powered by Digitize');
     expect(text).not.toContain('Return Policy');
 
     for (const line of lines) {

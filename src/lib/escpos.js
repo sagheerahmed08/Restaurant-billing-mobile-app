@@ -199,6 +199,7 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
 
   lines.push({ text: '' });
   lines.push({ text: 'Thank you for dining with us!', align: 'center' });
+  lines.push({ text: 'Powered by Digitize', align: 'center' });
 
   return lines;
 };

@@ -202,11 +202,10 @@ const Invoice = React.forwardRef(({
         </div>
       )}
 
-      {full && (
-        <div className="pos-footer">
-          <p className="pos-footer-thanks">*** THANK YOU! VISIT AGAIN ***</p>
-        </div>
-      )}
+      <div className="pos-footer">
+        {full && <p className="pos-footer-thanks">*** THANK YOU! VISIT AGAIN ***</p>}
+        <p className="pos-footer-brand">Powered by Digitize</p>
+      </div>
     </div>
   );
 });
