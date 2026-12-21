@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail } from 'lucide-react';
+import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail, FileEdit } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SwitchIndicator } from '@/components/ui/switch';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { validateEmail } from '@/lib/authErrors';
 import { readEdgeFunctionResult } from '@/lib/edgeFunctionError';
+import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
 import { ROLES as ROLE_LIST, ROLE_LABELS, ROLE_SUMMARIES } from '@/lib/permissions';
 
@@ -29,9 +30,8 @@ const MIN_PASSWORD = 8;
 const EMPTY_FORM = { full_name: '', email: '', password: '', role: 'cashier' };
 
 const StaffSettings = () => {
-  const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, isOwner, isAal2, can, retryStaffLoad } = useAuth();
+  const { user, isOwner, can, retryStaffLoad } = useAuth();
   const { settings, updateSetting } = useShopSettings();
   const mayManageStaff = can('staff.manage');
   const mayChangeRoles = can('staff.roles');
@@ -97,6 +97,34 @@ const StaffSettings = () => {
       toast({ title: 'Couldn’t update', description: updateError.message, variant: 'destructive' });
       return;
     }
+    fetchStaff();
+  };
+
+  const toggleInvoiceEdit = async (member) => {
+    if (!mayManageStaff || member.role === 'owner') return;
+    tapLight();
+    const next = !member.can_edit_invoices;
+    const { error: updateError } = await supabase
+      .from('staff')
+      .update({ can_edit_invoices: next })
+      .eq('id', member.id);
+    if (updateError) {
+      const needsMigration = /can_edit_invoices|column|schema cache/i.test(updateError.message || '');
+      toast({
+        title: 'Couldn’t update permission',
+        description: needsMigration
+          ? 'Run supabase_invoice_access_no_totp_migration.sql in your Supabase SQL Editor first.'
+          : updateError.message,
+        variant: 'destructive',
+      });
+      return;
+    }
+    toast({
+      title: next ? 'Invoice edit enabled' : 'Invoice edit disabled',
+      description: next
+        ? `${member.full_name || member.email} can now edit settled invoices (deleting stays owner-only).`
+        : `${member.full_name || member.email} can no longer edit settled invoices.`,
+    });
     fetchStaff();
   };
 
@@ -249,24 +277,6 @@ const StaffSettings = () => {
         )}
       </div>
 
-      {isOwner && !isAal2 && (
-        <div className="rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">Two-factor verification required for owner changes</p>
-            <p className="text-muted-foreground mt-1">
-              Enable and verify TOTP MFA under <span className="font-medium text-foreground">Settings → My Account</span> to reach AAL2 before changing roles or staff status.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            className="h-9 rounded-xl text-xs shrink-0 self-start sm:self-center"
-            onClick={() => navigate('/settings/account')}
-          >
-            Set up 2FA
-          </Button>
-        </div>
-      )}
-
       {isOwner && (
         <div className="rounded-2xl bg-card border border-border p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -361,6 +371,33 @@ const StaffSettings = () => {
               </button>
             ))}
           </div>
+
+          {mayManageStaff && member.role !== 'owner' && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(member.can_edit_invoices)}
+              onClick={() => toggleInvoiceEdit(member)}
+              className="w-full flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/35 px-3 py-2.5 text-left min-h-[44px] hover:bg-muted/60 transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileEdit className="w-4 h-4 text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">Edit settled invoices</p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    Allow editing bills (only owner can delete)
+                  </p>
+                </div>
+              </div>
+              <SwitchIndicator checked={Boolean(member.can_edit_invoices)} />
+            </button>
+          )}
+
+          {!mayManageStaff && member.role !== 'owner' && member.can_edit_invoices && (
+            <p className="text-[11px] text-primary font-medium flex items-center gap-1.5 px-1">
+              <FileEdit className="w-3.5 h-3.5 shrink-0" /> Granted permission to edit settled invoices
+            </p>
+          )}
 
           {mayManageStaff && (
             <div className="flex gap-2">

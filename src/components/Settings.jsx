@@ -27,7 +27,7 @@ const MANAGE = [
 ];
 
 const CONFIGURE = [
-  { to: '/settings/account', icon: KeyRound, label: 'My Account', description: 'Linked sign-in methods, MFA and POS PIN' },
+  { to: '/settings/account', icon: KeyRound, label: 'My Account', description: 'Sign-in account and shared-device POS PIN' },
   { to: '/settings/restaurant', icon: Store, label: 'Restaurant Details', description: 'Name, address, tax and invoice fields', capability: 'settings.shop' },
   { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement', capability: 'settings.shop' },
   { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode and theme colour' },

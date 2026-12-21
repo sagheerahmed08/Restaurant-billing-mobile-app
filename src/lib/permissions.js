@@ -28,8 +28,8 @@ export const ROLE_LABELS = {
 };
 
 export const ROLE_SUMMARIES = {
-  owner: 'Full access, including staff, roles and settled invoices',
-  manager: 'Everything operational, but cannot change staff or roles',
+  owner: 'Full access, including staff, roles and deleting invoices',
+  manager: 'Operations and reports; invoice edits only when granted',
   cashier: 'Front counter: orders, payments, menu and customers',
   server: 'Floor service: take orders and request bills, no payments',
 };
@@ -57,6 +57,7 @@ const MATRIX = {
   'staff.manage':       [F, N, N, N],
   'staff.roles':        [F, N, N, N],
   'invoice.edit':       [F, N, N, N],
+  'invoice.delete':     [F, N, N, N],
   'invoice.void':       [F, F, L, N],
   'reports.view':       [F, F, F, N],
   'reports.export':     [F, F, N, N],
@@ -79,6 +80,7 @@ export const CAPABILITY_LABELS = {
   'staff.manage': 'Add/deactivate staff',
   'staff.roles': 'Change staff roles',
   'invoice.edit': 'Edit settled invoice',
+  'invoice.delete': 'Delete settled invoice',
   'invoice.void': 'Void/cancel invoice',
   'reports.view': 'View reports',
   'reports.export': 'Export reports',
@@ -88,20 +90,28 @@ export const CAPABILITY_LABELS = {
 
 export const CAPABILITIES = Object.keys(MATRIX);
 
-/** The raw level a role holds for a capability: 'full' | 'limited' | 'none'. */
-export const levelFor = (role, capability) => {
+/**
+ * The raw level a role holds for a capability: 'full' | 'limited' | 'none'.
+ * Non-owner staff can individually hold `can_edit_invoices` granted by an owner
+ * in Users & Staff (`staff.can_edit_invoices`), while `invoice.delete` stays
+ * strictly owner-only.
+ */
+export const levelFor = (role, capability, staff = null) => {
   const row = MATRIX[capability];
   if (!row) return N;                       // unknown capability: refuse rather than guess
   const column = ROLES.indexOf(role);
   if (column === -1) return N;              // unknown or absent role: refuse
+  if (capability === 'invoice.edit' && role !== 'owner' && staff?.can_edit_invoices === true) {
+    return F;
+  }
   return row[column];
 };
 
 /** True when the role may perform the capability at all, limited or not. */
-export const can = (role, capability) => levelFor(role, capability) !== N;
+export const can = (role, capability, staff = null) => levelFor(role, capability, staff) !== N;
 
 /** True when the role may, but the interface should confirm first. */
-export const isLimited = (role, capability) => levelFor(role, capability) === L;
+export const isLimited = (role, capability, staff = null) => levelFor(role, capability, staff) === L;
 
 /**
  * Routes a role may open. Anything not listed is available to every signed-in

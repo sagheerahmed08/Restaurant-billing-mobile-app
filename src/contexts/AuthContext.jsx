@@ -56,6 +56,7 @@ const writeCachedStaff = (row) => {
         role: row.role,
         is_active: true,
         must_change_password: false,
+        can_edit_invoices: Boolean(row.can_edit_invoices),
         pin_hash: Boolean(row.pin_hash),
       }));
     } else {
@@ -67,19 +68,6 @@ const writeCachedStaff = (row) => {
 };
 
 const POS_IDLE_KEY = 'digibill.posIdleMinutes';
-
-const readJwtAal = (token) => {
-  try {
-    const parts = token?.split('.');
-    if (!parts || parts.length < 2) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
-    const payload = JSON.parse(json);
-    return payload?.aal || null;
-  } catch {
-    return null;
-  }
-};
 
 const readPosIdleMinutes = () => {
   try {
@@ -106,26 +94,10 @@ export const AuthProvider = ({ children }) => {
   const [authProgress, setAuthProgress] = useState(12);
   const [sessionNotice, setSessionNotice] = useState('');
   const [passwordRecovery, setPasswordRecovery] = useState(false);
-  const [aal, setAal] = useState('aal1');
   const [posLocked, setPosLocked] = useState(false);
   const [posIdleMinutes, setPosIdleMinutesState] = useState(readPosIdleMinutes);
 
   const intentionalSignOutRef = useRef(false);
-
-  const refreshAal = useCallback(async () => {
-    try {
-      const { data } = await withTimeout(
-        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-        4000,
-        'MFA level check timed out',
-      );
-      if (data?.currentLevel) {
-        setAal(data.currentLevel);
-      }
-    } catch {
-      setAal('aal1');
-    }
-  }, []);
 
   const loadStaff = useCallback(async (userId) => {
     if (!userId) {
@@ -173,7 +145,6 @@ export const AuthProvider = ({ children }) => {
       setStaffError('');
       setPasswordRecovery(false);
       setPosLocked(false);
-      setAal('aal1');
       if (notice) setSessionNotice(notice);
       setTimeout(() => {
         intentionalSignOutRef.current = false;
@@ -206,15 +177,12 @@ export const AuthProvider = ({ children }) => {
         }
         setSession(current);
         if (current?.user) {
-          const tokenAal = readJwtAal(current.access_token);
-          if (tokenAal) setAal(tokenAal);
           queryClient.prefetchQuery({
             queryKey: DASHBOARD_STATS_KEY,
             queryFn: fetchDashboardStatsFromDb,
           }).catch(() => {});
           // Only block startup on fail-closed staff verification if we don't have
           // a previously verified active snapshot; revalidate in background either way.
-          refreshAal();
           const cachedStaff = readCachedStaff(current.user.id);
           if (cachedStaff) {
             setStaff(cachedStaff);
@@ -266,7 +234,6 @@ export const AuthProvider = ({ children }) => {
         setStaffError('');
         setPasswordRecovery(false);
         setPosLocked(false);
-        setAal('aal1');
         if (!intentionalSignOutRef.current) {
           setSessionNotice('Your session ended, please sign in again.');
         }
@@ -284,13 +251,11 @@ export const AuthProvider = ({ children }) => {
           setSessionNotice('');
         }
         const loaded = await loadStaff(next.user.id);
-        await refreshAal();
         if (event === 'TOKEN_REFRESHED' && loaded && !loaded.is_active) {
           await performSignOut('Your account was deactivated — contact the owner.');
         }
       } else {
         setStaff(null);
-        setAal('aal1');
       }
     });
 
@@ -299,7 +264,7 @@ export const AuthProvider = ({ children }) => {
       clearTimeout(safetyTimer);
       listener?.subscription?.unsubscribe();
     };
-  }, [loadStaff, performSignOut, refreshAal]);
+  }, [loadStaff, performSignOut]);
 
   // Realtime listener: if staff.is_active becomes false while signed in, sign out immediately.
   useEffect(() => {
@@ -317,6 +282,7 @@ export const AuthProvider = ({ children }) => {
             return;
           }
           if (payload.new) {
+            writeCachedStaff(payload.new);
             setStaff(payload.new);
           }
         },
@@ -439,13 +405,11 @@ export const AuthProvider = ({ children }) => {
     staffError,
     isActiveStaff,
     role,
-    aal,
-    isAal2: aal === 'aal2',
     isOwner: role === 'owner',
     canManageSettings: role === 'owner' || role === 'manager',
-    can: (capability) => can(role, capability),
-    isLimited: (capability) => isLimited(role, capability),
-    levelFor: (capability) => levelFor(role, capability),
+    can: (capability) => can(role, capability, staff),
+    isLimited: (capability) => isLimited(role, capability, staff),
+    levelFor: (capability) => levelFor(role, capability, staff),
     loading,
     authProgress,
     sessionNotice,
@@ -458,7 +422,6 @@ export const AuthProvider = ({ children }) => {
     posLocked,
     lockPos: () => setPosLocked(true),
     unlockPos: () => setPosLocked(false),
-    refreshAal,
     retryStaffLoad,
     signIn,
     signOut,
@@ -468,7 +431,6 @@ export const AuthProvider = ({ children }) => {
     staffError,
     isActiveStaff,
     role,
-    aal,
     loading,
     authProgress,
     sessionNotice,
@@ -478,7 +440,6 @@ export const AuthProvider = ({ children }) => {
     posIdleMinutes,
     setPosIdleMinutes,
     posLocked,
-    refreshAal,
     retryStaffLoad,
     signIn,
     signOut,

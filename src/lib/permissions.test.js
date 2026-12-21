@@ -25,4 +25,18 @@ describe('permissions fail-closed behaviour', () => {
     expect(can('owner', 'audit.view')).toBe(true);
     expect(can('cashier', 'audit.view')).toBe(false);
   });
+
+  it('keeps invoice deletion owner-only while allowing per-staff invoice edits when granted', () => {
+    expect(can('owner', 'invoice.edit')).toBe(true);
+    expect(can('owner', 'invoice.delete')).toBe(true);
+
+    for (const role of ['manager', 'cashier', 'server']) {
+      expect(can(role, 'invoice.edit')).toBe(false);
+      expect(can(role, 'invoice.edit', { can_edit_invoices: true })).toBe(true);
+      expect(can(role, 'invoice.delete')).toBe(false);
+      expect(can(role, 'invoice.delete', { can_edit_invoices: true })).toBe(false);
+    }
+
+    expect(can('guest', 'invoice.edit', { can_edit_invoices: true })).toBe(false);
+  });
 });

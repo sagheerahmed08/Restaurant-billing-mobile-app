@@ -23,18 +23,6 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 
-const decodeJwtPayload = (jwt: string): Record<string, unknown> => {
-  try {
-    const [, payload] = jwt.split('.');
-    if (!payload) return {};
-    const normalized = payload.replaceAll('-', '+').replaceAll('_', '/');
-    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
-    return JSON.parse(atob(padded));
-  } catch {
-    return {};
-  }
-};
-
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -71,14 +59,6 @@ serve(async (req) => {
 
     if (staffError || !callerStaff?.is_active || callerStaff.role !== 'owner') {
       return jsonResponse({ error: 'Only an active owner can change the primary owner email' }, 403);
-    }
-
-    // Enforce AAL2 if the owner already has verified MFA enrolled.
-    const { data: factorsData } = await admin.auth.admin.mfa.listFactors({ userId: callerId });
-    const hasVerifiedMfa = (factorsData?.factors || []).some((f) => f.status === 'verified');
-    const claims = decodeJwtPayload(jwt);
-    if (hasVerifiedMfa && claims.aal !== 'aal2') {
-      return jsonResponse({ error: 'Verify two-factor authentication (AAL2) before changing the owner email' }, 403);
     }
 
     const body = await req.json().catch(() => ({}));

@@ -28,7 +28,7 @@ const OrderDetail = () => {
   const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { can, isOwner, isAal2 } = useAuth();
+  const { can, isOwner } = useAuth();
   const { toast } = useToast();
   const { settings } = useShopSettings();
   const { printer } = usePrinterSettings();
@@ -146,7 +146,7 @@ const OrderDetail = () => {
       toast({
         title: 'Could not delete',
         description: error.message.includes('policy')
-          ? 'Only an owner with 2FA (AAL2) can delete a settled invoice.'
+          ? 'Only an owner can delete a settled invoice.'
           : error.message,
         variant: 'destructive',
       });
@@ -181,39 +181,19 @@ const OrderDetail = () => {
               variant="outline"
               size="icon"
               className="h-10 w-10 rounded-xl"
-              onClick={() => {
-                if (!isAal2) {
-                  toast({
-                    title: 'Two-factor verification required',
-                    description: 'Verify TOTP 2FA in Settings → My Account before editing a settled invoice.',
-                    variant: 'destructive',
-                  });
-                  return;
-                }
-                setIsEditing(true);
-              }}
+              onClick={() => setIsEditing(true)}
               aria-label="Edit invoice"
             >
               <Pencil className="w-4 h-4" />
             </Button>
           )}
-          {/* Hard deletes of settled/cancelled records are restricted to owners with AAL2 in Postgres RLS. */}
-          {isOwner && (
+          {/* Hard deletes of settled/cancelled records are strictly owner-only. */}
+          {can('invoice.delete') && isOwner && (
             <Button
               variant="outline"
               size="icon"
               className="h-10 w-10 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={() => {
-                if (!isAal2) {
-                  toast({
-                    title: 'Two-factor verification required',
-                    description: 'Verify TOTP 2FA in Settings → My Account before deleting an invoice.',
-                    variant: 'destructive',
-                  });
-                  return;
-                }
-                setConfirmDelete(true);
-              }}
+              onClick={() => setConfirmDelete(true)}
               aria-label="Delete invoice"
             >
               <Trash2 className="w-4 h-4" />
