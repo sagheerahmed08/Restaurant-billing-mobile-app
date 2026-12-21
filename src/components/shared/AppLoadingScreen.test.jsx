@@ -21,4 +21,16 @@ describe('AppLoadingScreen', () => {
     expect(html).toContain('aria-valuenow="100"');
     expect(html).toContain('clip-path:inset(0 0% 0 0)');
   });
+
+  it('uses dark splash gradient when dark mode class is active', () => {
+    globalThis.document = {
+      documentElement: { classList: { contains: (cls) => cls === 'dark' } },
+    };
+    try {
+      const html = renderToStaticMarkup(<AppLoadingScreen isLoading progressHint={30} />);
+      expect(html).toContain('#090D16');
+    } finally {
+      delete globalThis.document;
+    }
+  });
 });

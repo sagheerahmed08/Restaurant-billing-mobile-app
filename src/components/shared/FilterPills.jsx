@@ -12,24 +12,24 @@ import React, { useEffect, useRef } from 'react';
 // ones only tint their text, keeping the row calm when nothing is chosen.
 const TONES = {
   blue: {
-    on: 'bg-primary text-primary-foreground border-primary',
-    off: 'bg-card border-border text-primary',
+    on: 'bg-primary text-primary-foreground border-primary shadow-sm',
+    off: 'bg-card border-border text-primary hover:bg-accent/60',
   },
   green: {
-    on: 'bg-emerald-600 text-white border-emerald-600',
-    off: 'bg-card border-border text-emerald-700 dark:text-emerald-400',
+    on: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+    off: 'bg-card border-border text-emerald-700 dark:text-emerald-400 hover:bg-accent/60',
   },
   amber: {
-    on: 'bg-amber-500 text-white border-amber-500',
-    off: 'bg-card border-border text-amber-700 dark:text-amber-400',
+    on: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+    off: 'bg-card border-border text-amber-700 dark:text-amber-400 hover:bg-accent/60',
   },
   red: {
-    on: 'bg-red-600 text-white border-red-600',
-    off: 'bg-card border-border text-red-700 dark:text-red-400',
+    on: 'bg-red-600 text-white border-red-600 shadow-sm',
+    off: 'bg-card border-border text-red-700 dark:text-red-400 hover:bg-accent/60',
   },
   neutral: {
-    on: 'bg-primary text-primary-foreground border-primary',
-    off: 'bg-card border-border text-muted-foreground',
+    on: 'bg-primary text-primary-foreground border-primary shadow-sm',
+    off: 'bg-card border-border text-foreground/75 hover:text-foreground hover:bg-accent/60',
   },
 };
 

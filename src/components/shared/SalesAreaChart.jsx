@@ -50,12 +50,12 @@ const SalesAreaChart = ({
             </linearGradient>
           </defs>
           {[0, 0.33, 0.66, 1].map((f) => (
-            <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke="hsl(var(--border))" strokeWidth="1" />
+            <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke="hsl(var(--border))" strokeOpacity="0.7" strokeWidth="1" />
           ))}
           {area && <path d={area} fill={`url(#${gradientId})`} />}
           {line && <path d={line} fill="none" stroke="hsl(var(--primary))" strokeWidth="2.5" strokeLinecap="round" />}
           {showDot && (
-            <circle cx={shown.x} cy={shown.y} r="4" fill="hsl(var(--primary))" stroke="white" strokeWidth="2" />
+            <circle cx={shown.x} cy={shown.y} r="4" fill="hsl(var(--primary))" stroke="hsl(var(--card))" strokeWidth="2" />
           )}
           {points.map((point) => (
             <rect
@@ -83,7 +83,7 @@ const SalesAreaChart = ({
         </svg>
         {showDot && (
           <div
-            className="absolute -top-1 px-2 py-1 rounded-lg bg-foreground text-background text-[10px] font-semibold shadow-md pointer-events-none -translate-x-1/2"
+            className="absolute -top-1 px-2 py-1 rounded-lg bg-foreground text-background dark:bg-popover dark:text-foreground dark:border dark:border-primary/40 text-[10px] font-semibold shadow-md pointer-events-none -translate-x-1/2"
             style={{ left: `${(shown.x / width) * 100}%` }}
           >
             {currencySymbol}{shown.value.toFixed(2)}

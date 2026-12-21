@@ -9,7 +9,21 @@
     <link rel="dns-prefetch" href="https://ttccjomkarpwmbmvljhk.supabase.co" />
     <link rel="preconnect" href="https://ttccjomkarpwmbmvljhk.supabase.co" crossorigin />
     <title>digidine</title>
-    <style>html,body,#root{min-height:100%;margin:0;background:#EAF0FD;}</style>
+    <style>
+      :root { color-scheme: light; --boot-bg: #EAF0FD; }
+      html.dark { color-scheme: dark; --boot-bg: #0C1019; }
+      html { min-height: 100%; margin: 0; background-color: var(--boot-bg); }
+      body, #root { min-height: 100%; margin: 0; }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('digibill.darkMode') === 'true') {
+          document.documentElement.classList.add('dark');
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) themeMeta.setAttribute('content', '#0C1019');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

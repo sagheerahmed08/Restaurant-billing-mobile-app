@@ -54,15 +54,15 @@ const CustomerEditForm = ({ customer, onSave, submitLabel = 'Save Changes' }) =>
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Name</label>
+        <label htmlFor="name" className="block text-sm font-medium text-foreground">Name</label>
         <Input id="name" name="name" value={formData.name} onChange={handleChange} required />
       </div>
       <div>
-        <label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
+        <label htmlFor="phone" className="block text-sm font-medium text-foreground">Phone</label>
         <Input id="phone" name="phone" value={formData.phone} onChange={handleChange} required />
       </div>
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email (Optional)</label>
+        <label htmlFor="email" className="block text-sm font-medium text-foreground">Email (Optional)</label>
         <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} />
       </div>
       <DialogFooter>

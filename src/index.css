@@ -52,47 +52,51 @@
   }
  
   .dark {
-    /* Deep charcoal rather than inverted white, with surfaces that read as lit
-       glass sitting on it. */
-    --background: 220 24% 6%;
-    --foreground: 210 20% 98%;
-    --card: 217 30% 16%;
-    --card-foreground: 210 20% 98%;
-    --popover: 217 30% 14%;
-    --popover-foreground: 210 20% 98%;
-    --glass-surface: 0.55;
-    --glass-strong: 0.8;
-    --glass-blur: 22px;
-    --primary: 217.2 91.2% 59.8%; /* Default Dark Blue */
-    --primary-foreground: 210 20% 98%;
-    --secondary: 215 27.9% 16.9%;
-    --secondary-foreground: 210 20% 98%;
-    --muted: 215 27.9% 16.9%;
-    --muted-foreground: 217.9 10.6% 64.9%;
-    --accent: 215 27.9% 16.9%;
-    --accent-foreground: 210 20% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 213 20% 34%;
-    --input: 213 20% 34%;
-    --ring: 217.2 91.2% 59.8%;
+    color-scheme: dark;
+    /* Obsidian / midnight slate canvas with clear elevation steps */
+    --background: 222 30% 7%;
+    --foreground: 213 32% 96%;
+    --card: 222 25% 11.5%;
+    --card-foreground: 213 32% 96%;
+    --popover: 222 27% 13.5%;
+    --popover-foreground: 213 32% 96%;
+    --glass-surface: 0.72;
+    --glass-strong: 0.9;
+    --glass-blur: 20px;
+    --primary: 217.2 91.2% 62%; /* Luminous Dark Blue */
+    --primary-foreground: 222 40% 99%;
+    --secondary: 221 22% 16%;
+    --secondary-foreground: 213 28% 92%;
+    --muted: 221 22% 16%;
+    --muted-foreground: 216 16% 68%;
+    --accent: 221 24% 18%;
+    --accent-foreground: 213 32% 96%;
+    --destructive: 0 76% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 20% 22%;
+    --input: 220 20% 24%;
+    --ring: 217.2 91.2% 62%;
   }
 
   .dark[data-theme="default"] {
-    --primary: 217.2 91.2% 59.8%; /* Dark Blue */
-    --primary-foreground: 210 20% 98%;
+    --primary: 217.2 91.2% 62%; /* Dark Blue */
+    --primary-foreground: 222 40% 99%;
+    --ring: 217.2 91.2% 62%;
   }
   .dark[data-theme="green"] {
-    --primary: 147.4 60% 50%; /* Dark Green */
+    --primary: 145 68% 48%; /* Dark Green */
     --primary-foreground: 150 50% 98%;
+    --ring: 145 68% 48%;
   }
   .dark[data-theme="purple"] {
-    --primary: 265.1 75.3% 60.8%; /* Dark Purple */
-    --primary-foreground: 260 50% 98%;
+    --primary: 264 82% 66%; /* Dark Purple */
+    --primary-foreground: 260 50% 99%;
+    --ring: 264 82% 66%;
   }
   .dark[data-theme="orange"] {
-    --primary: 28.6 85% 55.1%; /* Dark Orange */
-    --primary-foreground: 30 50% 98%;
+    --primary: 26 92% 58%; /* Dark Orange */
+    --primary-foreground: 30 60% 99%;
+    --ring: 26 92% 58%;
   }
 }
 
@@ -112,8 +116,13 @@
       radial-gradient(50rem 36rem at 108% 8%, hsl(268 70% 58% / 0.06), transparent 60%);
     background-attachment: fixed;
   }
-  body, .bg-background, .text-foreground, .bg-card, .text-card-foreground, .border-border, .neumorphism, .glass-morphism {
-    transition: background-color 0.3s ease-in-out, color 0.3s ease-in-out, border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+  .dark body {
+    background-image:
+      radial-gradient(56rem 36rem at 12% -10%, hsl(var(--primary) / 0.12), transparent 62%),
+      radial-gradient(48rem 34rem at 106% 8%, hsl(265 75% 58% / 0.08), transparent 60%);
+  }
+  .dark .text-destructive {
+    color: hsl(0 86% 68%);
   }
 }
 
@@ -136,7 +145,10 @@
       0 8px 24px -12px hsl(220 40% 20% / 0.12);
   }
   .dark .bg-card.bg-card {
-    background-color: hsl(var(--card) / 0.82);
+    background-color: hsl(var(--card) / 0.9);
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.05),
+      0 12px 28px -14px hsl(222 65% 2% / 0.72);
   }
 
   /* Menus, dialogs and the nav sit above content, so they are more opaque -

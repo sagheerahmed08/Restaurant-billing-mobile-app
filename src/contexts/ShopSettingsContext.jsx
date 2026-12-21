@@ -254,6 +254,10 @@ export const ShopSettingsProvider = ({ children }) => {
       root.classList.remove('dark');
     }
     root.setAttribute('data-theme', settings.theme || 'default');
+    const themeMeta = window.document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', settings.darkMode ? '#0C1019' : '#EAF0FD');
+    }
   }, [settings.darkMode, settings.theme]);
 
   const value = useMemo(

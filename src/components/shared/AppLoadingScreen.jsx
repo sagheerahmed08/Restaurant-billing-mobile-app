@@ -102,6 +102,16 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
 
   const rounded = Math.round(displayProgress);
   const clamped = Math.max(0, Math.min(100, displayProgress));
+  const [isDark] = useState(() => {
+    if (typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark')) {
+      return true;
+    }
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('digibill.darkMode') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const baseUrl = import.meta.env.BASE_URL || './';
   const unfilledSrc = `${baseUrl}digidine-3d-unfilled.webp`;
   const filledSrc = `${baseUrl}digidine-3d-filled.webp`;
@@ -120,19 +130,35 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       aria-label={`Loading digidine, ${rounded}%`}
       className="relative min-h-screen w-full overflow-hidden flex flex-col items-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] select-none"
       style={{
-        background: 'linear-gradient(180deg, #EAF0FD 0%, #D9E4FA 68%, #93A7E1 100%)',
+        background: isDark
+          ? 'linear-gradient(180deg, #090D16 0%, #0E1628 65%, #172542 100%)'
+          : 'linear-gradient(180deg, #EAF0FD 0%, #D9E4FA 68%, #93A7E1 100%)',
       }}
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-10 left-[14%] w-40 h-40 rounded-full bg-[#93A7E1]/30 blur-2xl" />
-        <div className="absolute top-[22%] right-[10%] w-48 h-48 rounded-full bg-white/55 blur-2xl" />
-        <div className="absolute bottom-[18%] left-[8%] w-56 h-56 rounded-full bg-[#93A7E1]/25 blur-3xl" />
-        <div className="absolute -bottom-12 right-[18%] w-44 h-44 rounded-full bg-[#6F86D6]/25 blur-2xl" />
+        {isDark ? (
+          <>
+            <div className="absolute -top-10 left-[14%] w-44 h-44 rounded-full bg-[#3B82F6]/15 blur-3xl" />
+            <div className="absolute top-[28%] right-[8%] w-52 h-52 rounded-full bg-[#6366F1]/12 blur-3xl" />
+            <div className="absolute -bottom-12 right-[18%] w-48 h-48 rounded-full bg-[#1D4ED8]/20 blur-3xl" />
+          </>
+        ) : (
+          <>
+            <div className="absolute -top-10 left-[14%] w-40 h-40 rounded-full bg-[#93A7E1]/30 blur-2xl" />
+            <div className="absolute top-[22%] right-[10%] w-48 h-48 rounded-full bg-white/55 blur-2xl" />
+            <div className="absolute bottom-[18%] left-[8%] w-56 h-56 rounded-full bg-[#93A7E1]/25 blur-3xl" />
+            <div className="absolute -bottom-12 right-[18%] w-44 h-44 rounded-full bg-[#6F86D6]/25 blur-2xl" />
+          </>
+        )}
       </div>
 
       {/* Centered 3D DigiDine logo filling left-to-right */}
       <div className="relative z-10 flex-1 w-full flex items-center justify-center">
-        <div className="relative w-72 sm:w-80 aspect-[960/360]">
+        <div
+          className={`relative w-72 sm:w-80 aspect-[960/360] ${
+            isDark ? 'rounded-3xl bg-[#DCE6FA]/92 px-4 py-2 shadow-[0_20px_50px_-15px_rgba(37,99,235,0.45)]' : ''
+          }`}
+        >
           <img
             src={unfilledSrc}
             alt=""
@@ -163,15 +189,17 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
         className="relative z-10 mt-auto flex flex-col items-center gap-0.5 text-center"
         aria-hidden="true"
       >
-        <span className="text-[11px] font-medium tracking-wide text-[#01117A]/60 leading-none">
+        <span className={`text-[11px] font-medium tracking-wide leading-none ${isDark ? 'text-slate-300/80' : 'text-[#01117A]/60'}`}>
           a product of
         </span>
-        <img
-          src={digitizeSrc}
-          alt=""
-          decoding="async"
-          className="w-28 sm:w-32 aspect-[480/160] object-contain"
-        />
+        <div className={isDark ? 'rounded-xl bg-[#DCE6FA]/90 px-3 py-0.5 mt-0.5' : ''}>
+          <img
+            src={digitizeSrc}
+            alt=""
+            decoding="async"
+            className="w-28 sm:w-32 aspect-[480/160] object-contain"
+          />
+        </div>
       </div>
     </motion.div>
   );

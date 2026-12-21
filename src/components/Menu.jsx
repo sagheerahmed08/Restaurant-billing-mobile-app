@@ -159,8 +159,10 @@ const Menu = () => {
           <button
             key={option.value}
             onClick={() => setAvailability(option.value)}
-            className={`tap-safe press px-3 h-8 rounded-full text-[11px] font-semibold transition-colors ${
-              availability === option.value ? 'bg-foreground text-background' : 'bg-muted/60 text-muted-foreground'
+            className={`tap-safe press px-3 h-8 rounded-full text-[11px] font-semibold border transition-colors ${
+              availability === option.value
+                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                : 'bg-card border-border text-foreground/75 hover:text-foreground'
             }`}
           >
             {option.label}
