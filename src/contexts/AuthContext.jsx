@@ -45,6 +45,7 @@ export const AuthProvider = ({ children }) => {
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [authProgress, setAuthProgress] = useState(12);
   const [sessionNotice, setSessionNotice] = useState('');
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [aal, setAal] = useState('aal1');
@@ -130,6 +131,7 @@ export const AuthProvider = ({ children }) => {
 
     const init = async () => {
       try {
+        if (active) setAuthProgress(20);
         const { data: { session: current }, error } = await withTimeout(
           supabase.auth.getSession(),
           10000,
@@ -139,12 +141,17 @@ export const AuthProvider = ({ children }) => {
         if (error) {
           setSession(null);
           setStaff(null);
+          setAuthProgress(100);
           setLoading(false);
           return;
         }
         setSession(current);
         if (current?.user) {
+          setAuthProgress(60);
           await Promise.all([loadStaff(current.user.id), refreshAal()]);
+          if (active) setAuthProgress(95);
+        } else {
+          setAuthProgress(90);
         }
       } catch (err) {
         // Only clear session if the stored refresh token itself was rejected;
@@ -155,7 +162,10 @@ export const AuthProvider = ({ children }) => {
         }
       } finally {
         clearTimeout(safetyTimer);
-        if (active) setLoading(false);
+        if (active) {
+          setAuthProgress(100);
+          setLoading(false);
+        }
       }
     };
 
@@ -357,6 +367,7 @@ export const AuthProvider = ({ children }) => {
     isLimited: (capability) => isLimited(role, capability),
     levelFor: (capability) => levelFor(role, capability),
     loading,
+    authProgress,
     sessionNotice,
     clearSessionNotice: () => setSessionNotice(''),
     mustChangePassword,
@@ -379,6 +390,7 @@ export const AuthProvider = ({ children }) => {
     role,
     aal,
     loading,
+    authProgress,
     sessionNotice,
     mustChangePassword,
     completePasswordReset,

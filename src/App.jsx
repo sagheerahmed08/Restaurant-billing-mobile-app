@@ -1,8 +1,8 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { UtensilsCrossed, AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
+import { AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
@@ -13,6 +13,7 @@ import ResetPassword from '@/components/auth/ResetPassword';
 import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
+import AppLoadingScreen from '@/components/shared/AppLoadingScreen';
 import SplashIntro from '@/components/shared/SplashIntro';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -128,6 +129,7 @@ const FullscreenNotice = ({ title, description, actions }) => (
 const RequireStaff = ({ children }) => {
   const {
     loading,
+    authProgress,
     session,
     staffError,
     isActiveStaff,
@@ -136,46 +138,21 @@ const RequireStaff = ({ children }) => {
     retryStaffLoad,
     signOut,
   } = useAuth();
-  const baseUrl = import.meta.env.BASE_URL || './';
+  const [loaderDone, setLoaderDone] = useState(false);
 
-  if (loading) {
-    const splashLandscape = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px), (orientation: landscape)')?.matches;
-    const splashPoster = `${baseUrl}login-bg-${splashLandscape ? 'landscape' : 'portrait'}-poster.jpg`;
+  useEffect(() => {
+    if (loading) {
+      setLoaderDone(false);
+    }
+  }, [loading]);
+
+  if (loading || !loaderDone) {
     return (
-      <div
-        className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center bg-[#0C101B] text-[#F8F5F0]"
-        aria-busy="true"
-        aria-label="Loading Digitize"
-      >
-        <img
-          src={splashPoster}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover opacity-80"
-        />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, ease: 'easeOut' }}
-          className="relative z-10 flex flex-col items-center gap-4"
-        >
-          <motion.div
-            animate={{ scale: [1, 1.06, 1], opacity: [0.9, 1, 0.9] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-            className="w-16 h-16 rounded-2xl flex items-center justify-center border border-[#FFF4E5]/20 bg-[#FFF4E5]/10 backdrop-blur-md text-[#F5A65B] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
-          >
-            <UtensilsCrossed className="w-7 h-7" strokeWidth={1.9} />
-          </motion.div>
-          <div className="w-24 h-1 rounded-full bg-white/15 overflow-hidden">
-            <motion.div
-              initial={{ x: '-100%' }}
-              animate={{ x: '200%' }}
-              transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
-              className="h-full w-1/2 rounded-full bg-[#F5A65B]"
-            />
-          </div>
-        </motion.div>
-      </div>
+      <AppLoadingScreen
+        isLoading={loading}
+        progressHint={authProgress}
+        onReady={() => setLoaderDone(true)}
+      />
     );
   }
 
