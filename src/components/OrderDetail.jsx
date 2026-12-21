@@ -34,7 +34,24 @@ const OrderDetail = () => {
   const { printer } = usePrinterSettings();
   const invoiceRef = useRef();
 
-  const handlePrint = useAppPrint(invoiceRef);
+  const invoiceDataForPrint = order ? {
+    customerInfo: {
+      name: order.customer?.name || order.customer_name,
+      phone: order.customer?.phone || order.customer_phone,
+    },
+    tableName: order.table_name,
+    items: order.order_items,
+    subtotal: order.subtotal,
+    discount: order.discount_amount,
+    tax: order.tax_amount,
+    total: order.total_amount,
+    invoiceNumber: order.invoice_number,
+    paymentMethod: order.payment_method,
+    orderType: order.order_type,
+    date: order.closed_at || order.created_at,
+  } : null;
+
+  const handlePrint = useAppPrint(invoiceRef, { receiptData: invoiceDataForPrint });
 
   useEffect(() => {
     let active = true;
@@ -141,23 +158,6 @@ const OrderDetail = () => {
     setConfirmDelete(false);
     toast({ title: 'Invoice deleted', description: `${order.invoice_number || 'The order'} and its items are gone.` });
     navigate('/orders');
-  };
-
-  const invoiceDataForPrint = {
-    customerInfo: {
-      name: order.customer?.name || order.customer_name,
-      phone: order.customer?.phone || order.customer_phone,
-    },
-    tableName: order.table_name,
-    items: order.order_items,
-    subtotal: order.subtotal,
-    discount: order.discount_amount,
-    tax: order.tax_amount,
-    total: order.total_amount,
-    invoiceNumber: order.invoice_number,
-    paymentMethod: order.payment_method,
-    orderType: order.order_type,
-    date: order.closed_at || order.created_at,
   };
 
   const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';

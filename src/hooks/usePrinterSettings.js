@@ -28,6 +28,10 @@ const DEFAULTS = {
   fontScale: 'normal',
   copies: 1,
   autoPrint: false,
+  mode: 'system', // 'system' | 'bluetooth'
+  btAddress: '',
+  btName: '',
+  btType: 'classic',
 };
 
 // Same-document broadcast. Every usePrinterSettings() call has its own state,
@@ -64,7 +68,11 @@ export const usePrinterSettings = () => {
 
   const broadcast = (next) => {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* blocked storage */ }
-    window.dispatchEvent(new CustomEvent(CHANNEL, { detail: next }));
+    // Dispatch on a microtask so listener hooks in sibling components (e.g. off-screen Invoice)
+    // never update synchronously inside another component's setState updater.
+    queueMicrotask(() => {
+      window.dispatchEvent(new CustomEvent(CHANNEL, { detail: next }));
+    });
   };
 
   const update = useCallback((patch) => {
@@ -78,7 +86,9 @@ export const usePrinterSettings = () => {
   const reset = useCallback(() => {
     const next = { ...DEFAULTS };
     try { localStorage.removeItem(KEY); } catch { /* blocked storage */ }
-    window.dispatchEvent(new CustomEvent(CHANNEL, { detail: next }));
+    queueMicrotask(() => {
+      window.dispatchEvent(new CustomEvent(CHANNEL, { detail: next }));
+    });
     setPrinter(next);
   }, []);
 

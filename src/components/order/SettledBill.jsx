@@ -24,19 +24,9 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const { settings } = useShopSettings();
   const { toast } = useToast();
   const invoiceRef = useRef();
-  const handlePrint = useAppPrint(invoiceRef);
   const [sending, setSending] = useState(false);
   const { printer } = usePrinterSettings();
   const autoPrinted = useRef(false);
-
-  // Print on settle, once per settled bill: without the guard a re-render would
-  // fire the print dialog again.
-  useEffect(() => {
-    if (printer.autoPrint && !autoPrinted.current) {
-      autoPrinted.current = true;
-      handlePrint();
-    }
-  }, [printer.autoPrint, handlePrint]);
 
   const invoiceProps = {
     items: invoice.items,
@@ -51,6 +41,17 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
     orderType: invoice.order_type,
     date: invoice.closed_at || invoice.created_at,
   };
+
+  const handlePrint = useAppPrint(invoiceRef, { receiptData: invoiceProps });
+
+  // Print on settle, once per settled bill: without the guard a re-render would
+  // fire the print dialog again.
+  useEffect(() => {
+    if (printer.autoPrint && !autoPrinted.current) {
+      autoPrinted.current = true;
+      handlePrint();
+    }
+  }, [printer.autoPrint, handlePrint]);
 
   const sendWhatsApp = async () => {
     setSending(true);

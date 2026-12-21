@@ -30,6 +30,7 @@ const CustomerDetail = () => {
   const invoiceRef = useRef();
 
   const handlePrint = useAppPrint(invoiceRef, {
+    receiptData: selectedInvoiceData,
     onAfterPrint: () => setSelectedInvoiceData(null),
   });
 
