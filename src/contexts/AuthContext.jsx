@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { supabase } from '@/lib/supabase';
 import { queryClient } from '@/lib/queryClient';
 import { can, isLimited, levelFor } from '@/lib/permissions';
+import { DASHBOARD_STATS_KEY, fetchDashboardStatsFromDb } from '@/hooks/useDashboardStats';
 
 const AuthContext = createContext();
 
@@ -13,13 +14,57 @@ const withTimeout = (promise, ms, fallbackError = 'Request timed out') =>
     new Promise((_, reject) => setTimeout(() => reject(new Error(fallbackError)), ms)),
   ]);
 
+const STAFF_CACHE_KEY = 'digibill_staff_cache';
+
 const USER_CACHE_KEYS = [
   'digibill.dismissedNotifications',
   'digibill.muteAlerts',
   'digibill_notifications',
   'digibill_notifications_muted',
   'digibill_shop_settings',
+  STAFF_CACHE_KEY,
 ];
+
+const readCachedStaff = (userId) => {
+  if (!userId) return null;
+  try {
+    const raw = localStorage.getItem(STAFF_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed
+      && parsed.id === userId
+      && parsed.is_active === true
+      && parsed.role
+      && !parsed.must_change_password
+    ) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+};
+
+const writeCachedStaff = (row) => {
+  try {
+    if (row && row.id && row.is_active && row.role && !row.must_change_password) {
+      localStorage.setItem(STAFF_CACHE_KEY, JSON.stringify({
+        id: row.id,
+        email: row.email,
+        full_name: row.full_name,
+        role: row.role,
+        is_active: true,
+        must_change_password: false,
+        pin_hash: Boolean(row.pin_hash),
+      }));
+    } else {
+      localStorage.removeItem(STAFF_CACHE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+};
 
 const POS_IDLE_KEY = 'digibill.posIdleMinutes';
 
@@ -101,6 +146,7 @@ export const AuthProvider = ({ children }) => {
         setStaffError(error.message || 'Can’t reach the server — retry.');
         return null;
       }
+      writeCachedStaff(data);
       setStaff(data);
       return data;
     } catch (err) {
@@ -162,11 +208,28 @@ export const AuthProvider = ({ children }) => {
         if (current?.user) {
           const tokenAal = readJwtAal(current.access_token);
           if (tokenAal) setAal(tokenAal);
-          setAuthProgress(60);
-          // Only block startup on fail-closed staff verification; verify MFA AAL in background.
+          queryClient.prefetchQuery({
+            queryKey: DASHBOARD_STATS_KEY,
+            queryFn: fetchDashboardStatsFromDb,
+          }).catch(() => {});
+          // Only block startup on fail-closed staff verification if we don't have
+          // a previously verified active snapshot; revalidate in background either way.
           refreshAal();
-          await loadStaff(current.user.id);
-          if (active) setAuthProgress(95);
+          const cachedStaff = readCachedStaff(current.user.id);
+          if (cachedStaff) {
+            setStaff(cachedStaff);
+            setAuthProgress(100);
+            if (active) setLoading(false);
+            loadStaff(current.user.id).then((fresh) => {
+              if (active && fresh && !fresh.is_active) {
+                performSignOut('Your account was deactivated — contact the owner.');
+              }
+            });
+          } else {
+            setAuthProgress(60);
+            await loadStaff(current.user.id);
+            if (active) setAuthProgress(95);
+          }
         } else {
           setAuthProgress(90);
         }

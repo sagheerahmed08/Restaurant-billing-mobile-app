@@ -24,7 +24,7 @@ const shouldSkipBackdropVideo = () => {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if (!conn) return false;
   if (conn.saveData) return true;
-  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
+  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g';
 };
 
 const Login = () => {
@@ -93,15 +93,21 @@ const Login = () => {
     return () => mqLayout.removeEventListener?.('change', onLayoutChange);
   }, []);
 
-  // Lazy-load backdrop video after first paint so login stays interactive in <2s
+  // Idle-defer backdrop video so first paint and input focus stay instant on mobile
   useEffect(() => {
     if (reduceMotion || shouldSkipBackdropVideo()) return undefined;
+    let idleId;
     let timer;
-    const raf = requestAnimationFrame(() => {
-      timer = setTimeout(() => setVideoMountAllowed(true), 120);
-    });
+    const mountVideo = () => setVideoMountAllowed(true);
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(mountVideo, { timeout: 1200 });
+    } else {
+      timer = setTimeout(mountVideo, 700);
+    }
     return () => {
-      cancelAnimationFrame(raf);
+      if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
       if (timer) clearTimeout(timer);
     };
   }, [reduceMotion]);

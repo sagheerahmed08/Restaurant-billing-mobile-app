@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
-const DASHBOARD_STATS_KEY = ['dashboardStats'];
+export const DASHBOARD_STATS_KEY = ['dashboardStats'];
 
 const dayBounds = (daysAgo = 0) => {
   const start = new Date();
@@ -13,7 +13,7 @@ const dayBounds = (daysAgo = 0) => {
   return { start, end };
 };
 
-const fetchDashboardStatsFromDb = async () => {
+export const fetchDashboardStatsFromDb = async () => {
   const today = dayBounds(0);
   const yesterday = dayBounds(1);
 
