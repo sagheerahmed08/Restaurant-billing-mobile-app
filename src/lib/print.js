@@ -6,36 +6,39 @@ import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 import { useToast } from '@/components/ui/use-toast';
 import { buildEscPosReceipt } from '@/lib/escpos';
 import { printBluetoothBytes } from '@/lib/bluetoothPrinter';
+import { getReceiptPageStyle } from '@/lib/receiptCss';
 
-const printNativeHtml = (ref, onAfterPrint) => {
+const printNativeHtml = (ref, paperSize, onAfterPrint) => {
   if (!ref?.current) return;
 
-  const styleTags = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-    .map((el) => el.outerHTML)
-    .join('\n');
+  // Inline self-contained POS stylesheet rather than relying on external <link> URLs,
+  // because Android PrintManager's standalone WebView cannot fetch Capacitor virtual assets.
+  const css = getReceiptPageStyle(paperSize);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${ref.current.outerHTML}</body></html>`;
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">${styleTags}</head><body>${ref.current.outerHTML}</body></html>`;
-
-  window.AndroidPrintBridge.printHtml(html, window.location.origin + '/');
+  window.AndroidPrintBridge.printHtml(html, window.location.origin + '/', paperSize || '80mm');
   onAfterPrint?.();
 };
 
 /**
  * Unified receipt printing hook. Routes to the paired/selected Bluetooth
  * ESC/POS printer when `printer.mode === 'bluetooth'` and `receiptData` is
- * supplied; otherwise falls back to Android PrintManager or `react-to-print`.
+ * supplied; otherwise falls back to Android PrintManager (with exact 58mm/80mm/A4
+ * paper size & self-contained POS CSS) or `react-to-print` on web.
  */
 export const useAppPrint = (ref, options = {}) => {
   const { printer } = usePrinterSettings();
   const shopContext = useShopSettings();
   const toastContext = useToast();
 
+  const latestRef = useRef({ ref, options, printer, shopContext, toastContext, printWeb: null });
+
   const printWeb = useReactToPrint({
-    content: () => ref.current,
-    onAfterPrint: options.onAfterPrint,
+    content: () => latestRef.current.ref.current,
+    pageStyle: () => getReceiptPageStyle(latestRef.current.printer?.paperSize || '80mm'),
+    onAfterPrint: () => latestRef.current.options?.onAfterPrint?.(),
   });
 
-  const latestRef = useRef({ ref, options, printer, shopContext, toastContext, printWeb });
   latestRef.current = { ref, options, printer, shopContext, toastContext, printWeb };
 
   return useCallback(async () => {
@@ -84,7 +87,7 @@ export const useAppPrint = (ref, options = {}) => {
     }
 
     if (Capacitor.isNativePlatform() && window.AndroidPrintBridge) {
-      printNativeHtml(targetRef, opts.onAfterPrint);
+      printNativeHtml(targetRef, currentPrinter?.paperSize || '80mm', opts.onAfterPrint);
     } else {
       triggerWeb();
     }

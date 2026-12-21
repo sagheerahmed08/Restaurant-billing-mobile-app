@@ -12,7 +12,7 @@ const PrintableInvoiceCopies = React.forwardRef(({ copies = 1, ...invoiceProps }
     <div style={{ display: 'none' }} aria-hidden="true">
       <div ref={ref}>
         {Array.from({ length: count }).map((_, copy) => (
-          <div key={copy} style={copy < count - 1 ? { pageBreakAfter: 'always' } : undefined}>
+          <div key={copy} className={copy < count - 1 ? 'pos-copy-break' : undefined}>
             <Invoice {...invoiceProps} />
           </div>
         ))}
