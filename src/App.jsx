@@ -14,16 +14,25 @@ import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
 import AppLoadingScreen from '@/components/shared/AppLoadingScreen';
-import SplashIntro from '@/components/shared/SplashIntro';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
-const Dashboard = lazy(() => import('@/components/Dashboard'));
-const Menu = lazy(() => import('@/components/Menu'));
-const Tables = lazy(() => import('@/components/Tables'));
-const TableOrder = lazy(() => import('@/components/TableOrder'));
-const Settings = lazy(() => import('@/components/Settings'));
+const loadDashboard = () => import('@/components/Dashboard');
+const loadMenu = () => import('@/components/Menu');
+const loadTables = () => import('@/components/Tables');
+const loadTableOrder = () => import('@/components/TableOrder');
+const loadSettings = () => import('@/components/Settings');
+const loadReports = () => import('@/components/Reports');
+const loadTakeaway = () => import('@/components/Takeaway');
+const loadTakeawayOrder = () => import('@/components/TakeawayOrder');
+const loadOrders = () => import('@/components/Orders');
+
+const Dashboard = lazy(loadDashboard);
+const Menu = lazy(loadMenu);
+const Tables = lazy(loadTables);
+const TableOrder = lazy(loadTableOrder);
+const Settings = lazy(loadSettings);
 const RestaurantSettings = lazy(() => import('@/components/settings/RestaurantSettings'));
 const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSettings'));
 const PaymentMethodSettings = lazy(() => import('@/components/settings/PaymentMethodSettings'));
@@ -34,10 +43,22 @@ const AuditLogs = lazy(() => import('@/components/settings/AuditLogs'));
 const Customers = lazy(() => import('@/components/Customers'));
 const CustomerDetail = lazy(() => import('@/components/CustomerDetail'));
 const OrderDetail = lazy(() => import('@/components/OrderDetail'));
-const Reports = lazy(() => import('@/components/Reports'));
-const Takeaway = lazy(() => import('@/components/Takeaway'));
-const TakeawayOrder = lazy(() => import('@/components/TakeawayOrder'));
-const Orders = lazy(() => import('@/components/Orders'));
+const Reports = lazy(loadReports);
+const Takeaway = lazy(loadTakeaway);
+const TakeawayOrder = lazy(loadTakeawayOrder);
+const Orders = lazy(loadOrders);
+
+const prefetchInitialRoute = (pathname) => {
+  if (pathname.startsWith('/tables/')) return loadTableOrder();
+  if (pathname.startsWith('/tables')) return loadTables();
+  if (pathname.startsWith('/takeaway/new')) return loadTakeawayOrder();
+  if (pathname.startsWith('/takeaway')) return loadTakeaway();
+  if (pathname.startsWith('/menu')) return loadMenu();
+  if (pathname.startsWith('/orders')) return loadOrders();
+  if (pathname.startsWith('/reports')) return loadReports();
+  if (pathname.startsWith('/settings')) return loadSettings();
+  return loadDashboard();
+};
 
 const RouteSkeleton = () => (
   <div className="space-y-3" aria-busy="true" aria-label="Loading screen">
@@ -238,6 +259,13 @@ const RequireCapability = ({ children }) => {
 };
 
 function App() {
+  useEffect(() => {
+    const rawPath = window.location.hash
+      ? window.location.hash.replace(/^#/, '')
+      : window.location.pathname.replace(import.meta.env.BASE_URL || '/', '/');
+    prefetchInitialRoute(rawPath || '/').catch(() => {});
+  }, []);
+
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
@@ -246,7 +274,6 @@ function App() {
       <AuthProvider>
         <ShopSettingsProvider>
           <ThemeWrapper>
-          <SplashIntro />
           <AndroidBackHandler />
           <RequireStaff>
             <Layout>

@@ -8,6 +8,26 @@ const ShopSettingsContext = createContext();
 export const useShopSettings = () => useContext(ShopSettingsContext);
 
 const LOCAL_DARK_KEY = 'digibill.darkMode';
+const CACHED_SETTINGS_KEY = 'digibill_shop_settings';
+
+const readCachedSettings = () => {
+  try {
+    const raw = localStorage.getItem(CACHED_SETTINGS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeCachedSettings = (next) => {
+  try {
+    localStorage.setItem(CACHED_SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage access errors.
+  }
+};
 
 const readLocalDarkMode = () => {
   try {
@@ -49,7 +69,9 @@ const defaultSettings = {
 export const ShopSettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState(() => {
     const localDark = readLocalDarkMode();
-    return localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings;
+    const cached = readCachedSettings();
+    const base = cached ? { ...defaultSettings, ...cached } : defaultSettings;
+    return localDark !== null ? { ...base, darkMode: localDark } : base;
   });
   const [loading, setLoading] = useState(true);
   // Once RLS requires a session, the first anonymous read comes back empty.
@@ -83,7 +105,7 @@ export const ShopSettingsProvider = ({ children }) => {
           console.error('Error fetching settings:', error);
           setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
         } else if (data) {
-          setSettings({
+          const next = {
             shopName: data.shopname || defaultSettings.shopName,
             address: data.address || defaultSettings.address,
             phone: data.phone || defaultSettings.phone,
@@ -103,7 +125,9 @@ export const ShopSettingsProvider = ({ children }) => {
             paymentMethods: data.payment_methods && typeof data.payment_methods === 'object'
               ? { ...defaultSettings.paymentMethods, ...data.payment_methods }
               : defaultSettings.paymentMethods,
-          });
+          };
+          setSettings(next);
+          writeCachedSettings(next);
         } else if (!canSeedDefaults) {
           setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
         } else {
@@ -155,7 +179,8 @@ export const ShopSettingsProvider = ({ children }) => {
     if (key === 'darkMode') {
       writeLocalDarkMode(value);
       if (can && !can('settings.shop')) {
-        return { ok: true };
+        writeCachedSettings(newSettings);
+      return { ok: true };
       }
     }
 
@@ -215,6 +240,7 @@ export const ShopSettingsProvider = ({ children }) => {
             .insert([payload]);
           if (insertError) throw insertError;
       }
+      writeCachedSettings(newSettings);
       return { ok: true };
     } catch (error) {
       console.error(`Error updating setting ${key}:`, error);

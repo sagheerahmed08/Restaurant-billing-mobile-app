@@ -4,8 +4,27 @@ import { motion } from 'motion/react';
 const DIGIDINE_BLUE = '#01117A';
 const DIGIDINE_BLUE_MID = '#1D32A8';
 
+const MiniPlateBadge = ({ filled = true }) => (
+  <span
+    className="w-[15px] h-[19px] rounded-[4px] p-[2px] inline-flex flex-col justify-between shrink-0 align-middle"
+    style={{
+      background: filled
+        ? `linear-gradient(180deg, ${DIGIDINE_BLUE_MID} 0%, ${DIGIDINE_BLUE} 100%)`
+        : 'rgba(1, 17, 122, 0.14)',
+    }}
+  >
+    {[0, 1, 2].map((slot) => (
+      <span
+        key={slot}
+        className="w-full h-[3.5px] rounded-[1.5px]"
+        style={{ backgroundColor: '#F5F8FF' }}
+      />
+    ))}
+  </span>
+);
+
 /**
- * DigiDine wordmark + 3-tier menu badge SVG rendered twice (muted base +
+ * DigiDine wordmark + 3-tier menu badge rendered twice (muted base +
  * left-to-right clipped solid fill) so the brand logo itself fills 0 -> 100%.
  */
 const DigiDineWordmark = ({ fillPercent }) => {
@@ -34,7 +53,7 @@ const DigiDineWordmark = ({ fillPercent }) => {
           background: filled
             ? `linear-gradient(180deg, ${DIGIDINE_BLUE_MID} 0%, ${DIGIDINE_BLUE} 100%)`
             : 'rgba(1, 17, 122, 0.14)',
-          boxShadow: filled ? '0 8px 20px -6px rgba(1, 17, 122, 0.45)' : 'none',
+          boxShadow: filled ? '0 8px 20px -6px rgba(1, 17, 122, 0.4)' : 'none',
         }}
       >
         {[0, 1, 2].map((slot) => (
@@ -80,12 +99,13 @@ const DigiDineWordmark = ({ fillPercent }) => {
 };
 
 /**
- * Matches the 3D DigiDine cold-start opening screen (`SplashIntro`), with a
- * smooth left-to-right DigiDine blue fill indicating 0% -> 100% session load.
+ * Unified DigiDine opening & session-loading screen. Displays one consistent
+ * brand surface on cold launch and route reloads with a hardware-accelerated
+ * left-to-right DigiDine blue fill from 0% to 100%.
  */
 const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
   const [displayProgress, setDisplayProgress] = useState(() =>
-    isLoading ? Math.max(4, Math.min(94, progressHint)) : 100,
+    isLoading ? Math.max(8, Math.min(95, progressHint)) : 100,
   );
   const progressRef = useRef(displayProgress);
   const hintRef = useRef(progressHint);
@@ -116,7 +136,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
-      const next = isLoading ? Math.max(15, Math.min(94, hintRef.current)) : 100;
+      const next = isLoading ? Math.max(20, Math.min(95, hintRef.current)) : 100;
       setDisplayProgress(next);
       if (!isLoading) finish();
       return undefined;
@@ -128,12 +148,11 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
     let lastTime = performance.now();
 
     if (!isLoading) {
-      // Never get stuck if the tab was opened in the background where rAF is paused.
       bgFallbackTimer = setTimeout(() => {
         progressRef.current = 100;
         setDisplayProgress(100);
         finish();
-      }, 900);
+      }, 240);
     }
 
     const tick = (now) => {
@@ -144,14 +163,12 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       let next = cur;
 
       if (isLoading) {
-        const floorTarget = Math.min(94, Math.max(cur, hintRef.current));
-        // Ease smoothly toward real auth stage progress, plus gentle trickle up to 94%
-        const creepTarget = Math.max(floorTarget, Math.min(94, cur + dt * 28));
-        next = cur + (creepTarget - cur) * Math.min(1, dt * 8);
-        if (next > 94) next = 94;
+        const floorTarget = Math.min(95, Math.max(cur, hintRef.current));
+        const creepTarget = Math.max(floorTarget, Math.min(95, cur + dt * 42));
+        next = cur + (creepTarget - cur) * Math.min(1, dt * 12);
+        if (next > 95) next = 95;
       } else {
-        // Sweep crisply to 100% when loading finishes
-        const step = Math.max(dt * 260, (100 - cur) * Math.min(1, dt * 14));
+        const step = Math.max(dt * 680, (100 - cur) * Math.min(1, dt * 20));
         next = Math.min(100, cur + step);
       }
 
@@ -161,7 +178,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       if (!isLoading && next >= 99.6) {
         progressRef.current = 100;
         setDisplayProgress(100);
-        doneTimer = setTimeout(finish, 140);
+        doneTimer = setTimeout(finish, 45);
         return;
       }
 
@@ -177,21 +194,20 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
   }, [isLoading]);
 
   const rounded = Math.round(displayProgress);
+  const scale = Math.max(0, Math.min(1, displayProgress / 100));
 
   return (
     <motion.div
-      initial={{ opacity: 0.98 }}
-      animate={{ opacity: 1 }}
+      initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.22, ease: 'easeOut' }}
-      className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-6 select-none"
+      transition={{ duration: 0.16, ease: 'easeOut' }}
+      className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none"
       style={{
         background: 'linear-gradient(180deg, #EAF0FD 0%, #D9E4FA 68%, #93A7E1 100%)',
       }}
       aria-busy={isLoading}
       aria-label={`Loading digidine, ${rounded}%`}
     >
-      {/* Subtle out-of-focus studio circles echoing the 3D opening animation */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -top-10 left-[14%] w-40 h-40 rounded-full bg-[#93A7E1]/30 blur-2xl" />
         <div className="absolute top-[22%] right-[10%] w-48 h-48 rounded-full bg-white/55 blur-2xl" />
@@ -202,7 +218,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       <div className="relative z-10 flex flex-col items-center">
         <DigiDineWordmark fillPercent={displayProgress} />
 
-        {/* Left-to-right 0 -> 100% DigiDine blue fill bar */}
+        {/* GPU-composited left-to-right 0 -> 100% DigiDine blue fill bar */}
         <div
           role="progressbar"
           aria-valuemin={0}
@@ -212,9 +228,10 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
           className="mt-7 w-52 sm:w-64 h-2 rounded-full bg-[#01117A]/12 overflow-hidden shadow-inner"
         >
           <div
-            className="h-full rounded-full"
+            className="h-full w-full rounded-full origin-left"
             style={{
-              width: `${displayProgress}%`,
+              transform: `scaleX(${scale})`,
+              willChange: 'transform',
               background: `linear-gradient(90deg, ${DIGIDINE_BLUE} 0%, ${DIGIDINE_BLUE_MID} 100%)`,
             }}
           />
@@ -232,8 +249,9 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
         <span className="text-[11px] font-medium tracking-wide text-[#01117A]/55">
           a product of
         </span>
-        <span className="text-sm font-extrabold tracking-[-0.03em] text-[#01117A]/85">
-          digitize
+        <span className="inline-flex items-center gap-1 text-sm font-extrabold tracking-[-0.03em] text-[#01117A]/85">
+          <span>digitiz</span>
+          <MiniPlateBadge filled />
         </span>
       </div>
     </motion.div>

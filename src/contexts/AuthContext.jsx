@@ -23,6 +23,19 @@ const USER_CACHE_KEYS = [
 
 const POS_IDLE_KEY = 'digibill.posIdleMinutes';
 
+const readJwtAal = (token) => {
+  try {
+    const parts = token?.split('.');
+    if (!parts || parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
+    const payload = JSON.parse(json);
+    return payload?.aal || null;
+  } catch {
+    return null;
+  }
+};
+
 const readPosIdleMinutes = () => {
   try {
     const val = Number(localStorage.getItem(POS_IDLE_KEY) || 0);
@@ -131,7 +144,7 @@ export const AuthProvider = ({ children }) => {
 
     const init = async () => {
       try {
-        if (active) setAuthProgress(20);
+        if (active) setAuthProgress(25);
         const { data: { session: current }, error } = await withTimeout(
           supabase.auth.getSession(),
           10000,
@@ -147,8 +160,12 @@ export const AuthProvider = ({ children }) => {
         }
         setSession(current);
         if (current?.user) {
+          const tokenAal = readJwtAal(current.access_token);
+          if (tokenAal) setAal(tokenAal);
           setAuthProgress(60);
-          await Promise.all([loadStaff(current.user.id), refreshAal()]);
+          // Only block startup on fail-closed staff verification; verify MFA AAL in background.
+          refreshAal();
+          await loadStaff(current.user.id);
           if (active) setAuthProgress(95);
         } else {
           setAuthProgress(90);
