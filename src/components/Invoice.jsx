@@ -10,7 +10,7 @@ import { usePrinterSettings, paperClasses } from '@/hooks/usePrinterSettings';
  * and is checking the lines and the total.
  */
 const Invoice = React.forwardRef(({
-  items, customerInfo, tableName, subtotal, discount, tax, total,
+  items = [], customerInfo, tableName, subtotal = 0, discount = 0, tax = 0, total = 0,
   invoiceNumber, paymentMethod, orderType, date, variant = 'full',
 }, ref) => {
   const { settings } = useShopSettings();
@@ -81,17 +81,17 @@ const Invoice = React.forwardRef(({
         // Name on its own line, then quantity x rate on the left with the line
         // total on the right - no column can be squeezed out.
         <div className="mb-2 space-y-1">
-          {items.map((item) => (
+          {(items || []).map((item) => (
             <div key={item.id}>
               <p className="[overflow-wrap:anywhere]">
                 {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
               </p>
               <div className="flex justify-between gap-2">
                 <span className="whitespace-nowrap">
-                  {item.quantity} x {settings.currency.symbol}{item.unit_price.toFixed(2)}
+                  {item.quantity} x {settings.currency.symbol}{Number(item.unit_price || 0).toFixed(2)}
                 </span>
                 <span className="whitespace-nowrap">
-                  {settings.currency.symbol}{item.total_price.toFixed(2)}
+                  {settings.currency.symbol}{Number(item.total_price || 0).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -117,13 +117,13 @@ const Invoice = React.forwardRef(({
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
+          {(items || []).map((item) => (
             <tr key={item.id}>
               {/* break-words so a name with no spaces still wraps in its column */}
               <td className="break-words pr-1 align-top">{item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}</td>
               <td className="text-center align-top whitespace-nowrap">{item.quantity}</td>
-              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{item.unit_price.toFixed(2)}</td>
-              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{item.total_price.toFixed(2)}</td>
+              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{Number(item.unit_price || 0).toFixed(2)}</td>
+              <td className="text-right align-top whitespace-nowrap pl-1">{settings.currency.symbol}{Number(item.total_price || 0).toFixed(2)}</td>
             </tr>
           ))}
         </tbody>
@@ -135,21 +135,21 @@ const Invoice = React.forwardRef(({
       <div className="space-y-1">
         <div className="flex justify-between">
           <span>Subtotal:</span>
-          <span>{settings.currency.symbol}{subtotal.toFixed(2)}</span>
+          <span>{settings.currency.symbol}{Number(subtotal || 0).toFixed(2)}</span>
         </div>
-        {discount > 0 && (
+        {Number(discount || 0) > 0 && (
           <div className="flex justify-between">
             <span>Discount:</span>
-            <span>-{settings.currency.symbol}{discount.toFixed(2)}</span>
+            <span>-{settings.currency.symbol}{Number(discount || 0).toFixed(2)}</span>
           </div>
         )}
         <div className="flex justify-between">
-          <span>Tax ({(settings.taxRate * 100).toFixed(0)}%):</span>
-          <span>{settings.currency.symbol}{tax.toFixed(2)}</span>
+          <span>Tax ({(Number(settings.taxRate || 0) * 100).toFixed(0)}%):</span>
+          <span>{settings.currency.symbol}{Number(tax || 0).toFixed(2)}</span>
         </div>
         <div className="flex justify-between font-bold text-sm">
           <span>Grand Total:</span>
-          <span>{settings.currency.symbol}{total.toFixed(2)}</span>
+          <span>{settings.currency.symbol}{Number(total || 0).toFixed(2)}</span>
         </div>
       </div>
 

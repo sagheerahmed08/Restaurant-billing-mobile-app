@@ -71,6 +71,47 @@ const ThemeWrapper = ({ children }) => {
   return <>{children}</>;
 };
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <FullscreenNotice
+          title="Something went wrong"
+          description="An unexpected error interrupted this screen. Reload to continue safely."
+          actions={(
+            <>
+              <Button onClick={() => window.location.reload()} className="w-full h-11 rounded-xl bg-[#F5A65B] text-[#0C101B] font-semibold">
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Reload app
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  this.setState({ error: null });
+                  window.location.assign(import.meta.env.BASE_URL || './');
+                }}
+                className="w-full h-11 rounded-xl border-white/20 text-[#F8F5F0]"
+              >
+                Back to Dashboard
+              </Button>
+            </>
+          )}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const FullscreenNotice = ({ title, description, actions }) => (
   <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
     <div className="w-full max-w-sm rounded-3xl p-6 border border-[#FFF4E5]/20 bg-[#141A29] text-center space-y-4 shadow-2xl">
@@ -223,7 +264,8 @@ const loadMotionFeatures = () => import('@/lib/motionFeatures').then((mod) => mo
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
     <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
       <Router {...routerProps}>
@@ -269,7 +311,8 @@ function App() {
       </Router>
     </MotionConfig>
     </LazyMotion>
-    </QueryClientProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }
 

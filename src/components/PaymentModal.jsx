@@ -60,15 +60,15 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
               <h3 className="text-sm font-bold">Payment Method</h3>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {enabledMethods.map((m) => {
-                const Icon = m.icon;
-                const active = method === m.value;
+              {enabledMethods.map((option) => {
+                const Icon = option.icon;
+                const active = method === option.value;
                 return (
                   <m.button
-                    key={m.value}
+                    key={option.value}
                     type="button"
                     whileTap={{ scale: 0.96 }}
-                    onClick={() => setMethod(m.value)}
+                    onClick={() => setMethod(option.value)}
                     aria-pressed={active}
                     className={`relative flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
                       active
@@ -84,7 +84,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                       />
                     )}
                     <Icon className="relative w-4 h-4" />
-                    <span className="relative text-xs font-semibold">{m.label}</span>
+                    <span className="relative text-xs font-semibold">{option.label}</span>
                   </m.button>
                 );
               })}
