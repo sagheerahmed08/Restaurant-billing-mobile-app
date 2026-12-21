@@ -99,12 +99,6 @@ const Invoice = React.forwardRef(({
           <span className="pos-pair-label">Order</span>
           <span className="pos-pair-value">{resolvedOrderType}</span>
         </div>
-        {tableName && (
-          <div className="pos-pair">
-            <span className="pos-pair-label">Table</span>
-            <span className="pos-pair-value">{tableName}</span>
-          </div>
-        )}
         {customerInfo?.name && (
           <div className="pos-pair">
             <span className="pos-pair-label">Guest</span>

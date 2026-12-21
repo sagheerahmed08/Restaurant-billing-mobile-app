@@ -471,7 +471,7 @@ const Reports = () => {
                                   key={o.id}
                                   className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background/80 border border-border"
                                 >
-                                  {o.table_name || `Order ${o.id.slice(0, 6)}`}
+                                  {o.customer_name || `${o.order_type === 'takeaway' ? 'Take Away' : 'Dine In'} #${o.id.slice(0, 6)}`}
                                 </span>
                               )
                             ))}

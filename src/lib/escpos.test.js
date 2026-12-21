@@ -62,8 +62,8 @@ describe('escpos thermal receipt formatter', () => {
     }
   });
 
-  it('formats 80mm receipts as a 4-column aligned table within 48 columns', () => {
-    const lines = formatReceiptLines(sampleReceipt, sampleShop, { paperSize: '80mm' });
+  it('formats 80mm receipts as a 4-column aligned table within 48 columns and omits legacy table lines', () => {
+    const lines = formatReceiptLines({ ...sampleReceipt, tableName: 'Table 1' }, sampleShop, { paperSize: '80mm' });
     const text = lines.map((l) => l.text).join('\n');
 
     expect(text).toContain('Item');
@@ -73,6 +73,7 @@ describe('escpos thermal receipt formatter', () => {
     expect(text).toContain('Payment Method: UPI');
     expect(text).toContain('Powered by Digitize');
     expect(text).not.toContain('Return Policy');
+    expect(text).not.toContain('Table 1');
 
     for (const line of lines) {
       expect(line.text.length).toBeLessThanOrEqual(48);

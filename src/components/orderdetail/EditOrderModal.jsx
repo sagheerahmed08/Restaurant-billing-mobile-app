@@ -26,7 +26,6 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
 
   const [customerName, setCustomerName] = useState(order.customer_name || '');
   const [customerPhone, setCustomerPhone] = useState(order.customer_phone || '');
-  const [tableName, setTableName] = useState(order.table_name || '');
   const [paymentMethod, setPaymentMethod] = useState(order.payment_method || 'CASH');
   const [discountType, setDiscountType] = useState(order.discount_type || 'flat');
   const [discountValue, setDiscountValue] = useState(order.discount_value ? String(order.discount_value) : '');
@@ -75,7 +74,7 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
     const updated = await updateSettledOrder(order.id, {
       customerName,
       customerPhone,
-      tableName,
+      tableName: null,
       paymentMethod,
       discountType,
       discountValue: parseFloat(discountValue) || 0,
@@ -121,10 +120,6 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
                 <Label htmlFor="edit-customer-phone" className="text-xs">Phone</Label>
                 <Input id="edit-customer-phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="For WhatsApp bill" inputMode="tel" className="mt-1 h-10 rounded-xl" />
               </div>
-            </div>
-            <div className="min-w-0">
-              <Label htmlFor="edit-table-name" className="text-xs">Table</Label>
-              <Input id="edit-table-name" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder="Leave blank for takeaway" className="mt-1 h-10 rounded-xl" />
             </div>
           </section>
 

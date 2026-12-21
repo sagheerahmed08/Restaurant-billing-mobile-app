@@ -25,7 +25,7 @@ const RANGES = [
 const OrderRow = memo(({ order, currency, onOpen }) => {
   const isPaid = order.status === 'paid';
   const title = order.invoice_number || `Order ${order.id.slice(0, 6)}`;
-  const customer = order.customer_name || order.table_name || 'Walk-in customer';
+  const customer = order.customer_name || (order.order_type === 'takeaway' ? 'Walk-in customer' : 'Dine-in guest');
   const itemCount = order.order_items?.[0]?.count || 0;
 
   return (

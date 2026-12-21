@@ -49,7 +49,7 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">
-                      {order.customer_name || order.table_name || (isTakeaway ? 'Counter' : 'Dine-in guest')}
+                      {order.customer_name || (isTakeaway ? 'Walk-in customer' : 'Dine-in guest')}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {isTakeaway ? 'Take Away' : 'Dine In'}

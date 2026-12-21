@@ -39,7 +39,6 @@ const OrderDetail = () => {
       name: order.customer?.name || order.customer_name,
       phone: order.customer?.phone || order.customer_phone,
     },
-    tableName: order.table_name,
     items: order.order_items,
     subtotal: order.subtotal,
     discount: order.discount_amount,
@@ -231,7 +230,6 @@ const OrderDetail = () => {
               {order.payment_method}
             </span>
           )}
-          <span className="text-xs text-muted-foreground">{order.table_name || 'Counter'}</span>
           {isCancelled && <StatusBadge status="cancelled" label="Cancelled" />}
         </div>
         {order.updated_at && (

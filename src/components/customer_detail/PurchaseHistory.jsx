@@ -27,7 +27,7 @@ const PurchaseHistoryItem = ({ order, settings, onPrintInvoice, onViewInvoice })
             </p>
           </div>
           <p className="text-xs text-muted-foreground truncate mt-0.5">
-            {isTakeaway ? 'Take Away' : order.table_name || 'Dine In'}
+            {isTakeaway ? 'Take Away' : 'Dine In'}
             {' · '}{itemCount} item{itemCount === 1 ? '' : 's'}
             {' · '}{order.payment_method}
           </p>

@@ -107,7 +107,7 @@ export const useNotifications = () => {
       const isTakeaway = order.order_type === 'takeaway';
       const meta = (isTakeaway ? TAKEAWAY_ALERTS : DINE_IN_ALERTS)[status];
       if (!meta) return;
-      const who = order.customer_name || order.table_name || (isTakeaway ? 'Walk-in customer' : 'Dine-in guest');
+      const who = order.customer_name || (isTakeaway ? 'Walk-in customer' : 'Dine-in guest');
       list.push({
         id: `ord-${order.id}-${status}`,
         title: meta.title,

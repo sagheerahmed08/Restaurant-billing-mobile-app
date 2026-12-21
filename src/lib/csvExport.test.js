@@ -24,22 +24,24 @@ describe('buildOrdersCsv', () => {
     ]);
     const lines = csv.split('\r\n');
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('Invoice,Date,Order Type');
-    expect(lines[1]).toBe('INV-1001,2026-12-16T12:00:00Z,Dine In,Table 4,paid,CASH,200.00,10.00,9.50,199.50,No');
+    expect(lines[0]).toContain('Invoice,Date,Order Type,Status');
+    expect(lines[0]).not.toContain('Table');
+    expect(lines[1]).toBe('INV-1001,2026-12-16T12:00:00Z,Dine In,paid,CASH,200.00,10.00,9.50,199.50,No');
+    expect(lines[1]).not.toContain('Table 4');
   });
 
   it('escapes commas and neutralizes formula injection', () => {
     const csv = buildOrdersCsv([
       {
         invoice_number: '=CMD()',
-        table_name: 'Patio, A',
+        payment_method: 'UPI, Split',
         order_type: 'takeaway',
         status: 'cancelled',
       },
     ]);
     const row = csv.split('\r\n')[1];
     expect(row.startsWith("'=CMD(),")).toBe(true);
-    expect(row).toContain('"Patio, A"');
+    expect(row).toContain('"UPI, Split"');
   });
 });
 
@@ -108,6 +110,8 @@ describe('buildFullSalesReportCsv', () => {
     expect(csv).toContain("'=HACK()");
     expect(csv).toContain('INV-2001');
     expect(csv).toContain('27.50'); // Change returned: 500 - 472.5
+    expect(csv).not.toContain('Table 2');
+    expect(csv).not.toContain('Table / Counter');
   });
 });
 

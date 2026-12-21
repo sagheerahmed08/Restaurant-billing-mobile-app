@@ -136,7 +136,6 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
   if (receipt.invoiceNumber) lines.push({ text: `Invoice No: ${sanitizeThermalText(receipt.invoiceNumber)}` });
   lines.push({ text: `Date: ${sanitizeThermalText(dateLabel)}` });
   lines.push({ text: `Type: ${orderTypeLabel}` });
-  if (receipt.tableName) lines.push({ text: `Table: ${sanitizeThermalText(receipt.tableName)}` });
 
   const cust = receipt.customerInfo;
   if (cust && (cust.name || cust.phone)) {

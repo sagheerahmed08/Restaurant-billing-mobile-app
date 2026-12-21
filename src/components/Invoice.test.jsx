@@ -55,8 +55,8 @@ describe('POS Invoice template & receipt CSS', () => {
     mockFontScale = 'normal';
   });
 
-  it('renders an 80mm POS receipt table with aligned structure', () => {
-    const html = renderToStaticMarkup(<Invoice {...baseProps} />);
+  it('renders an 80mm POS receipt table with aligned structure and omits legacy table rows', () => {
+    const html = renderToStaticMarkup(<Invoice {...baseProps} tableName="Table 1" />);
 
     expect(html).toContain('pos-receipt--80mm');
     expect(html).toContain('pos-table');
@@ -69,6 +69,7 @@ describe('POS Invoice template & receipt CSS', () => {
     expect(html).toContain('THANK YOU');
     expect(html).toContain('Powered by Digitize');
     expect(html).not.toContain('Return Policy');
+    expect(html).not.toContain('Table 1');
   });
 
   it('renders a stacked 58mm narrow thermal layout', () => {

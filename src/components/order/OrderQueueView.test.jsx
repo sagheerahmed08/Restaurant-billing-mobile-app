@@ -227,4 +227,39 @@ describe('OrderQueueView & CounterOrderView', () => {
     expect(takeawayBill).toContain('Paid by upi · Take Away');
     expect(takeawayBill).toContain('Back to Take Away');
   });
+
+  it('hides legacy table_name values on Dine In queue cards and SettledBill', () => {
+    queueState.activeOrders = [
+      {
+        id: 'ord-legacy',
+        invoice_number: 'INV-301',
+        order_type: 'dine_in',
+        customer_name: null,
+        table_name: 'Table 1',
+        total_amount: 320,
+        status: 'open',
+        fulfillment_status: 'pending',
+        created_at: new Date().toISOString(),
+        order_items: [{ count: 2 }],
+      },
+    ];
+    const queueHtml = renderToStaticMarkup(<OrderQueueView orderType="dine_in" />);
+    expect(queueHtml).toContain('Dine-in guest');
+    expect(queueHtml).not.toContain('Table 1');
+
+    const legacyBillHtml = renderToStaticMarkup(
+      <SettledBill
+        invoice={{
+          invoice_number: 'INV-302',
+          order_type: 'dine_in',
+          table_name: 'Table 1',
+          total_amount: 320,
+          payment_method: 'cash',
+          items: [],
+        }}
+      />,
+    );
+    expect(legacyBillHtml).toContain('Paid by cash · Dine In');
+    expect(legacyBillHtml).not.toContain('Table 1');
+  });
 });

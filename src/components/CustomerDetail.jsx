@@ -83,7 +83,6 @@ const CustomerDetail = () => {
     if (!customer) return;
     setSelectedInvoiceData({
       customerInfo: { name: customer.name, phone: customer.phone },
-      tableName: order.table_name,
       items: order.order_items,
       subtotal: order.subtotal,
       discount: order.discount_amount,

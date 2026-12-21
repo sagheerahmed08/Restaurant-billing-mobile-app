@@ -31,7 +31,6 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const invoiceProps = {
     items: invoice.items,
     customerInfo: { name: invoice.customer_name, phone: invoice.customer_phone },
-    tableName: invoice.table_name,
     subtotal: invoice.subtotal,
     discount: invoice.discount_amount,
     tax: invoice.tax_amount,
@@ -145,7 +144,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
             Paid by {invoice.payment_method}
             {(invoice.order_type || (invoice.table_name ? 'dine_in' : 'takeaway')) === 'takeaway'
               ? ' · Take Away'
-              : (invoice.table_name ? ` · ${invoice.table_name}` : ' · Dine In')}
+              : ' · Dine In'}
           </p>
         </div>
       </section>

@@ -159,7 +159,7 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
                   </p>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 truncate">
-                  {order.customer_name || order.table_name || cfg.fallbackCustomer} · {itemCount} item{itemCount === 1 ? '' : 's'}
+                  {order.customer_name || cfg.fallbackCustomer} · {itemCount} item{itemCount === 1 ? '' : 's'}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
                   <Clock className="w-3 h-3" /> {relativeTime(order.created_at)}
