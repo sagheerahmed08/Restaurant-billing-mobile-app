@@ -217,7 +217,6 @@ const Settings = () => {
       {session && (
         <motion.button
           type="button"
-          whileTap={{ scale: 0.985 }}
           disabled={signingOut}
           onClick={handleSignOut}
           className="w-full rounded-2xl bg-card border border-border p-4 flex items-center gap-3 min-h-[44px] text-destructive active:bg-destructive/5 transition-colors disabled:opacity-60 group"

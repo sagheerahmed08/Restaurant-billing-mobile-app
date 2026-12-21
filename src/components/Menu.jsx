@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import FilterPills from '@/components/shared/FilterPills';
 import { useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import {
   Plus, Edit2, Trash2, UtensilsCrossed, MoreVertical,
   EyeOff, Eye, ImageOff,
@@ -140,35 +141,22 @@ const Menu = () => {
         inputClassName="h-11 rounded-xl bg-card"
       />
 
-      <div className="scroll-row">
-        {categoryTabs.map((tab) => (
-          <button
-            key={tab.name}
-            onClick={() => setCategory(tab.name)}
-            className={`tap-safe press shrink-0 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors ${
-              category === tab.name ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground'
-            }`}
-          >
-            {tab.name} ({tab.count})
-          </button>
-        ))}
-      </div>
+      {/* Shared filter row: scrolls sideways with edge fades and arrows when
+          the categories don't fit, and keeps the picked tab in view. */}
+      <FilterPills
+        ariaLabel="Menu category"
+        value={category}
+        onChange={setCategory}
+        options={categoryTabs.map((tab) => ({ value: tab.name, label: tab.name, count: tab.count }))}
+      />
 
-      <div className="flex gap-2">
-        {AVAILABILITY.map((option) => (
-          <button
-            key={option.value}
-            onClick={() => setAvailability(option.value)}
-            className={`tap-safe press px-3 h-8 rounded-full text-[11px] font-semibold border transition-colors ${
-              availability === option.value
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card border-border text-foreground/75 hover:text-foreground'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <FilterPills
+        ariaLabel="Availability"
+        compact
+        value={availability}
+        onChange={setAvailability}
+        options={AVAILABILITY}
+      />
 
       {loading ? (
         <div className="space-y-2" aria-busy="true" aria-label="Loading menu">
@@ -196,18 +184,13 @@ const Menu = () => {
         </div>
       )}
 
-      <div className="space-y-2">
-        <AnimatePresence initial={false}>
+      {/* Rows glide to their new place when the filter or search changes;
+          filtered-out rows are popped out at once (see AnimatedList), so they
+          never linger next to the empty state. */}
+      <AnimatedList className="space-y-2">
           {visibleItems.map((item) => (
-            <motion.div
-              key={item.id}
-              // No `layout` here on purpose: its spring transition ignores the
-              // duration below and keeps filtered-out rows on screen for over a
-              // second, so the empty state and stale rows show at the same time.
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.12 }}
+            <AnimatedListItem key={item.id}>
+            <div
               className={`rounded-2xl bg-card border border-border shadow-sm p-3 flex items-center gap-3 ${
                 item.is_available ? '' : 'opacity-60'
               }`}
@@ -269,10 +252,10 @@ const Menu = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </motion.div>
+            </div>
+            </AnimatedListItem>
           ))}
-        </AnimatePresence>
-      </div>
+      </AnimatedList>
 
       {/* Kept outside the row so closing the dropdown doesn't unmount the dialog. */}
       <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>

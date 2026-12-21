@@ -17,6 +17,7 @@ let queueState = {
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  useLocation: () => ({ pathname: '/', state: null }),
 }));
 
 vi.mock('@/lib/supabase', () => ({

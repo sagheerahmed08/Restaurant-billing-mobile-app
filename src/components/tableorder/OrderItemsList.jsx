@@ -17,7 +17,7 @@ const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) =
       <p className="font-semibold text-sm [overflow-wrap:anywhere]">
         {item.item_name}{item.variant_name ? ` (${item.variant_name})` : ''}
       </p>
-      <p className="text-[11px] text-muted-foreground tabular-nums">
+      <p className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap truncate">
         {formatMoney(item.unit_price, currency)} × {item.quantity} = {formatMoney(item.total_price, currency)}
       </p>
     </div>
@@ -61,10 +61,10 @@ const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) =
 ));
 OrderItemRow.displayName = 'OrderItemRow';
 
-const OrderItemsList = ({ items, updateItemQuantity, removeItem, settings }) => (
-  // Caps at roughly four rows and scrolls beyond, so a long order can't push
-  // the bill section off the screen.
-  <div className="space-y-2 max-h-[248px] lg:max-h-[400px] overflow-y-auto overscroll-contain custom-scrollbar pr-1">
+// The parent decides the height (the ordering screen gives it whatever is left
+// of the screen); the list scrolls inside it, newest rows included.
+const OrderItemsList = ({ items, updateItemQuantity, removeItem, settings, className = '' }) => (
+  <div className={`space-y-2 overflow-y-auto overscroll-contain custom-scrollbar pr-1 ${className}`}>
     <AnimatePresence initial={false}>
       {items.map((item) => (
         <OrderItemRow

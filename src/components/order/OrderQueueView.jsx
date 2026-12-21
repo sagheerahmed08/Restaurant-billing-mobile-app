@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronRight, CookingPot, CheckCircle2, CircleDollarSign, Clock, Bell, X, Utensils,
 } from 'lucide-react';
@@ -11,9 +11,9 @@ import {
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOrderQueue, nextOrderStage } from '@/hooks/useTakeawayQueue';
-import PaymentModal from '@/components/PaymentModal';
 import PageHeader from '@/components/shared/PageHeader';
 import FilterPills from '@/components/shared/FilterPills';
+import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import StatusBadge from '@/components/shared/StatusBadge';
 
 const relativeTime = (iso) => {
@@ -62,13 +62,30 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
   const cfg = QUEUE_CONFIG[orderType] || QUEUE_CONFIG.takeaway;
   const QueueIcon = cfg.Icon;
   const navigate = useNavigate();
+  const location = useLocation();
   const { settings } = useShopSettings();
   const {
-    activeOrders, completedToday, loading, error, saving,
-    refetch: fetchOrders, advance, closeOrder: performCloseOrder, settleOrder,
+    activeOrders, completedToday, loading, error,
+    refetch: fetchOrders, advance, closeOrder: performCloseOrder,
   } = useOrderQueue(orderType, settings.currency.symbol);
-  const [tab, setTab] = useState('active');
-  const [settling, setSettling] = useState(null);
+  // `showQueue` (with an optional starting tab) comes from the new-order
+  // screen's "Completed today" link: it asks to see this list even though
+  // nothing is active, so the redirect below must not fire.
+  const showQueue = Boolean(location.state?.showQueue);
+  const [tab, setTab] = useState(location.state?.tab === 'completed' ? 'completed' : 'active');
+
+  // Nothing waiting: an empty queue has nothing to act on, so go straight to
+  // taking a new order. `replace` keeps the empty list out of history, so Back
+  // from the new order doesn't land here and bounce again.
+  const queueEmpty = !loading && !error && activeOrders.length === 0;
+  useEffect(() => {
+    if (queueEmpty && !showQueue) {
+      navigate(cfg.newPath, {
+        replace: true,
+        state: { fromEmptyQueue: true, completedCount: completedToday.length },
+      });
+    }
+  }, [queueEmpty, showQueue, navigate, cfg.newPath, completedToday.length]);
   const [closing, setClosing] = useState(null);
   const { can } = useAuth();
   const maySettle = can('orders.settle');
@@ -81,10 +98,7 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
     await performCloseOrder(order);
   };
 
-  const confirmPayment = async (payment) => {
-    const ok = await settleOrder(settling, payment);
-    if (ok) setSettling(null);
-  };
+
 
   return (
     <div className="space-y-4 flex flex-col grow">
@@ -132,14 +146,16 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
         </div>
       )}
 
-      {!loading && !error && visible.map((order) => {
+      {!loading && !error && visible.length > 0 && (
+      <AnimatedList className="space-y-4">
+      {visible.map((order) => {
         const itemCount = order.order_items?.[0]?.count || 0;
         const status = order.fulfillment_status || 'pending';
         const isPaid = order.status === 'paid';
         const nextStep = nextOrderStage(status);
 
         return (
-          <div key={order.id} className="rounded-2xl bg-card border border-border shadow-sm p-4 space-y-3">
+          <AnimatedListItem key={order.id} className="rounded-2xl bg-card border border-border shadow-sm p-4 space-y-3">
             <div className="flex gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 isPaid ? 'bg-emerald-500/10 text-emerald-600' : 'bg-primary/10 text-primary'
@@ -197,7 +213,7 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
                   {maySettle && (
                     <Button
                       className="tap-safe h-9 px-3 text-xs rounded-xl whitespace-nowrap shrink-0"
-                      onClick={() => setSettling(order)}
+                      onClick={() => navigate(cfg.newPath, { state: { settleOrderId: order.id } })}
                     >
                       <CircleDollarSign className="w-3.5 h-3.5 mr-1 shrink-0" /> Settle
                     </Button>
@@ -205,9 +221,11 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
                 </div>
               )}
             </div>
-          </div>
+          </AnimatedListItem>
         );
       })}
+      </AnimatedList>
+      )}
 
       <AlertDialog open={Boolean(closing)} onOpenChange={(open) => { if (!open) setClosing(null); }}>
         <AlertDialogContent>
@@ -227,13 +245,6 @@ const OrderQueueView = ({ orderType = 'takeaway' }) => {
         </AlertDialogContent>
       </AlertDialog>
 
-      <PaymentModal
-        open={Boolean(settling)}
-        onOpenChange={(open) => { if (!open) setSettling(null); }}
-        total={Number(settling?.total_amount || 0)}
-        onConfirm={confirmPayment}
-        busy={saving}
-      />
     </div>
   );
 };

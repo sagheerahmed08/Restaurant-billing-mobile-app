@@ -1,10 +1,11 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2, Eye, EyeOff, ArrowRight, WifiOff, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { Button } from '@/components/ui/button';
+import TabHighlight from '@/components/ui/tab-highlight';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -32,6 +33,7 @@ const Login = () => {
   const { settings } = useShopSettings();
 
   const [mode, setMode] = useState('password'); // 'password' | 'otp' | 'forgot'
+  const signInTabId = `sign-in-tab-${useId()}`;
   const [otpStep, setOtpStep] = useState('email'); // 'email' | 'code'
   const [rememberMe, setRememberMe] = useState(() => rememberManager.isRemembered());
   const [email, setEmail] = useState(() => rememberManager.getLastEmail());
@@ -379,12 +381,13 @@ const Login = () => {
                         setError('');
                         setNotice('');
                       }}
-                      className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] ${
+                      className={`relative isolate min-h-[40px] rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] ${
                         selected
-                          ? 'bg-[#F5A65B] text-[#0C101B]'
+                          ? 'text-[#0C101B]'
                           : 'text-[#F8F5F0]/85 hover:text-[#F8F5F0]'
                       }`}
                     >
+                      {selected && <TabHighlight layoutId={signInTabId} className="rounded-lg bg-[#F5A65B]" />}
                       {tab.label}
                     </button>
                   );

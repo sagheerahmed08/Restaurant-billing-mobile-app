@@ -411,7 +411,6 @@ const PrinterSettings = () => {
           type="button"
           role="switch"
           aria-checked={!!printer.autoPrint}
-          whileTap={{ scale: 0.985 }}
           onClick={() => { tapLight(); update({ autoPrint: !printer.autoPrint }); }}
           className="w-full flex items-center justify-between min-h-[44px] gap-3"
         >

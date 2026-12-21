@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { History } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/lib/supabase';
 import { useMenu } from '@/hooks/useMenu';
 import { useCounterOrder } from '@/hooks/useOrders';
 import { computeOrderTotals } from '@/lib/orderTotals';
@@ -8,7 +11,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import OrderWorkspace from '@/components/order/OrderWorkspace';
 import PaymentWorkspace from '@/components/order/PaymentWorkspace';
-import PaymentModal from '@/components/PaymentModal';
 import SettledBill from '@/components/order/SettledBill';
 
 const lineId = (menuItem, variant) => `${menuItem.id}__${variant?.name || ''}`;
@@ -33,11 +35,23 @@ const ORDER_TYPE_CONFIG = {
 const CounterOrderView = ({ orderType = 'takeaway' }) => {
   const cfg = ORDER_TYPE_CONFIG[orderType] || ORDER_TYPE_CONFIG.takeaway;
   const navigate = useNavigate();
+  const location = useLocation();
+  // Opened automatically because the queue was empty: the queue page would
+  // just send us back here, so Back leaves to the Dashboard instead, and the
+  // header offers today's completed orders.
+  const fromEmptyQueue = Boolean(location.state?.fromEmptyQueue);
+  const completedCount = location.state?.completedCount;
+  const leave = () => navigate(fromEmptyQueue ? '/' : cfg.backPath);
   const { menuItems } = useMenu();
   const { settings } = useShopSettings();
   const { can } = useAuth();
   const { toast } = useToast();
-  const { createOrder } = useCounterOrder(orderType);
+  const { createOrder, updateQueuedOrder } = useCounterOrder(orderType);
+  // Settle from the queue opens the order here, with its lines loaded, so
+  // staff can check or change it before going on to payment.
+  const settleOrderId = location.state?.settleOrderId || null;
+  const [queuedOrder, setQueuedOrder] = useState(null);
+  const [loadingOrder, setLoadingOrder] = useState(Boolean(settleOrderId));
   const canSettle = can('orders.settle');
 
   const [step, setStep] = useState('order'); // 'order' | 'payment'
@@ -46,9 +60,47 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [discountType, setDiscountType] = useState('flat');
   const [discountValue, setDiscountValue] = useState('');
-  const [showPayment, setShowPayment] = useState(false);
   const [saving, setSaving] = useState(false);
   const [settledInvoice, setSettledInvoice] = useState(null);
+
+  useEffect(() => {
+    if (!settleOrderId) return undefined;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*, order_items(*)')
+        .eq('id', settleOrderId)
+        .single();
+      if (cancelled) return;
+      setLoadingOrder(false);
+      if (error || !data || data.status !== 'open') {
+        toast({
+          title: 'Couldn’t open order',
+          description: error?.message || 'It is no longer open. It may have been settled on another device.',
+          variant: 'destructive',
+        });
+        navigate(cfg.backPath, { replace: true, state: { showQueue: true } });
+        return;
+      }
+      setQueuedOrder(data);
+      setItems((data.order_items || []).map((line) => ({
+        id: `${line.menu_item_id || line.item_name}__${line.variant_name || ''}`,
+        menu_item_id: line.menu_item_id,
+        item_name: line.item_name,
+        variant_name: line.variant_name,
+        unit_price: Number(line.unit_price),
+        quantity: line.quantity,
+        total_price: Number(line.total_price),
+      })));
+      const defaultName = orderType === 'dine_in' ? 'Dine-in guest' : 'Walk-in customer';
+      setCustomerName(data.customer_name && data.customer_name !== defaultName ? data.customer_name : '');
+      setCustomerPhone(data.customer_phone || '');
+      if (data.discount_type) setDiscountType(data.discount_type);
+      if (Number(data.discount_value) > 0) setDiscountValue(String(data.discount_value));
+    })();
+    return () => { cancelled = true; };
+  }, [settleOrderId, orderType, cfg.backPath, navigate, toast]);
 
   const addItem = (menuItem, variant) => {
     const id = lineId(menuItem, variant);
@@ -102,20 +154,26 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
 
   const sendToKitchen = async () => {
     setSaving(true);
-    const order = await createOrder({ ...orderPayload, payment: null });
+    const order = queuedOrder
+      ? await updateQueuedOrder({ ...orderPayload, orderId: queuedOrder.id, payment: null })
+      : await createOrder({ ...orderPayload, payment: null });
     setSaving(false);
     if (order) {
-      toast({ title: 'Order sent', description: `${order.invoice_number} is now pending in the kitchen.` });
+      toast(queuedOrder
+        ? { title: 'Order updated', description: `${order.invoice_number} is back in the queue.` }
+        : { title: 'Order sent', description: `${order.invoice_number} is now pending in the kitchen.` });
       navigate(cfg.backPath);
     }
   };
 
   const confirmPayment = async ({ paymentMethod, amountReceived, change }) => {
     setSaving(true);
-    const order = await createOrder({ ...orderPayload, payment: { paymentMethod, amountReceived } });
+    const payment = { paymentMethod, amountReceived };
+    const order = queuedOrder
+      ? await updateQueuedOrder({ ...orderPayload, orderId: queuedOrder.id, payment })
+      : await createOrder({ ...orderPayload, payment });
     setSaving(false);
     if (order) {
-      setShowPayment(false);
       toast({
         title: 'Payment Received',
         description: change > 0
@@ -132,7 +190,7 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
     return (
       <SettledBill
         invoice={settledInvoice}
-        onDone={() => navigate(cfg.backPath)}
+        onDone={() => navigate(cfg.backPath, settleOrderId ? { replace: true } : undefined)}
         doneLabel={cfg.doneLabel}
       />
     );
@@ -142,9 +200,24 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
     <div className="space-y-6">
       {step === 'order' ? (
         <OrderWorkspace
-          title={cfg.title}
-          subtitle={itemCount === 0 ? 'No items in order' : `${itemCount} item${itemCount === 1 ? '' : 's'} in order`}
-          onBack={() => navigate(cfg.backPath)}
+          title={queuedOrder ? `Settle ${queuedOrder.invoice_number}` : cfg.title}
+          subtitle={loadingOrder
+            ? 'Loading order…'
+            : itemCount === 0 ? 'No items in order' : `${itemCount} item${itemCount === 1 ? '' : 's'} in order`}
+          onBack={settleOrderId ? () => navigate(cfg.backPath, { state: { showQueue: true } }) : leave}
+          headerAction={fromEmptyQueue && (
+            <Button
+              variant="outline"
+              className="h-9 rounded-xl text-xs shrink-0"
+              onClick={() => navigate(cfg.backPath, { state: { showQueue: true, tab: 'completed' } })}
+            >
+              <History className="w-3.5 h-3.5 mr-1.5" />
+              Completed today
+              {typeof completedCount === 'number' && (
+                <span className="ml-1 text-muted-foreground tabular-nums">{completedCount}</span>
+              )}
+            </Button>
+          )}
           menuItems={menuItems}
           onAddItem={addItem}
           items={items}
@@ -157,8 +230,9 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
       ) : (
         <PaymentWorkspace
           title="Payment"
-          subtitle={`${cfg.title} · ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+          subtitle={`${queuedOrder ? `${queuedOrder.invoice_number} · ` : ''}${cfg.title} · ${itemCount} item${itemCount === 1 ? '' : 's'}`}
           onBack={() => setStep('order')}
+          items={items}
           customerName={customerName}
           setCustomerName={setCustomerName}
           customerPhone={customerPhone}
@@ -173,20 +247,12 @@ const CounterOrderView = ({ orderType = 'takeaway' }) => {
           taxRate={settings.taxRate || 0}
           total={total}
           settings={settings}
-          onSettle={canSettle ? () => setShowPayment(true) : undefined}
-          disabled={saving}
-          secondaryLabel="Send to Kitchen (pay later)"
+          onConfirmPayment={canSettle ? confirmPayment : undefined}
+          busy={saving}
+          secondaryLabel={queuedOrder ? 'Save and pay later' : 'Send to kitchen (pay later)'}
           onSecondary={sendToKitchen}
         />
       )}
-
-      <PaymentModal
-        open={showPayment}
-        onOpenChange={setShowPayment}
-        total={total}
-        onConfirm={confirmPayment}
-        busy={saving}
-      />
     </div>
   );
 };

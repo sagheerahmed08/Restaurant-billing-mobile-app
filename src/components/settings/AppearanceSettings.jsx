@@ -65,7 +65,6 @@ const AppearanceSettings = () => {
           type="button"
           role="switch"
           aria-checked={!!settings.darkMode}
-          whileTap={{ scale: 0.985 }}
           onClick={toggleDarkMode}
           className="w-full flex items-center justify-between min-h-[44px]"
         >

@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import TabHighlight from '@/components/ui/tab-highlight';
 
 /**
  * The horizontal pill row used to scope a list. Options are
@@ -10,25 +12,32 @@ import React, { useEffect, useRef } from 'react';
 
 // Selected pills are filled so the choice is obvious at a glance; unselected
 // ones only tint their text, keeping the row calm when nothing is chosen.
+// The fill (`fill`) is a separate element that slides between pills, so the
+// selected pill itself (`on`) only sets text and drops its border colour.
 const TONES = {
   blue: {
-    on: 'bg-primary text-primary-foreground border-primary shadow-sm',
+    on: 'text-primary-foreground border-transparent',
+    fill: 'bg-primary shadow-sm',
     off: 'bg-card border-border text-primary hover:bg-accent/60',
   },
   green: {
-    on: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+    on: 'text-white border-transparent',
+    fill: 'bg-emerald-600 shadow-sm',
     off: 'bg-card border-border text-emerald-700 dark:text-emerald-400 hover:bg-accent/60',
   },
   amber: {
-    on: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+    on: 'text-white border-transparent',
+    fill: 'bg-amber-500 shadow-sm',
     off: 'bg-card border-border text-amber-700 dark:text-amber-400 hover:bg-accent/60',
   },
   red: {
-    on: 'bg-red-600 text-white border-red-600 shadow-sm',
+    on: 'text-white border-transparent',
+    fill: 'bg-red-600 shadow-sm',
     off: 'bg-card border-border text-red-700 dark:text-red-400 hover:bg-accent/60',
   },
   neutral: {
-    on: 'bg-primary text-primary-foreground border-primary shadow-sm',
+    on: 'text-primary-foreground border-transparent',
+    fill: 'bg-primary shadow-sm',
     off: 'bg-card border-border text-foreground/75 hover:text-foreground hover:bg-accent/60',
   },
 };
@@ -36,6 +45,7 @@ const TONES = {
 const FilterPills = ({ options, value, onChange, ariaLabel, compact = false }) => {
   const rowRef = useRef(null);
   const activeRef = useRef(null);
+  const highlightId = `filter-pill-${useId()}`;
 
   /*
     Bring the chosen pill fully into view.
@@ -65,8 +75,56 @@ const FilterPills = ({ options, value, onChange, ariaLabel, compact = false }) =
     }
   }, [value, options.length]);
 
+  /*
+    Which edges have hidden pills. Drives the arrow buttons, so a row that
+    runs off the screen says so -- and can be scrolled with a mouse, which
+    has no sideways swipe.
+  */
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return undefined;
+    const update = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      setEdges({ left: row.scrollLeft > 4, right: row.scrollLeft < max - 4 });
+    };
+    update();
+    row.addEventListener('scroll', update, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(row);
+    return () => {
+      row.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, [options.length]);
+
+  const page = (direction) => {
+    const row = rowRef.current;
+    if (row) row.scrollBy({ left: direction * row.clientWidth * 0.7, behavior: 'smooth' });
+  };
+
+  const arrow = (side) => {
+    const Icon = side === 'left' ? ChevronLeft : ChevronRight;
+    return (
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={() => page(side === 'left' ? -1 : 1)}
+        className={`absolute top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-border bg-card/95 backdrop-blur shadow-md flex items-center justify-center text-foreground/80 hover:text-foreground transition-opacity ${
+          side === 'left' ? '-left-1' : '-right-1'
+        } ${edges[side] ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      >
+        <Icon className="w-4 h-4" />
+      </button>
+    );
+  };
+
   return (
-    <div className="scroll-row" role="tablist" aria-label={ariaLabel} ref={rowRef}>
+    <div className="relative">
+    {arrow('left')}
+    {arrow('right')}
+    <div className="scroll-row scroll-fade-x" role="tablist" aria-label={ariaLabel} ref={rowRef}>
       {options.map((option) => {
         const active = value === option.value;
         const tone = TONES[option.tone] || TONES.neutral;
@@ -77,10 +135,11 @@ const FilterPills = ({ options, value, onChange, ariaLabel, compact = false }) =
             role="tab"
             aria-selected={active}
             onClick={() => onChange(option.value)}
-            className={`shrink-0 rounded-full border font-semibold transition-colors press tap-safe ${
+            className={`relative isolate shrink-0 rounded-full border font-semibold transition-colors press tap-safe ${
               compact ? 'px-2.5 h-8 text-[11px]' : 'px-3.5 h-9 text-xs'
             } ${active ? tone.on : tone.off}`}
           >
+            {active && <TabHighlight layoutId={highlightId} className={`-inset-px rounded-full ${tone.fill}`} />}
             {option.label}
             {option.count !== undefined && (
               <span className={active ? 'opacity-80' : 'opacity-60'}> {option.count}</span>
@@ -88,6 +147,7 @@ const FilterPills = ({ options, value, onChange, ariaLabel, compact = false }) =
           </button>
         );
       })}
+    </div>
     </div>
   );
 };

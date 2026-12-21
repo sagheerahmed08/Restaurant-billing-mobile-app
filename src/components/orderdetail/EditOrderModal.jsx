@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
+import TabHighlight from '@/components/ui/tab-highlight';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +29,9 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
   const [customerPhone, setCustomerPhone] = useState(order.customer_phone || '');
   const [paymentMethod, setPaymentMethod] = useState(order.payment_method || 'CASH');
   const [discountType, setDiscountType] = useState(order.discount_type || 'flat');
+  const groupId = useId();
+  const discountTabId = `edit-discount-${groupId}`;
+  const paymentTabId = `edit-payment-${groupId}`;
   const [discountValue, setDiscountValue] = useState(order.discount_value ? String(order.discount_value) : '');
   const [items, setItems] = useState(order.order_items.map((i) => ({ ...i })));
   const [isSaving, setIsSaving] = useState(false);
@@ -194,10 +198,13 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
                     type="button"
                     onClick={() => setDiscountType(option.value)}
                     aria-pressed={discountType === option.value}
-                    className={`w-10 h-10 text-sm font-bold transition-colors ${
-                      discountType === option.value ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground'
+                    className={`relative isolate w-10 h-10 text-sm font-bold transition-colors bg-card ${
+                      discountType === option.value ? 'text-primary-foreground' : 'text-muted-foreground'
                     }`}
                   >
+                    {discountType === option.value && (
+                      <TabHighlight layoutId={discountTabId} className="bg-primary" />
+                    )}
                     {option.label}
                   </button>
                 ))}
@@ -228,10 +235,16 @@ const EditOrderModal = ({ order, settings, onClose, onSaved }) => {
                     type="button"
                     onClick={() => setPaymentMethod(method.value)}
                     aria-pressed={active}
-                    className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
-                      active ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary' : 'border-border text-muted-foreground'
+                    className={`relative isolate flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-colors min-h-[44px] ${
+                      active ? 'border-transparent text-primary' : 'border-border text-muted-foreground'
                     }`}
                   >
+                    {active && (
+                      <TabHighlight
+                        layoutId={paymentTabId}
+                        className="-inset-px rounded-xl border border-primary bg-primary/10 ring-1 ring-primary"
+                      />
+                    )}
                     <Icon className="w-4 h-4" />
                     <span className="text-xs font-semibold">{method.label}</span>
                   </button>

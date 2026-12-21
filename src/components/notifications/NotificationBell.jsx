@@ -35,7 +35,6 @@ const NotificationBell = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <motion.button
-          whileTap={{ scale: 0.92 }}
           aria-label={count > 0 ? `${count} alert${count === 1 ? '' : 's'}` : 'Alerts'}
           className="relative shrink-0 w-11 h-11 rounded-full bg-card border border-border shadow-sm flex items-center justify-center transition-colors hover:border-primary/40"
         >
@@ -70,7 +69,6 @@ const NotificationBell = () => {
           <div className="flex items-center gap-1">
             <motion.button
               type="button"
-              whileTap={{ scale: 0.9 }}
               onClick={toggleMute}
               aria-label={muted ? 'Unmute alert sound' : 'Mute alert sound'}
               title={muted ? 'Sound off' : 'Sound on'}
@@ -91,7 +89,6 @@ const NotificationBell = () => {
             {count > 0 && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
                 onClick={clearAll}
                 className="tap-safe h-9 px-2.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted flex items-center gap-1"
               >

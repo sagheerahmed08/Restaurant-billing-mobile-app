@@ -56,7 +56,6 @@ const Switch = React.forwardRef(({ checked, onCheckedChange, className, ...props
     role="switch"
     aria-checked={checked}
     ref={ref}
-    whileTap={{ scale: 0.92 }}
     onClick={() => { tapLight(); onCheckedChange?.(!checked); }}
     className={cn(
       'inline-flex shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',

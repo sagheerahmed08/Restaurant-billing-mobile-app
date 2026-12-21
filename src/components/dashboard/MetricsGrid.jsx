@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { TrendingUp, TrendingDown, UtensilsCrossed, Utensils, ShoppingBag } from 'lucide-react';
 import { currencyIcon } from '@/lib/paymentMethods';
 import { useAuth } from '@/contexts/AuthContext';
+import CountUp from '@/components/ui/count-up';
 
 const MetricCard = ({ to, icon: Icon, iconClass, label, value, indicator }) => {
   const content = (
@@ -53,7 +54,13 @@ const MetricsGrid = ({
         icon={RevenueIcon}
         iconClass="bg-primary/10 text-primary"
         label="Today's Revenue"
-        value={`${currencySymbol}${todaysRevenue.toFixed(2)}`}
+        value={(
+          <CountUp
+            value={todaysRevenue}
+            format={(n) => `${currencySymbol}${n.toFixed(2)}`}
+            className="tabular-nums"
+          />
+        )}
         indicator={
           <Delta positive={revenueChangePct >= 0}>
             {Math.abs(revenueChangePct).toFixed(1)}% vs yesterday

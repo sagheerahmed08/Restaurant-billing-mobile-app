@@ -258,14 +258,8 @@
     border-radius: 9999px;
   }
 
-  /* Press feedback for anything touchable. Kept to a 2% dip: staff tap these
-     hundreds of times a shift and anything larger reads as lag. */
-  .press {
-    transition: transform 120ms ease, filter 120ms ease;
-  }
-  .press:active {
-    transform: scale(0.975);
-  }
+  /* Press feedback lives in the global "Button press" block at the end of
+     this file; .press stays as the hook for non-button elements. */
 
   /* Specular top edge & hover glint for elevated CTA buttons. Pure CSS ::before/::after
      so Button asChild (<Slot>) stays a single child cleanly. */
@@ -391,4 +385,90 @@
 }
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--primary) / 0.9);
+}
+
+/*
+  Button press: every button shrinks a little while held, then springs back
+  with a slight overshoot on release.
+
+  Deliberately outside any @layer and at the end of the file, so it comes
+  after Tailwind's utilities: it overrides per-component `active:scale-*` and
+  `transition-*` classes and every button presses the same way. The
+  transition list keeps the colour/shadow fades those utilities provided.
+  Inline transforms (Motion-animated elements) still win, so they are left alone.
+*/
+:is(button, [role='button'], input[type='submit'], input[type='button'], .press) {
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease,
+    opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(button, [role='button'], input[type='submit'], input[type='button'], .press):active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.95);
+  transition-duration: 90ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms;
+  transition-timing-function: ease-out, ease, ease, ease, ease, ease, ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, [role='button'], input[type='submit'], input[type='button'], .press):active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Payment page item list: fade the top/bottom edge only where there is more
+   to scroll, so a long bill reads as a scrolling list (animation-timeline
+   where supported; a static bottom fade elsewhere would hide short lists, so
+   unsupported browsers just get the plain scrollbar). */
+@supports (animation-timeline: scroll()) {
+  .bill-scroll {
+    animation: bill-scroll-fade linear both;
+    animation-timeline: scroll(self);
+  }
+  @keyframes bill-scroll-fade {
+    0%   { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+    5%, 95% { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    100% { mask-image: linear-gradient(to bottom, transparent, #000 28px); }
+  }
+}
+
+/* A screen exactly one viewport tall inside <Layout>: viewport minus the
+   layout's own top padding, watermark footer and bottom padding (which holds
+   the phone's bottom nav). Inner panes scroll instead of the page. */
+.fit-screen {
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 164px);
+  min-height: 26rem;
+}
+@media (min-width: 768px) {
+  .fit-screen {
+    height: calc(100dvh - env(safe-area-inset-top) - 112px);
+    min-height: 30rem;
+  }
+}
+
+/* Edge fades on scrolling panes, only on the side that has more to show
+   (scroll-driven, so a list that doesn't overflow gets no fade). Browsers
+   without scroll timelines just show the plain scroll. */
+@supports (animation-timeline: scroll()) {
+  .scroll-fade-y {
+    animation: scroll-fade-y linear both;
+    animation-timeline: scroll(self block);
+  }
+  @keyframes scroll-fade-y {
+    0%      { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+    4%, 96% { mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+    100%    { mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+  }
+  .scroll-fade-x {
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+  }
+  @keyframes scroll-fade-x {
+    0%      { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+    4%, 96% { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    100%    { mask-image: linear-gradient(to right, transparent, #000 40px); }
+  }
 }

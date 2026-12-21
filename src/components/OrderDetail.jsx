@@ -14,17 +14,14 @@ import EditOrderModal from '@/components/orderdetail/EditOrderModal';
 import BackButton from '@/components/shared/BackButton';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import ExpandingButton from '@/components/ui/expanding-button';
+import HoldButton from '@/components/ui/hold-button';
 
 const OrderDetail = () => {
   const { invoiceNumber } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -154,7 +151,6 @@ const OrderDetail = () => {
     queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
     queryClient.invalidateQueries({ queryKey: ['reports'] });
     queryClient.invalidateQueries({ queryKey: ['orderQueue'] });
-    setConfirmDelete(false);
     toast({ title: 'Invoice deleted', description: `${order.invoice_number || 'The order'} and its items are gone.` });
     navigate('/orders');
   };
@@ -163,7 +159,7 @@ const OrderDetail = () => {
   const isCancelled = order.status === 'cancelled';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg mx-auto space-y-4">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto w-full flex flex-col gap-4 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[32rem]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/orders" label="Back" />
@@ -176,45 +172,39 @@ const OrderDetail = () => {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {can('invoice.edit') && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-10 w-10 rounded-xl"
-              onClick={() => setIsEditing(true)}
-              aria-label="Edit invoice"
-            >
-              <Pencil className="w-4 h-4" />
-            </Button>
+            <ExpandingButton icon={Pencil} label="Edit" onClick={() => setIsEditing(true)} />
           )}
           {/* Hard deletes of settled/cancelled records are strictly owner-only. */}
           {can('invoice.delete') && isOwner && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-10 w-10 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={() => setConfirmDelete(true)}
-              aria-label="Delete invoice"
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
+            // Holding for 1.5 s is the confirmation: a deliberate gesture that a
+            // stray tap can't trigger, without a dialog in the way.
+            <HoldButton
+              icon={Trash2}
+              label="Hold to delete"
+              holdingLabel={deleting ? 'Deleting…' : 'Keep holding…'}
+              onHoldComplete={handleDelete}
+              disabled={deleting}
+            />
           )}
-          {/* Icon-only on a phone. Three labelled controls left the invoice
-              number -- the identity of the page -- truncated to "INV-1...". */}
-          <Button className="h-10 rounded-xl px-3 sm:px-4" onClick={handlePrint} aria-label="Print invoice">
-            <Printer className="w-4 h-4 sm:mr-1.5" />
-            <span className="hidden sm:inline">Print</span>
-          </Button>
+          {/* Icon-only at rest, so the invoice number -- the identity of the
+              page -- keeps the room; the label slides out on hover, focus or
+              press. */}
+          <ExpandingButton icon={Printer} label="Print" tone="primary" onClick={handlePrint} />
         </div>
       </div>
 
-      <section className="rounded-2xl bg-card border border-border p-5 text-center">
+      {/* Phone / portrait: one column. Landscape tablet: summary, customer and
+          totals on the left; the item list fills the right and scrolls, so the
+          page fits one screen however long the bill is. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:gap-5 lg:flex-1 lg:min-h-0">
+      <section className="rounded-2xl bg-card border border-border p-5 text-center lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:justify-center lg:min-h-0">
         {/* An order closed without charge still has a total on it -- it just
             never became money. Labelling that "Total Paid" would report a sale
             that did not happen. */}
         <p className="text-xs font-medium text-muted-foreground">
           {isCancelled ? 'Not charged' : 'Total Paid'}
         </p>
-        <p className={`text-3xl font-bold tabular-nums mt-0.5 ${isCancelled ? 'line-through text-muted-foreground' : ''}`}>
+        <p className={`text-3xl lg:text-4xl font-bold tabular-nums mt-0.5 ${isCancelled ? 'line-through text-muted-foreground' : ''}`}>
           {settings.currency.symbol}{Number(order.total_amount).toFixed(2)}
         </p>
         <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
@@ -239,7 +229,7 @@ const OrderDetail = () => {
         )}
       </section>
 
-      <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+      <section className="rounded-2xl bg-card border border-border p-4 space-y-3 lg:col-start-1 lg:row-start-2">
         <div className="flex items-center gap-2">
           <User className="w-4 h-4 text-primary" />
           <h2 className="text-sm font-bold">Customer</h2>
@@ -261,7 +251,7 @@ const OrderDetail = () => {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-card border border-border p-4 space-y-3">
+      <section className="rounded-2xl bg-card border border-border p-4 flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:min-h-0">
         <div className="flex items-center gap-2">
           <ShoppingCart className="w-4 h-4 text-primary" />
           <h2 className="text-sm font-bold">Items</h2>
@@ -270,7 +260,7 @@ const OrderDetail = () => {
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2 content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain custom-scrollbar scroll-fade-y -mx-1 px-1">
           {order.order_items.map((item) => (
             <div key={item.id} className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 flex items-start justify-between gap-3">
               {/* overflow-wrap:anywhere, not break-words: only `anywhere`
@@ -293,7 +283,7 @@ const OrderDetail = () => {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-card border border-border p-4 space-y-2 text-sm tabular-nums">
+      <section className="rounded-2xl bg-card border border-border p-4 space-y-2 text-sm tabular-nums lg:col-start-1 lg:row-start-3">
         <div className="flex justify-between">
           <span className="text-muted-foreground">Subtotal</span>
           <span>{settings.currency.symbol}{Number(order.subtotal).toFixed(2)}</span>
@@ -314,6 +304,8 @@ const OrderDetail = () => {
         </div>
       </section>
 
+      </div>
+
       <PrintableInvoiceCopies ref={invoiceRef} copies={printer.copies} {...invoiceDataForPrint} />
 
       {isEditing && (
@@ -325,37 +317,6 @@ const OrderDetail = () => {
         />
       )}
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {order.invoice_number || 'this order'} permanently?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This erases the order and its {order.order_items.length} line
-              {order.order_items.length === 1 ? '' : 's'} from the database. It cannot be undone, and it
-              is not the same as closing an order without charging &mdash; nothing is kept.
-              {order.status === 'paid' && (
-                <>
-                  {' '}
-                  <span className="font-semibold text-destructive">
-                    This invoice is settled, so {settings.currency.symbol}
-                    {Number(order.total_amount).toFixed(2)} will disappear from your reports.
-                  </span>
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep invoice</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => { event.preventDefault(); handleDelete(); }}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleting ? 'Deleting…' : 'Delete permanently'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </motion.div>
   );
 };

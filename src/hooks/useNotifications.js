@@ -80,14 +80,21 @@ export const useNotifications = () => {
   const [muted, setMuted] = useState(() => localStorage.getItem('digibill.muteAlerts') === '1');
 
   // Nothing should chime for alerts that already existed when the page opened.
+  // The baseline is taken from the first *loaded* list, not the empty one
+  // before the fetch returns: otherwise every existing alert looked new the
+  // moment the data arrived, and the dashboard chimed each time it opened.
   const seenIds = useRef(null);
+  const [loaded, setLoaded] = useState(false);
 
   const fetchState = useCallback(async () => {
     const { data, error } = await supabase
       .from('orders')
       .select('id, invoice_number, order_type, table_name, customer_name, total_amount, fulfillment_status, created_at')
       .eq('status', 'open');
-    if (!error) setOrders(data || []);
+    if (!error) {
+      setOrders(data || []);
+      setLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -125,6 +132,7 @@ export const useNotifications = () => {
 
   // Chime when an alert id appears that wasn't there before.
   useEffect(() => {
+    if (!loaded) return;
     const ids = new Set(visible.map((n) => n.id));
     if (seenIds.current === null) {
       seenIds.current = ids;
@@ -133,7 +141,7 @@ export const useNotifications = () => {
     const isNew = [...ids].some((id) => !seenIds.current.has(id));
     seenIds.current = ids;
     if (isNew && !muted) playPing();
-  }, [visible, muted]);
+  }, [visible, muted, loaded]);
 
   // Drop dismissals whose alert no longer exists, so the list can't grow forever
   // and a table that requests the bill again alerts properly.

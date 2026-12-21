@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import FilterPills from '@/components/shared/FilterPills';
+import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
 
@@ -18,35 +19,121 @@ const CARD_H = 68;
 const ROW_GAP = 12;
 const GRID_H = CARD_H * 4 + ROW_GAP * 3; // 308px
 
-const MenuItemCard = memo(({ item, currency, isHighlighted, onSelect }) => {
-  const variants = item.menu_item_variants || [];
-  const price = variants.length > 0
-    ? `${formatMoney(Math.min(...variants.map((v) => v.price)), currency)}+`
-    : formatMoney(item.price, currency);
+/*
+  The dish photo. image_url is whatever link was pasted into the menu, so it
+  can be big, slow, broken or hosted somewhere that refuses hotlinking:
+  - the frame has a fixed shape, so cards never jump while photos arrive;
+  - it loads lazily (only cards scrolled near the view) and decodes off the
+    main thread, so a long menu doesn't stall taps;
+  - no referrer is sent, which lets many hotlink-protected hosts serve it;
+  - while loading it shows a quiet placeholder, then fades the photo in;
+  - with no photo, or one that fails, it shows the dish's initial instead.
+*/
+const DishPhoto = memo(({ src, name, className = '' }) => {
+  // Callers key this by src, so a new photo gets fresh state.
+  const [state, setState] = useState(src ? 'loading' : 'none');
+  // A cached photo can finish loading before React is listening; catch that
+  // on mount instead of leaving the placeholder up forever.
+  const imgRef = useCallback((el) => {
+    if (el && el.complete) setState(el.naturalWidth > 0 ? 'loaded' : 'error');
+  }, []);
+  const initial = (name || '?').trim().charAt(0).toUpperCase();
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(item)}
-      aria-label={`Add ${item.name}`}
-      style={{ height: CARD_H }}
-      className={`text-left rounded-xl border bg-card px-2.5 py-2 flex flex-col justify-between transition-colors active:scale-[.98] ${
-        isHighlighted ? 'border-primary bg-primary/10' : 'border-border'
-      }`}
-    >
+    <div className={`relative overflow-hidden bg-muted ${className}`} aria-hidden="true">
+      {state !== 'none' && state !== 'error' && (
+        <img
+          ref={imgRef}
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          fetchpriority="low"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onLoad={() => setState('loaded')}
+          onError={() => setState('error')}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${state === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
+        />
+      )}
+      {state === 'loading' && <div className="absolute inset-0 animate-pulse bg-muted-foreground/10" />}
+      {(state === 'none' || state === 'error') && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/15 to-primary/5">
+          <span className="text-2xl font-bold text-primary/60 select-none">{initial}</span>
+        </div>
+      )}
+    </div>
+  );
+});
+DishPhoto.displayName = 'DishPhoto';
+
+const priceLabel = (item, currency) => {
+  const variants = item.menu_item_variants || [];
+  return variants.length > 0
+    ? `${formatMoney(Math.min(...variants.map((v) => v.price)), currency)}+`
+    : formatMoney(item.price, currency);
+};
+
+// Compact card: a fixed 68px row with a small square photo (Edit order dialog).
+const MenuItemCard = memo(({ item, currency, isHighlighted, onSelect }) => (
+  <button
+    type="button"
+    onClick={() => onSelect(item)}
+    aria-label={`Add ${item.name}`}
+    style={{ height: CARD_H }}
+    className={`w-full h-full text-left rounded-xl border bg-card p-2 flex items-center gap-2.5 transition-colors ${
+      isHighlighted ? 'border-primary bg-primary/10' : 'border-border'
+    }`}
+  >
+    <DishPhoto key={item.image_url || 'none'} src={item.image_url} name={item.name} className="w-12 h-12 rounded-lg shrink-0" />
+    <div className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
       <p className="font-medium text-sm leading-tight truncate">{item.name}</p>
       <div className="flex items-center justify-between gap-1">
-        <span className="text-sm font-semibold text-primary tabular-nums truncate">{price}</span>
+        <span className="text-sm font-semibold text-primary tabular-nums truncate">{priceLabel(item, currency)}</span>
         <span className="w-6 h-6 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
           <Plus className="w-3.5 h-3.5" />
         </span>
       </div>
-    </button>
-  );
-});
+    </div>
+  </button>
+));
 MenuItemCard.displayName = 'MenuItemCard';
 
-const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
+// Photo card for the ordering screen: the photo leads, since staff spot a dish
+// by its look faster than by reading. The whole card is the tap target.
+const MenuPhotoCard = memo(({ item, currency, isHighlighted, onSelect }) => (
+  <button
+    type="button"
+    onClick={() => onSelect(item)}
+    aria-label={`Add ${item.name}`}
+    className={`group w-full h-full text-left rounded-xl border bg-card overflow-hidden flex flex-col transition-colors ${
+      isHighlighted ? 'border-primary ring-2 ring-primary/40' : 'border-border [@media(hover:hover)]:hover:border-primary/50'
+    }`}
+  >
+    <DishPhoto key={item.image_url || 'none'} src={item.image_url} name={item.name} className="w-full aspect-[2/1] sm:aspect-[16/9] shrink-0" />
+    <div className="flex-1 flex flex-col gap-1.5 px-2.5 pt-2 pb-2">
+      {/* Long names wrap to a second line rather than truncate; cards in a
+          row still match because the grid stretches them to the tallest. */}
+      <p className="font-medium text-sm leading-tight line-clamp-2" title={item.name}>{item.name}</p>
+      <div className="mt-auto flex items-center justify-between gap-1">
+        <span className="text-sm font-semibold text-primary tabular-nums truncate">{priceLabel(item, currency)}</span>
+        <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center transition-colors ${
+          isHighlighted ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'
+        }`}>
+          <Plus className="w-4 h-4" />
+        </span>
+      </div>
+    </div>
+  </button>
+));
+MenuPhotoCard.displayName = 'MenuPhotoCard';
+
+/**
+ * `fill`: the picker takes the height its parent gives it and the item grid
+ * scrolls inside, with as many columns as fit (the ordering screen). Without
+ * it the grid is a fixed four rows tall (the Edit order dialog).
+ */
+const MenuItemPicker = ({ menuItems, onAdd, settings, fill = false }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [pendingItem, setPendingItem] = useState(null);
@@ -125,9 +212,10 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
   };
 
   const isFiltered = searchQuery.trim() || category !== 'all';
+  const CardComponent = fill ? MenuPhotoCard : MenuItemCard;
 
   return (
-    <div className="space-y-3">
+    <div className={fill ? 'flex flex-col gap-3 h-full min-h-0' : 'space-y-3'}>
       <SearchInput
         value={searchQuery}
         onChange={setSearchQuery}
@@ -148,8 +236,8 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
         // Matches the grid height so filtering to nothing doesn't shift the
         // order section up and back down again.
         <div
-          className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-xl border border-border/60 bg-card/40"
-          style={{ height: GRID_H }}
+          className={`flex flex-col items-center justify-center text-center text-muted-foreground rounded-xl border border-border/60 bg-card/40 ${fill ? 'flex-1 min-h-[10rem]' : ''}`}
+          style={fill ? undefined : { height: GRID_H }}
         >
           <SearchX className="w-9 h-9 mb-2 opacity-40" />
           <p className="text-sm font-medium">No menu items found</p>
@@ -167,20 +255,26 @@ const MenuItemPicker = ({ menuItems, onAdd, settings }) => {
         </div>
       ) : (
         <div
-          className="overflow-y-auto overscroll-contain custom-scrollbar pr-1.5 lg:!h-[480px]"
-          style={{ height: GRID_H }}
+          className={`overflow-y-auto overscroll-contain custom-scrollbar pr-1.5 ${fill ? 'flex-1 min-h-0 scroll-fade-y' : ''}`}
+          style={fill ? undefined : { height: GRID_H }}
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: ROW_GAP }}>
+          {/* Fill mode: as many ~9rem columns as the width allows — two on a
+              phone, three or four on a tablet — instead of a fixed count. */}
+          <AnimatedList
+            className={fill ? 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start' : 'grid grid-cols-2 sm:grid-cols-3'}
+            style={{ gap: ROW_GAP }}
+          >
             {filteredItems.map((item) => (
-              <MenuItemCard
-                key={item.id}
-                item={item}
-                currency={settings.currency}
-                isHighlighted={justAdded === item.id}
-                onSelect={handleItemClick}
-              />
+              <AnimatedListItem key={item.id} className="min-w-0">
+                <CardComponent
+                  item={item}
+                  currency={settings.currency}
+                  isHighlighted={justAdded === item.id}
+                  onSelect={handleItemClick}
+                />
+              </AnimatedListItem>
             ))}
-          </div>
+          </AnimatedList>
         </div>
       )}
 

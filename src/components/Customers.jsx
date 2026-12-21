@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'motion/react';
+import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import { User, Edit, Hash, Trash2, UserPlus, ChevronRight, MoreVertical } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -283,9 +284,9 @@ const Customers = () => {
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <AnimatedList className="space-y-2">
           {filteredCustomers.map((customer) => (
-            <div key={customer.id} className="rounded-2xl bg-card border border-border shadow-sm flex items-center">
+            <AnimatedListItem key={customer.id} className="rounded-2xl bg-card border border-border shadow-sm flex items-center">
               <Link to={`/customers/${customer.id}`} className="flex items-center gap-3 flex-1 min-w-0 p-3">
                 <span className="w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary text-sm font-bold flex items-center justify-center uppercase">
                   {initials(customer.name)}
@@ -326,9 +327,9 @@ const Customers = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
+            </AnimatedListItem>
           ))}
-        </div>
+        </AnimatedList>
       )}
 
       <AlertDialog open={Boolean(customerToDelete)} onOpenChange={(open) => { if (!open) setCustomerToDelete(null); }}>

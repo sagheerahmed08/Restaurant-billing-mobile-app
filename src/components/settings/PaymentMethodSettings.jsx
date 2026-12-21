@@ -59,7 +59,6 @@ const PaymentMethodSettings = () => {
               type="button"
               role="switch"
               aria-checked={isOn}
-              whileTap={{ scale: 0.985 }}
               onClick={() => toggle(method)}
               className="w-full flex items-center gap-3 p-4 min-h-[44px] text-left"
             >

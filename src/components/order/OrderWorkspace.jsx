@@ -1,16 +1,23 @@
-import React from 'react';
-import { ArrowLeft, ArrowRight, ShoppingCart, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, ChevronUp, ShoppingCart, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/format';
-import { tapMedium } from '@/lib/haptics';
+import { tapMedium, tapLight } from '@/lib/haptics';
 import MenuItemPicker from '@/components/tableorder/MenuItemPicker';
 import OrderItemsList from '@/components/tableorder/OrderItemsList';
 
 /**
  * The ordering screen shared by dine-in and takeaway. Only the header text and
- * the optional header action differ between them; everything below — search,
- * categories, the four-row menu grid, the order list and the totals bar — is
- * this one component, so the two can't drift apart.
+ * the optional header action differ between them.
+ *
+ * The whole screen is one viewport tall (`.fit-screen`), so nothing scrolls
+ * the page: the menu grid and the order list each scroll inside their own box.
+ *
+ * - Landscape tablet and up: menu on the left, the order as one full-height
+ *   panel on the right (list in the middle, total and Next pinned at its foot).
+ * - Phone and portrait tablet: the menu gets the screen and the order docks at
+ *   the bottom as a summary bar — count, total, Next — that expands to show
+ *   the list when tapped, so adding items never pushes the menu off screen.
  */
 const OrderWorkspace = ({
   title,
@@ -29,17 +36,21 @@ const OrderWorkspace = ({
   onCloseOrder,
 }) => {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  // Docked order list on phone / portrait tablet: closed by default so the
+  // menu keeps the room. Ignored at lg, where the list is always shown.
+  const [orderOpen, setOrderOpen] = useState(false);
+  const hasItems = items.length > 0;
+
+  const countLabel = `${itemCount} item${itemCount === 1 ? '' : 's'}`;
 
   return (
-    // Small trailing gap only: the order list scrolls internally, so the page
-    // never grows long enough to need the sticky bar to float over rows.
-    <div className="max-w-3xl lg:max-w-6xl mx-auto space-y-4 pb-2">
-      <header className="flex items-start justify-between gap-3">
+    <div className="fit-screen max-w-3xl lg:max-w-6xl mx-auto w-full flex flex-col gap-3 lg:gap-4">
+      <header className="flex items-start justify-between gap-3 shrink-0">
         <div className="flex items-start gap-2 min-w-0">
           <button
             onClick={onBack}
             aria-label="Back"
-            className="tap-safe w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-muted active:scale-95 transition"
+            className="tap-safe w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:bg-muted"
           >
             <ArrowLeft className="w-4.5 h-4.5" />
           </button>
@@ -51,77 +62,103 @@ const OrderWorkspace = ({
         {headerAction}
       </header>
 
-      <div className="space-y-4 lg:grid lg:grid-cols-12 lg:gap-6 lg:space-y-0 lg:items-start">
-        {/* No heading here: the search field and item grid are self-evident, and
-            the row it occupied is better spent on the menu. */}
-        <section aria-label="Add items" className="lg:col-span-7">
-          <MenuItemPicker menuItems={menuItems} onAdd={onAddItem} settings={settings} />
+      <div className="flex-1 min-h-0 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:gap-5">
+        <section aria-label="Add items" className="flex-1 min-h-0 flex flex-col">
+          <MenuItemPicker menuItems={menuItems} onAdd={onAddItem} settings={settings} fill />
         </section>
 
-        <section className="space-y-3 lg:col-span-5 lg:sticky lg:top-6">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+        {/* The order: one card at every size. At lg it is a full-height column;
+            below lg it docks under the menu and its list folds away. */}
+        <section
+          aria-label="Order"
+          className="shrink-0 lg:min-h-0 flex flex-col rounded-2xl border border-border bg-card shadow-sm"
+        >
+          <div className="flex items-center justify-between gap-2 px-3 pt-3 lg:px-4 lg:pt-4">
+            {/* Below lg the heading is the toggle for the list; at lg it is
+                just a heading (the list is always open). */}
+            <button
+              type="button"
+              onClick={() => { if (hasItems) { tapLight(); setOrderOpen((open) => !open); } }}
+              aria-expanded={hasItems ? orderOpen : undefined}
+              aria-controls="order-items"
+              disabled={!hasItems}
+              className="lg:pointer-events-none flex items-center gap-2 min-w-0 text-left h-8"
+            >
               <h2 className="text-base font-bold">Order</h2>
-              <div className="flex items-center gap-2">
-                {itemCount > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {itemCount} item{itemCount === 1 ? '' : 's'}
-                  </span>
-                )}
-                {/* Sits beside the count rather than next to Next: Payment — it is
-                    the way out of the order, not a step through it. */}
-                {onCloseOrder && (
-                  <Button
-                    variant="ghost"
-                    onClick={onCloseOrder}
-                    className="tap-safe h-8 px-2.5 text-xs rounded-lg text-destructive hover:text-destructive hover:bg-destructive/10"
-                  >
-                    <X className="w-3.5 h-3.5 mr-1" /> Close order
-                  </Button>
-                )}
-              </div>
-            </div>
+              {hasItems && (
+                <span className="text-xs text-muted-foreground tabular-nums">{countLabel}</span>
+              )}
+              {hasItems && (
+                <ChevronUp
+                  className={`lg:hidden w-4 h-4 text-muted-foreground transition-transform ${orderOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+            {onCloseOrder && (
+              <Button
+                variant="ghost"
+                onClick={onCloseOrder}
+                className="tap-safe h-8 px-2.5 text-xs rounded-lg text-destructive hover:text-destructive hover:bg-destructive/10"
+              >
+                <X className="w-3.5 h-3.5 mr-1" /> Close order
+              </Button>
+            )}
+          </div>
 
-            {items.length === 0 ? (
-              <div className="rounded-xl border border-border/60 bg-card/40 py-8 lg:py-16 text-center text-muted-foreground">
-                <ShoppingCart className="w-9 h-9 mx-auto mb-2 opacity-40" />
-                <p className="text-sm font-medium">No items in order</p>
-                <p className="text-xs mt-0.5">Add items from the menu {typeof window !== 'undefined' ? 'to build the bill.' : ''}</p>
-              </div>
-            ) : (
+          <div
+            id="order-items"
+            className={`${orderOpen ? 'flex' : 'hidden'} lg:flex flex-col min-h-0 lg:flex-1 px-3 pt-2 lg:px-4`}
+          >
+            {hasItems ? (
               <OrderItemsList
                 items={items}
                 updateItemQuantity={updateItemQuantity}
                 removeItem={removeItem}
                 settings={settings}
+                className="max-h-[38dvh] lg:max-h-none lg:flex-1 lg:min-h-0 scroll-fade-y"
               />
+            ) : (
+              <div className="hidden lg:flex flex-1 flex-col items-center justify-center text-center text-muted-foreground py-8">
+                <ShoppingCart className="w-9 h-9 mb-2 opacity-40" />
+                <p className="text-sm font-medium">No items yet</p>
+                <p className="text-xs mt-0.5">Tap a menu item to add it to the bill.</p>
+              </div>
             )}
           </div>
 
-          {items.length > 0 && (
-            // Deliberately not sticky on mobile. Floating it above the nav covered the order
-            // rows behind it on short screens; because the list above scrolls
-            // within its own height, a static bar is always on screen anyway.
-            <div className="rounded-2xl border border-border bg-card shadow-sm p-3 flex items-center gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] text-muted-foreground">{itemCount} item{itemCount === 1 ? '' : 's'}</p>
-                <p className="text-lg font-bold tabular-nums leading-tight">
-                  {formatMoney(total, settings.currency)}
-                </p>
-              </div>
-              {/* A role that cannot take payment still needs to see the total and
-                  keep adding items — it just has no way through to settlement. */}
-              {onNext ? (
-                <Button className="ml-auto h-11 px-5 rounded-xl" onClick={() => { tapMedium(); onNext(); }}>
-                  {nextLabel} <ArrowRight className="w-4 h-4 ml-1.5" />
-                </Button>
+          {/* Total and the way forward: on screen at every size. */}
+          <div className="flex items-center gap-3 p-3 lg:p-4 mt-auto">
+            <div className="min-w-0">
+              {hasItems ? (
+                <>
+                  <p className="text-[11px] text-muted-foreground">Total</p>
+                  <p className="text-lg font-bold tabular-nums leading-tight">
+                    {formatMoney(total, settings.currency)}
+                  </p>
+                </>
               ) : (
+                <p className="text-sm text-muted-foreground lg:hidden">Tap a menu item to add it.</p>
+              )}
+            </div>
+            {/* A role that cannot take payment still needs to see the total and
+                keep adding items — it just has no way through to settlement. */}
+            {onNext ? (
+              <Button
+                className="ml-auto h-11 px-5 rounded-xl shrink-0 whitespace-nowrap"
+                disabled={!hasItems}
+                onClick={() => { tapMedium(); onNext(); }}
+              >
+                {nextLabel} <ArrowRight className="w-4 h-4 ml-1.5" />
+              </Button>
+            ) : (
+              hasItems && (
                 <span className="ml-auto text-xs text-muted-foreground text-right max-w-[9rem]">
                   Ask a cashier to settle this bill
                 </span>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
         </section>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import TabHighlight from '@/components/ui/tab-highlight';
 import { motion } from 'motion/react';
 import { KeyRound, Lock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -12,6 +13,7 @@ import BackButton from '@/components/shared/BackButton';
 const AccountSettings = () => {
   const { toast } = useToast();
   const { user, hasPosPin, posIdleMinutes, setPosIdleMinutes, retryStaffLoad, lockPos } = useAuth();
+  const idleTabId = `idle-lock-${useId()}`;
 
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,12 +104,15 @@ const AccountSettings = () => {
                   });
                 }}
                 aria-pressed={posIdleMinutes === opt.value}
-                className={`min-h-[40px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-50 ${
+                className={`relative isolate min-h-[40px] rounded-xl border text-xs font-semibold transition-colors disabled:opacity-50 ${
                   posIdleMinutes === opt.value
-                    ? 'border-primary bg-primary/10 text-primary'
+                    ? 'border-transparent text-primary'
                     : 'border-border text-muted-foreground'
                 }`}
               >
+                {posIdleMinutes === opt.value && (
+                  <TabHighlight layoutId={idleTabId} className="-inset-px rounded-xl border border-primary bg-primary/10" />
+                )}
                 {opt.label}
               </button>
             ))}

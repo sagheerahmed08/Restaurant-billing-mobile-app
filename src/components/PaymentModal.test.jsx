@@ -32,10 +32,26 @@ describe('PaymentModal', () => {
       />,
     );
 
-    expect(html).toContain('Settle Order');
+    expect(html).toContain('Settle order');
     expect(html).toContain('Cash');
     expect(html).toContain('UPI');
     expect(html).toContain('Card');
-    expect(html).toContain('Confirm Payment');
+    expect(html).toContain('Confirm payment');
+    expect(html).toContain('₹250.00');
+  });
+
+  it('lets cash be confirmed with the amount left blank (taken as exact)', () => {
+    const html = renderToStaticMarkup(
+      <PaymentModal open onOpenChange={() => {}} total={250} onConfirm={() => {}} busy={false} />,
+    );
+    const submit = html.match(/<button[^>]*type="submit"[^>]*>/)[0];
+    expect(submit).not.toMatch(/\sdisabled(=""|\s|>)/);
+  });
+
+  it('renders nothing while closed', () => {
+    const html = renderToStaticMarkup(
+      <PaymentModal open={false} onOpenChange={() => {}} total={250} onConfirm={() => {}} busy={false} />,
+    );
+    expect(html).toBe('');
   });
 });

@@ -148,7 +148,91 @@ export const useCounterOrder = (orderType = 'takeaway') => {
     }
   };
 
-  return { createOrder };
+  /**
+   * Save an order that is already in the queue (sent to the kitchen earlier),
+   * after staff opened it on the order screen and maybe changed its lines.
+   *
+   * The order stays open while its lines are replaced, because staff may only
+   * change lines on an order that isn't paid. Then the totals are saved and,
+   * with `payment`, it is marked paid in the same update. Without payment it
+   * stays open in the queue with the new lines (Send to kitchen).
+   */
+  const updateQueuedOrder = async ({
+    orderId, items, customerName, customerPhone, discountType, discountValue, taxRate, payment,
+  }) => {
+    if (!orderId || !items.length) return null;
+    try {
+      const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, {
+        discountType, discountValue, taxRate,
+      });
+
+      const defaultCustomer = orderType === 'dine_in' ? 'Dine-in guest' : 'Walk-in customer';
+      let customerId = null;
+      if (customerPhone) customerId = await upsertCustomer(customerName || defaultCustomer, customerPhone);
+
+      // Someone may have settled or closed it on another device meanwhile.
+      const { data: current, error: readError } = await supabase
+        .from('orders').select('id, status, invoice_number').eq('id', orderId).single();
+      if (readError) throw readError;
+      if (current.status !== 'open') {
+        throw new Error(`${current.invoice_number || 'This order'} is no longer open. It may have been settled on another device.`);
+      }
+
+      const { error: deleteError } = await supabase.from('order_items').delete().eq('order_id', orderId);
+      if (deleteError) throw deleteError;
+      const { error: itemsError } = await supabase.from('order_items').insert(
+        items.map((item) => ({
+          order_id: orderId,
+          menu_item_id: item.menu_item_id || null,
+          item_name: item.item_name,
+          variant_name: item.variant_name || null,
+          unit_price: item.unit_price,
+          quantity: item.quantity,
+          total_price: item.total_price,
+        }))
+      );
+      if (itemsError) throw itemsError;
+
+      const update = {
+        customer_id: customerId,
+        customer_name: customerName || defaultCustomer,
+        customer_phone: customerPhone || null,
+        subtotal,
+        discount_type: discountType || null,
+        discount_value: discountValue || 0,
+        discount_amount: discountAmount,
+        tax_amount: taxAmount,
+        total_amount: totalAmount,
+      };
+      if (payment) {
+        Object.assign(update, {
+          status: 'paid',
+          fulfillment_status: 'completed',
+          payment_method: payment.paymentMethod,
+          amount_received: payment.amountReceived,
+          closed_at: new Date().toISOString(),
+        });
+      }
+
+      const { data: order, error: updateError } = await supabase
+        .from('orders').update(update).eq('id', orderId).eq('status', 'open').select().single();
+      if (updateError) throw updateError;
+
+      queryClient.invalidateQueries({ queryKey: ['orderQueue'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      return { ...order, items };
+    } catch (error) {
+      toast({
+        title: payment ? 'Couldn’t settle order' : 'Couldn’t update order',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return null;
+    }
+  };
+
+  return { createOrder, updateQueuedOrder };
 };
 
 export const useDineInOrder = () => useCounterOrder('dine_in');

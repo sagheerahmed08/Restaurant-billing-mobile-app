@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
+import TabHighlight from '@/components/ui/tab-highlight';
+import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import { Link } from 'react-router-dom';
 import {
   TrendingUp, ShoppingBag, Receipt, Award, Download, FileSpreadsheet, FileText,
@@ -79,6 +81,7 @@ const Reports = () => {
   const [range, setRange] = useState(RANGES[0]);
   const [customDate, setCustomDate] = useState(new Date().toISOString().split('T')[0]);
   const [itemSort, setItemSort] = useState('qty'); // 'qty' | 'revenue'
+  const itemSortTabId = `item-sort-${useId()}`;
   const [exporting, setExporting] = useState(false);
 
   const customValues = useMemo(() => ({ customDate }), [customDate]);
@@ -340,12 +343,15 @@ const Reports = () => {
                             type="button"
                             onClick={() => { tapLight(); setItemSort(opt.id); }}
                             aria-pressed={itemSort === opt.id}
-                            className={`px-2.5 py-1 rounded-md transition-colors ${
+                            className={`relative isolate px-2.5 py-1 rounded-md transition-colors ${
                               itemSort === opt.id
-                                ? 'bg-background text-foreground shadow-sm'
+                                ? 'text-foreground'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
+                            {itemSort === opt.id && (
+                              <TabHighlight layoutId={itemSortTabId} className="rounded-md bg-background shadow-sm" />
+                            )}
                             {opt.label}
                           </button>
                         ))}
@@ -359,9 +365,11 @@ const Reports = () => {
                       </p>
                     )}
 
-                    <div className="space-y-3">
+                    {/* Switching By Qty / By Revenue re-ranks the list; each
+                        row slides to its new rank so the change is readable. */}
+                    <AnimatedList className="space-y-3">
                       {displayedTopItems.slice(0, 10).map((item, index) => (
-                        <div key={`${item.name}-${item.variant || ''}`} className="flex items-center gap-3">
+                        <AnimatedListItem key={`${item.name}-${item.variant || ''}`} className="flex items-center gap-3">
                           <span className="w-6 h-6 shrink-0 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">
                             {index + 1}
                           </span>
@@ -375,9 +383,9 @@ const Reports = () => {
                             </p>
                           </div>
                           <span className="text-sm font-bold tabular-nums">{formatMoney(item.value, settings.currency)}</span>
-                        </div>
+                        </AnimatedListItem>
                       ))}
-                    </div>
+                    </AnimatedList>
                   </section>
                 </>
               )}
