@@ -1,5 +1,5 @@
 import React from 'react';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { tapLight } from '@/lib/haptics';
 
@@ -35,7 +35,7 @@ const SwitchIndicator = ({ checked, className }) => (
       />
     </span>
 
-    <m.span
+    <motion.span
       layout
       transition={{ type: 'spring', stiffness: 550, damping: 30, mass: 0.8 }}
       className="relative z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.28),inset_0_-1px_1px_rgba(0,0,0,0.08)]"
@@ -46,12 +46,12 @@ const SwitchIndicator = ({ checked, className }) => (
           checked ? 'bg-primary' : 'bg-slate-300'
         )}
       />
-    </m.span>
+    </motion.span>
   </span>
 );
 
 const Switch = React.forwardRef(({ checked, onCheckedChange, className, ...props }, ref) => (
-  <m.button
+  <motion.button
     type="button"
     role="switch"
     aria-checked={checked}
@@ -65,7 +65,7 @@ const Switch = React.forwardRef(({ checked, onCheckedChange, className, ...props
     {...props}
   >
     <SwitchIndicator checked={checked} />
-  </m.button>
+  </motion.button>
 ));
 Switch.displayName = 'Switch';
 

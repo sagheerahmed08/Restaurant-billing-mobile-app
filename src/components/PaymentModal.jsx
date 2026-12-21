@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Wallet, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,7 +64,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                 const Icon = option.icon;
                 const active = method === option.value;
                 return (
-                  <m.button
+                  <motion.button
                     key={option.value}
                     type="button"
                     whileTap={{ scale: 0.96 }}
@@ -77,7 +77,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                     }`}
                   >
                     {active && (
-                      <m.span
+                      <motion.span
                         layoutId="paymentMethodActive"
                         transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                         className="absolute inset-0 rounded-xl bg-primary/10 ring-1 ring-primary pointer-events-none"
@@ -85,7 +85,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                     )}
                     <Icon className="relative w-4 h-4" />
                     <span className="relative text-xs font-semibold">{option.label}</span>
-                  </m.button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -93,7 +93,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
 
           <AnimatePresence initial={false}>
             {isCash && (
-              <m.section
+              <motion.section
                 key="cash-tendered"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -125,7 +125,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
 
                   <div className="grid grid-cols-4 gap-2">
                     {cashQuickFills(total, settings.currency).map((value) => (
-                      <m.button
+                      <motion.button
                         key={value}
                         type="button"
                         whileTap={{ scale: 0.94 }}
@@ -133,7 +133,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                         className="h-10 rounded-xl border border-border text-xs font-semibold text-muted-foreground tabular-nums hover:border-primary/40 hover:text-foreground transition-colors"
                       >
                         {symbol}{value}
-                      </m.button>
+                      </motion.button>
                     ))}
                   </div>
 
@@ -152,7 +152,7 @@ const PaymentModal = ({ open, onOpenChange, total, onConfirm, busy }) => {
                     </p>
                   )}
                 </div>
-              </m.section>
+              </motion.section>
             )}
           </AnimatePresence>
 

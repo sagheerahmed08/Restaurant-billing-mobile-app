@@ -1,11 +1,11 @@
 import React, { memo } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Trash2, Minus, Plus } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
 
 const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) => (
-  <m.div
+  <motion.div
     layout="position"
     initial={{ opacity: 0, y: 8 }}
     animate={{ opacity: 1, y: 0 }}
@@ -31,7 +31,7 @@ const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) =
       >
         <Minus className="w-3.5 h-3.5" />
       </button>
-      <m.span
+      <motion.span
         key={item.quantity}
         initial={{ scale: 1.2 }}
         animate={{ scale: 1 }}
@@ -39,7 +39,7 @@ const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) =
         className="w-6 text-center text-sm font-bold tabular-nums"
       >
         {item.quantity}
-      </m.span>
+      </motion.span>
       <button
         type="button"
         onClick={() => { tapLight(); updateItemQuantity(item.id, item.quantity + 1); }}
@@ -57,7 +57,7 @@ const OrderItemRow = memo(({ item, currency, updateItemQuantity, removeItem }) =
         <Trash2 className="w-3.5 h-3.5" />
       </button>
     </div>
-  </m.div>
+  </motion.div>
 ));
 OrderItemRow.displayName = 'OrderItemRow';
 

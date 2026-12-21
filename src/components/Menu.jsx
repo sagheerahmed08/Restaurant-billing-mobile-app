@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { m, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, Edit2, Trash2, UtensilsCrossed, MoreVertical,
   EyeOff, Eye, ImageOff,
@@ -197,7 +197,7 @@ const Menu = () => {
       <div className="space-y-2">
         <AnimatePresence initial={false}>
           {visibleItems.map((item) => (
-            <m.div
+            <motion.div
               key={item.id}
               // No `layout` here on purpose: its spring transition ignores the
               // duration below and keeps filtered-out rows on screen for over a
@@ -267,7 +267,7 @@ const Menu = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </m.div>
+            </motion.div>
           ))}
         </AnimatePresence>
       </div>

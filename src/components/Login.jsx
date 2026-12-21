@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as Checkbox from '@radix-ui/react-checkbox';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Loader2, Eye, EyeOff, ArrowRight, WifiOff, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
@@ -24,7 +24,7 @@ const shouldSkipBackdropVideo = () => {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if (!conn) return false;
   if (conn.saveData) return true;
-  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g';
+  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
 };
 
 const Login = () => {
@@ -93,20 +93,15 @@ const Login = () => {
     return () => mqLayout.removeEventListener?.('change', onLayoutChange);
   }, []);
 
-  // Defer backdrop video until browser idle so autoPlay never competes with critical load.
+  // Lazy-load backdrop video after first paint so login stays interactive in <2s
   useEffect(() => {
     if (reduceMotion || shouldSkipBackdropVideo()) return undefined;
     let timer;
-    let idleId;
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(() => setVideoMountAllowed(true), { timeout: 1500 });
-    } else {
-      timer = setTimeout(() => setVideoMountAllowed(true), 1000);
-    }
+    const raf = requestAnimationFrame(() => {
+      timer = setTimeout(() => setVideoMountAllowed(true), 120);
+    });
     return () => {
-      if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId);
-      }
+      cancelAnimationFrame(raf);
       if (timer) clearTimeout(timer);
     };
   }, [reduceMotion]);
@@ -273,7 +268,7 @@ const Login = () => {
         />
         {!reduceMotion && videoMountAllowed && (
           <AnimatePresence mode="wait">
-            <m.video
+            <motion.video
               key={mediaVariant}
               src={videoSrc}
               poster={posterSrc}
@@ -301,7 +296,7 @@ const Login = () => {
         />
       </div>
 
-      <m.div
+      <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: 'easeOut' }}
@@ -332,7 +327,7 @@ const Login = () => {
           </p>
         </div>
 
-        <m.div
+        <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={error ? { opacity: 1, y: 0, x: [0, -6, 6, -4, 4, 0] } : { opacity: 1, y: 0, x: 0 }}
           transition={{ duration: error ? 0.34 : 0.3 }}
@@ -378,7 +373,7 @@ const Login = () => {
                         setError('');
                         setNotice('');
                       }}
-                      className={`min-h-[44px] rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] ${
+                      className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A65B] ${
                         selected
                           ? 'bg-[#F5A65B] text-[#0C101B]'
                           : 'text-[#F8F5F0]/85 hover:text-[#F8F5F0]'
@@ -504,7 +499,7 @@ const Login = () => {
 
                   <AnimatePresence>
                     {notice && (
-                      <m.p
+                      <motion.p
                         key="login-notice"
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -513,10 +508,10 @@ const Login = () => {
                         role="status"
                       >
                         {notice}
-                      </m.p>
+                      </motion.p>
                     )}
                     {error && (
-                      <m.p
+                      <motion.p
                         key={`login-error-${errorNonce}`}
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -525,7 +520,7 @@ const Login = () => {
                         role="alert"
                       >
                         {cooldownLeft > 0 ? `Too many attempts, try again in ${cooldownLeft}s.` : error}
-                      </m.p>
+                      </motion.p>
                     )}
                   </AnimatePresence>
 
@@ -674,12 +669,12 @@ const Login = () => {
               )}
             </>
           )}
-        </m.div>
+        </motion.div>
 
         <div className="mt-5 text-center text-xs text-[#F8F5F0]/75 drop-shadow-sm">
           <p>Powered by Digitize · v{appVersion}</p>
         </div>
-      </m.div>
+      </motion.div>
     </div>
   );
 };

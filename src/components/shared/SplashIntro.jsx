@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '@/contexts/AuthContext';
 
 const SPLASH_SESSION_KEY = 'digibill.splashPlayed';
@@ -104,7 +104,7 @@ const SplashIntro = () => {
   return (
     <AnimatePresence>
       {visible && (
-        <m.div
+        <motion.div
           key="digidine-splash"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -154,7 +154,7 @@ const SplashIntro = () => {
           >
             Skip
           </button>
-        </m.div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

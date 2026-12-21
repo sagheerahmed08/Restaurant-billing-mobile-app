@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -65,7 +65,7 @@ const ResetPassword = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-5 py-10 bg-[#0C101B] text-[#F8F5F0]">
-      <m.div
+      <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-sm rounded-3xl p-6 space-y-5 border border-[#FFF4E5]/20 bg-[#141A29]/85 backdrop-blur-md shadow-2xl"
@@ -171,7 +171,7 @@ const ResetPassword = () => {
         >
           Sign out instead
         </button>
-      </m.div>
+      </motion.div>
     </div>
   );
 };

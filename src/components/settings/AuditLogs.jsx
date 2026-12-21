@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   ShieldCheck, RefreshCw, AlertTriangle, Download, FileSpreadsheet, FileText, ChevronDown, Loader2,
 } from 'lucide-react';
@@ -124,7 +124,7 @@ const AuditLogs = () => {
   };
 
   return (
-    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/settings" label="Back" />
@@ -244,7 +244,7 @@ const AuditLogs = () => {
           )}
         </div>
       )}
-    </m.div>
+    </motion.div>
   );
 };
 

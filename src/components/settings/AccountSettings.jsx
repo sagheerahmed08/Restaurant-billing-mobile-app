@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { ShieldCheck, KeyRound, Lock, Loader2, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -98,7 +98,7 @@ const AccountSettings = () => {
   const verifiedFactors = factors.filter((f) => f.status === 'verified');
 
   return (
-    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div className="min-w-0">
@@ -252,7 +252,7 @@ const AccountSettings = () => {
           Lock POS screen now
         </Button>
       </div>
-    </m.div>
+    </motion.div>
   );
 };
 

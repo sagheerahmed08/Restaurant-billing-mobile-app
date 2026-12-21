@@ -7,7 +7,7 @@ import {
 	ToastViewport,
 } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/use-toast';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import React from 'react';
 
@@ -31,7 +31,7 @@ export function Toaster() {
 							}`}
 						/>
 						{/* Specular top glint on entrance */}
-						<m.div
+						<motion.div
 							aria-hidden="true"
 							initial={{ x: '-120%', opacity: 0.7 }}
 							animate={{ x: '220%', opacity: 0 }}
@@ -40,7 +40,7 @@ export function Toaster() {
 						/>
 						<div className="relative flex items-center justify-between gap-3 px-3.5 py-3 pr-11">
 							<div className="flex items-start gap-3 min-w-0">
-								<m.div
+								<motion.div
 									initial={{ scale: 0.5, rotate: isDestructive ? -12 : 0, opacity: 0 }}
 									animate={{
 										scale: [0.5, 1.1, 1],
@@ -55,7 +55,7 @@ export function Toaster() {
 									}`}
 								>
 									<Icon className="w-[18px] h-[18px]" />
-								</m.div>
+								</motion.div>
 								<div className="grid gap-0.5 min-w-0 py-0.5">
 									{title && <ToastTitle className="leading-snug">{title}</ToastTitle>}
 									{description && (
@@ -71,7 +71,7 @@ export function Toaster() {
 						{/* Inset luminous countdown ribbon matching TOAST_DURATION_MS */}
 						<div className="px-3.5 pb-2">
 							<div className={`h-[3px] w-full rounded-full overflow-hidden ${isDestructive ? 'bg-white/15' : 'bg-foreground/10'}`}>
-								<m.div
+								<motion.div
 									aria-hidden="true"
 									initial={{ scaleX: 1 }}
 									animate={{ scaleX: 0 }}

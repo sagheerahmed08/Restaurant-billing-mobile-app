@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { ShieldCheck, UserRound, UserPlus, KeyRound, Pencil, Mail } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -232,7 +232,7 @@ const StaffSettings = () => {
   };
 
   return (
-    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/settings" label="Back to settings" />
@@ -533,7 +533,7 @@ const StaffSettings = () => {
           </form>
         </DialogContent>
       </Dialog>
-    </m.div>
+    </motion.div>
   );
 };
 

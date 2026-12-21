@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
-import { m } from 'motion/react';
+import { motion } from 'motion/react';
 import { User, Edit, Hash, Trash2, UserPlus, ChevronRight, MoreVertical } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -230,7 +230,7 @@ const Customers = () => {
   }
 
   return (
-    <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 flex flex-col grow">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 flex flex-col grow">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/settings" label="Back" />
@@ -381,7 +381,7 @@ const Customers = () => {
           </DialogContent>
         </Dialog>
       )}
-    </m.div>
+    </motion.div>
   );
 };
 

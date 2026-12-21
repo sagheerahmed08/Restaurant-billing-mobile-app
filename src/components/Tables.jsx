@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { m, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Trash2, LayoutGrid, Users, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -150,7 +150,7 @@ const Tables = () => {
               const status = effectiveTableStatus(table);
               const style = STATUS_STYLES[status] || STATUS_STYLES.free;
               return (
-                <m.div
+                <motion.div
                   key={table.id}
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -208,7 +208,7 @@ const Tables = () => {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
-                </m.div>
+                </motion.div>
               );
             })}
           </AnimatePresence>

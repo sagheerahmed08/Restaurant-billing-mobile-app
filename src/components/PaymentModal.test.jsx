@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LazyMotion, domMax } from 'motion/react';
 
 vi.mock('@/contexts/ShopSettingsContext', () => ({
   useShopSettings: () => ({
@@ -22,17 +21,15 @@ vi.mock('@/components/ui/dialog', () => ({
 import PaymentModal from './PaymentModal';
 
 describe('PaymentModal', () => {
-  it('renders payment method options without crashing under LazyMotion strict', () => {
+  it('renders payment method options without crashing', () => {
     const html = renderToStaticMarkup(
-      <LazyMotion features={domMax} strict>
-        <PaymentModal
-          open
-          onOpenChange={() => {}}
-          total={250}
-          onConfirm={() => {}}
-          busy={false}
-        />
-      </LazyMotion>,
+      <PaymentModal
+        open
+        onOpenChange={() => {}}
+        total={250}
+        onConfirm={() => {}}
+        busy={false}
+      />,
     );
 
     expect(html).toContain('Settle Order');

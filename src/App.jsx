@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { UtensilsCrossed, AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -153,28 +153,28 @@ const RequireStaff = ({ children }) => {
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover opacity-80"
         />
-        <m.div
+        <motion.div
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
           className="relative z-10 flex flex-col items-center gap-4"
         >
-          <m.div
+          <motion.div
             animate={{ scale: [1, 1.06, 1], opacity: [0.9, 1, 0.9] }}
             transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
             className="w-16 h-16 rounded-2xl flex items-center justify-center border border-[#FFF4E5]/20 bg-[#FFF4E5]/10 backdrop-blur-md text-[#F5A65B] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
           >
             <UtensilsCrossed className="w-7 h-7" strokeWidth={1.9} />
-          </m.div>
+          </motion.div>
           <div className="w-24 h-1 rounded-full bg-white/15 overflow-hidden">
-            <m.div
+            <motion.div
               initial={{ x: '-100%' }}
               animate={{ x: '200%' }}
               transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
               className="h-full w-1/2 rounded-full bg-[#F5A65B]"
             />
           </div>
-        </m.div>
+        </motion.div>
       </div>
     );
   }
@@ -182,7 +182,7 @@ const RequireStaff = ({ children }) => {
   if (!session) {
     return (
       <AnimatePresence mode="wait" initial={false}>
-        <m.div
+        <motion.div
           key="auth-login"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -190,7 +190,7 @@ const RequireStaff = ({ children }) => {
           transition={{ duration: 0.22 }}
         >
           <Login />
-        </m.div>
+        </motion.div>
       </AnimatePresence>
     );
   }
@@ -240,14 +240,14 @@ const RequireStaff = ({ children }) => {
   }
 
   return (
-    <m.div
+    <motion.div
       key="auth-app"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
     >
       {children}
-    </m.div>
+    </motion.div>
   );
 };
 
@@ -260,13 +260,10 @@ const RequireCapability = ({ children }) => {
   return <AccessRestricted />;
 };
 
-const loadMotionFeatures = () => import('@/lib/motionFeatures').then((mod) => mod.default);
-
 function App() {
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
-    <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
       <Router {...routerProps}>
       <AuthProvider>
@@ -310,7 +307,6 @@ function App() {
       </AuthProvider>
       </Router>
     </MotionConfig>
-    </LazyMotion>
       </QueryClientProvider>
     </AppErrorBoundary>
   );
