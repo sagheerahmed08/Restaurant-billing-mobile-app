@@ -202,15 +202,6 @@ const Invoice = React.forwardRef(({
         </div>
       )}
 
-      {full && settings.returnPolicy && (
-        <>
-          <hr className="pos-rule" />
-          <div className="pos-footer">
-            <p>{settings.returnPolicy}</p>
-          </div>
-        </>
-      )}
-
       {full && (
         <div className="pos-footer">
           <p className="pos-footer-thanks">*** THANK YOU! VISIT AGAIN ***</p>

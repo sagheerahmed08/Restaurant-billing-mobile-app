@@ -197,14 +197,6 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
     lines.push({ text: `Payment Method: ${sanitizeThermalText(receipt.paymentMethod)}` });
   }
 
-  if (settings.returnPolicy) {
-    lines.push({ text: divider });
-    lines.push({ text: 'Return Policy:' });
-    for (const wrapped of wrapText(settings.returnPolicy, cols)) {
-      lines.push({ text: wrapped, align: 'center' });
-    }
-  }
-
   lines.push({ text: '' });
   lines.push({ text: 'Thank you for dining with us!', align: 'center' });
 

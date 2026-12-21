@@ -30,7 +30,6 @@ const sampleShop = {
   gstNo: '32ABCDE1234F1Z5',
   taxRate: 0.05,
   currency: { name: 'INR', symbol: '₹' },
-  returnPolicy: 'Thank you!',
 };
 
 describe('escpos thermal receipt formatter', () => {
@@ -72,6 +71,7 @@ describe('escpos thermal receipt formatter', () => {
     expect(text).toContain('Rate');
     expect(text).toContain('Total');
     expect(text).toContain('Payment Method: UPI');
+    expect(text).not.toContain('Return Policy');
 
     for (const line of lines) {
       expect(line.text.length).toBeLessThanOrEqual(48);

@@ -189,15 +189,6 @@ const RestaurantSettings = () => {
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="returnPolicy">Return Policy</Label>
-            <textarea
-              id="returnPolicy" name="returnPolicy" rows="3"
-              value={formData.returnPolicy || ''}
-              onChange={handleChange}
-              className="mt-1 w-full p-2 border border-border rounded-md bg-background text-sm"
-            />
-          </div>
         </div>
 
         <div className="rounded-2xl bg-card border border-border p-4 space-y-4">

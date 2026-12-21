@@ -16,7 +16,6 @@ vi.mock('@/contexts/ShopSettingsContext', () => ({
       gstNo: 'GST123456789',
       taxRate: 0.18,
       currency: { name: 'INR', symbol: '₹' },
-      returnPolicy: 'For returns and exchanges, visit within 7 days.',
       customFields: {},
     },
   }),
@@ -68,6 +67,7 @@ describe('POS Invoice template & receipt CSS', () => {
     expect(html).toContain('₹660.80');
     expect(html).toContain('CASH');
     expect(html).toContain('THANK YOU');
+    expect(html).not.toContain('Return Policy');
   });
 
   it('renders a stacked 58mm narrow thermal layout', () => {
