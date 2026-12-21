@@ -48,6 +48,8 @@ const StaffSettings = () => {
   const [nextOwnerEmail, setNextOwnerEmail] = useState('');
   const [renaming, setRenaming] = useState(null);
   const [newName, setNewName] = useState('');
+  const [settingPasswordFor, setSettingPasswordFor] = useState(null);
+  const [staffPassword, setStaffPassword] = useState({ next: '', confirm: '' });
 
   const fetchStaff = useCallback(async () => {
     setLoading(true);
@@ -208,6 +210,50 @@ const StaffSettings = () => {
     toast(resetError
       ? { title: 'Couldn’t send reset code', description: resetError.message, variant: 'destructive' }
       : { title: 'Reset code sent', description: `${member.email} can enter the emailed code under Login → Forgot password?.` });
+  };
+
+  const closeStaffPassword = () => {
+    setSettingPasswordFor(null);
+    setStaffPassword({ next: '', confirm: '' });
+  };
+
+  // Owner sets a staff member's password directly — no emailed code. Runs in
+  // an Edge Function because only the service key can change another user's
+  // password.
+  const setPasswordForStaff = async (event) => {
+    event.preventDefault();
+    const member = settingPasswordFor;
+    if (!member) return;
+    if (staffPassword.next.trim().length < MIN_PASSWORD) {
+      toast({ title: 'Password too short', description: `Use at least ${MIN_PASSWORD} non-space characters.`, variant: 'destructive' });
+      return;
+    }
+    if (staffPassword.next !== staffPassword.confirm) {
+      toast({ title: 'Passwords don’t match', description: 'Type the same password in both fields.', variant: 'destructive' });
+      return;
+    }
+    setBusy(true);
+    const { data, error: fnError } = await supabase.functions.invoke('admin-set-staff-password', {
+      body: { staff_id: member.id, password: staffPassword.next },
+    });
+    const { payload, errorMessage } = await readEdgeFunctionResult(data, fnError);
+    setBusy(false);
+    if (fnError || payload?.error) {
+      const notDeployed = /not found|404|failed to send/i.test(errorMessage || '');
+      toast({
+        title: 'Couldn’t set password',
+        description: notDeployed
+          ? 'Deploy the admin-set-staff-password Edge Function in Supabase first.'
+          : errorMessage || 'Unexpected server error.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    closeStaffPassword();
+    toast({
+      title: 'Password set',
+      description: `${member.full_name || member.email} can sign in with the new password now. Tell them what it is — it isn’t emailed.`,
+    });
   };
 
   const saveName = async (event) => {
@@ -400,22 +446,32 @@ const StaffSettings = () => {
           )}
 
           {mayManageStaff && (
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="outline"
-                className="tap-safe h-9 rounded-xl text-xs flex-1"
+                className="tap-safe h-9 rounded-xl text-xs"
                 onClick={() => { setRenaming(member); setNewName(member.full_name || ''); }}
               >
                 <Pencil className="w-3.5 h-3.5 mr-1.5" /> Rename
               </Button>
               <Button
                 variant="outline"
-                className="tap-safe h-9 rounded-xl text-xs flex-1"
+                className="tap-safe h-9 rounded-xl text-xs"
                 onClick={() => sendReset(member)}
                 disabled={busy || !member.email}
               >
-                <Mail className="w-3.5 h-3.5 mr-1.5" /> Reset password
+                <Mail className="w-3.5 h-3.5 mr-1.5" /> Email reset code
               </Button>
+              {isOwner && member.role !== 'owner' && member.id !== user?.id && (
+                <Button
+                  variant="outline"
+                  className="tap-safe h-9 rounded-xl text-xs col-span-2"
+                  onClick={() => { setSettingPasswordFor(member); setStaffPassword({ next: '', confirm: '' }); }}
+                  disabled={busy}
+                >
+                  <KeyRound className="w-3.5 h-3.5 mr-1.5" /> Set new password
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -515,6 +571,40 @@ const StaffSettings = () => {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPasswordOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(settingPasswordFor)} onOpenChange={(open) => { if (!open) closeStaffPassword(); }}>
+        <DialogContent>
+          <form onSubmit={setPasswordForStaff} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Set password for {settingPasswordFor?.full_name || settingPasswordFor?.email}</DialogTitle>
+              <DialogDescription>
+                Takes effect immediately — no email code needed. Tell them the new password yourself; it isn’t emailed.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="staff-pw-next">New password</Label>
+                <Input
+                  id="staff-pw-next" type="password" value={staffPassword.next} autoComplete="new-password"
+                  onChange={(e) => setStaffPassword({ ...staffPassword, next: e.target.value })}
+                  placeholder={`At least ${MIN_PASSWORD} characters`} required autoFocus
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="staff-pw-confirm">Confirm</Label>
+                <Input
+                  id="staff-pw-confirm" type="password" value={staffPassword.confirm} autoComplete="new-password"
+                  onChange={(e) => setStaffPassword({ ...staffPassword, confirm: e.target.value })} required
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeStaffPassword}>Cancel</Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Set password'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
