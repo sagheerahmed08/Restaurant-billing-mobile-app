@@ -20,8 +20,8 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
 const loadDashboard = () => import('@/components/Dashboard');
 const loadMenu = () => import('@/components/Menu');
-const loadTables = () => import('@/components/Tables');
-const loadTableOrder = () => import('@/components/TableOrder');
+const loadDineIn = () => import('@/components/DineIn');
+const loadDineInOrder = () => import('@/components/DineInOrder');
 const loadSettings = () => import('@/components/Settings');
 const loadReports = () => import('@/components/Reports');
 const loadTakeaway = () => import('@/components/Takeaway');
@@ -30,8 +30,8 @@ const loadOrders = () => import('@/components/Orders');
 
 const Dashboard = lazy(loadDashboard);
 const Menu = lazy(loadMenu);
-const Tables = lazy(loadTables);
-const TableOrder = lazy(loadTableOrder);
+const DineIn = lazy(loadDineIn);
+const DineInOrder = lazy(loadDineInOrder);
 const Settings = lazy(loadSettings);
 const RestaurantSettings = lazy(() => import('@/components/settings/RestaurantSettings'));
 const AppearanceSettings = lazy(() => import('@/components/settings/AppearanceSettings'));
@@ -49,8 +49,8 @@ const TakeawayOrder = lazy(loadTakeawayOrder);
 const Orders = lazy(loadOrders);
 
 const prefetchInitialRoute = (pathname) => {
-  if (pathname.startsWith('/tables/')) return loadTableOrder();
-  if (pathname.startsWith('/tables')) return loadTables();
+  if (pathname.startsWith('/dine-in/new')) return loadDineInOrder();
+  if (pathname.startsWith('/dine-in') || pathname.startsWith('/tables')) return loadDineIn();
   if (pathname.startsWith('/takeaway/new')) return loadTakeawayOrder();
   if (pathname.startsWith('/takeaway')) return loadTakeaway();
   if (pathname.startsWith('/menu')) return loadMenu();
@@ -281,8 +281,10 @@ function App() {
                 <Suspense fallback={<RouteSkeleton />}>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
-                    <Route path="/tables" element={<Tables />} />
-                    <Route path="/tables/:tableId" element={<TableOrder />} />
+                    <Route path="/dine-in" element={<DineIn />} />
+                    <Route path="/dine-in/new" element={<DineInOrder />} />
+                    <Route path="/tables" element={<Navigate to="/dine-in" replace />} />
+                    <Route path="/tables/*" element={<Navigate to="/dine-in" replace />} />
                     <Route path="/menu" element={<Menu />} />
                     <Route path="/takeaway" element={<Takeaway />} />
                     <Route path="/takeaway/new" element={<TakeawayOrder />} />

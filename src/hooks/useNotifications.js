@@ -38,6 +38,12 @@ const TAKEAWAY_ALERTS = {
   ready: { title: 'Ready for pickup', tone: 'emerald' },
 };
 
+const DINE_IN_ALERTS = {
+  pending: { title: 'New dine-in order', tone: 'blue' },
+  preparing: { title: 'Dine-in being prepared', tone: 'amber' },
+  ready: { title: 'Ready to serve', tone: 'emerald' },
+};
+
 // A short two-note chime built in the browser, so there's no audio asset to
 // ship and nothing to 404 offline.
 const playPing = () => {
@@ -69,7 +75,6 @@ const playPing = () => {
 };
 
 export const useNotifications = () => {
-  const [tables, setTables] = useState([]);
   const [orders, setOrders] = useState([]);
   const [dismissed, setDismissed] = useState(readDismissed);
   const [muted, setMuted] = useState(() => localStorage.getItem('digibill.muteAlerts') === '1');
@@ -78,23 +83,17 @@ export const useNotifications = () => {
   const seenIds = useRef(null);
 
   const fetchState = useCallback(async () => {
-    const [tablesRes, ordersRes] = await Promise.all([
-      supabase.from('restaurant_tables').select('id, name, status').eq('status', 'bill_requested'),
-      supabase
-        .from('orders')
-        .select('id, invoice_number, customer_name, total_amount, fulfillment_status, created_at')
-        .eq('order_type', 'takeaway')
-        .eq('status', 'open'),
-    ]);
-    if (!tablesRes.error) setTables(tablesRes.data || []);
-    if (!ordersRes.error) setOrders(ordersRes.data || []);
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id, invoice_number, order_type, table_name, customer_name, total_amount, fulfillment_status, created_at')
+      .eq('status', 'open');
+    if (!error) setOrders(data || []);
   }, []);
 
   useEffect(() => {
     fetchState();
     const channel = supabase
       .channel('notifications_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_tables' }, fetchState)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchState)
       .subscribe();
     return () => supabase.removeChannel(channel);
@@ -103,33 +102,24 @@ export const useNotifications = () => {
   const all = useMemo(() => {
     const list = [];
 
-    tables.forEach((table) => {
-      list.push({
-        id: `bill-${table.id}`,
-        title: 'Bill requested',
-        body: table.name,
-        tone: 'amber',
-        to: `/tables/${table.id}`,
-        at: null,
-      });
-    });
-
     orders.forEach((order) => {
       const status = order.fulfillment_status || 'pending';
-      const meta = TAKEAWAY_ALERTS[status];
+      const isTakeaway = order.order_type === 'takeaway';
+      const meta = (isTakeaway ? TAKEAWAY_ALERTS : DINE_IN_ALERTS)[status];
       if (!meta) return;
+      const who = order.customer_name || order.table_name || (isTakeaway ? 'Walk-in customer' : 'Dine-in guest');
       list.push({
-        id: `ta-${order.id}-${status}`,
+        id: `ord-${order.id}-${status}`,
         title: meta.title,
-        body: `${order.invoice_number || 'Draft'} · ${order.customer_name || 'Walk-in customer'}`,
+        body: `${order.invoice_number || 'Draft'} · ${who}`,
         tone: meta.tone,
-        to: '/takeaway',
+        to: isTakeaway ? '/takeaway' : '/dine-in',
         at: order.created_at,
       });
     });
 
     return list;
-  }, [tables, orders]);
+  }, [orders]);
 
   const visible = useMemo(() => all.filter((n) => !dismissed.has(n.id)), [all, dismissed]);
 

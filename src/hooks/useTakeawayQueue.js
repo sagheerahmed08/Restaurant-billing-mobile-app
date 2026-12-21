@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { getStartAndEndDatesForFilter } from '@/utils/dateUtils';
 import { useToast } from '@/components/ui/use-toast';
 
-const TAKEAWAY_QUEUE_KEY = ['takeawayQueue'];
+const ORDER_QUEUE_KEY = ['orderQueue'];
 const FLOW = ['pending', 'preparing', 'ready'];
 
 /**
@@ -13,26 +13,37 @@ const FLOW = ['pending', 'preparing', 'ready'];
  * Anything outside the kitchen flow — completed, cancelled, whatever a later
  * migration adds — has no next stage.
  */
-export const nextTakeawayStage = (current) => {
+export const nextOrderStage = (current) => {
   const index = FLOW.indexOf(current);
   return index === -1 ? null : FLOW[index + 1] || null;
 };
 
-const COLUMNS = 'id, invoice_number, customer_name, total_amount, status, fulfillment_status, created_at, closed_at, order_items(count)';
+export const nextTakeawayStage = nextOrderStage;
 
-const fetchTakeawayFromDb = async () => {
+const COLUMNS = 'id, invoice_number, order_type, table_name, customer_name, total_amount, status, fulfillment_status, created_at, closed_at, order_items(count)';
+
+const applyOrderTypeFilter = (query, orderType) =>
+  orderType === 'dine_in'
+    ? query.or('order_type.eq.dine_in,order_type.is.null')
+    : query.eq('order_type', 'takeaway');
+
+const fetchOrderQueueFromDb = async (orderType) => {
   const { startDate } = getStartAndEndDatesForFilter('today');
   const dayStart = startDate.toISOString();
 
-  const [activeRes, doneRes] = await Promise.all([
-    supabase.from('orders').select(COLUMNS)
-      .eq('order_type', 'takeaway').eq('status', 'open')
-      .order('created_at', { ascending: false }),
-    supabase.from('orders').select(COLUMNS)
-      .eq('order_type', 'takeaway').eq('status', 'paid')
-      .or(`closed_at.gte.${dayStart},and(closed_at.is.null,created_at.gte.${dayStart})`)
-      .order('created_at', { ascending: false }),
-  ]);
+  const activeQuery = applyOrderTypeFilter(
+    supabase.from('orders').select(COLUMNS).eq('status', 'open'),
+    orderType,
+  ).order('created_at', { ascending: false });
+
+  const doneQuery = applyOrderTypeFilter(
+    supabase.from('orders').select(COLUMNS).eq('status', 'paid'),
+    orderType,
+  )
+    .or(`closed_at.gte.${dayStart},and(closed_at.is.null,created_at.gte.${dayStart})`)
+    .order('created_at', { ascending: false });
+
+  const [activeRes, doneRes] = await Promise.all([activeQuery, doneQuery]);
 
   const failure = activeRes.error || doneRes.error;
   if (failure) throw failure;
@@ -44,18 +55,19 @@ const fetchTakeawayFromDb = async () => {
 };
 
 /**
- * Deep module owning the takeaway queue's dual-window queries, realtime sync,
- * and optimistic `requireOpen` transitions so `Takeaway.jsx` stays focused on
- * presentation.
+ * Shared hook owning the active/completed-today queue, realtime invalidation,
+ * kitchen stage transitions, and settlement for both Dine In and Take Away.
  */
-export const useTakeawayQueue = (currencySymbol = '₹') => {
+export const useOrderQueue = (orderType = 'takeaway', currencySymbol = '₹') => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
 
+  const queueKey = [...ORDER_QUEUE_KEY, orderType];
+
   const { data, isLoading: loading, error: queryError, refetch } = useQuery({
-    queryKey: TAKEAWAY_QUEUE_KEY,
-    queryFn: fetchTakeawayFromDb,
+    queryKey: queueKey,
+    queryFn: () => fetchOrderQueueFromDb(orderType),
   });
 
   const fetchOrders = useCallback(() => refetch(), [refetch]);
@@ -75,15 +87,15 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
         description: `${order.invoice_number} was closed on another device.`,
         variant: 'destructive',
       });
-      await queryClient.invalidateQueries({ queryKey: TAKEAWAY_QUEUE_KEY });
+      await queryClient.invalidateQueries({ queryKey: ORDER_QUEUE_KEY });
       return false;
     }
-    await queryClient.invalidateQueries({ queryKey: TAKEAWAY_QUEUE_KEY });
+    await queryClient.invalidateQueries({ queryKey: ORDER_QUEUE_KEY });
     return true;
   }, [queryClient, toast]);
 
   const advance = useCallback(async (order) => {
-    const next = nextTakeawayStage(order.fulfillment_status || 'pending');
+    const next = nextOrderStage(order.fulfillment_status || 'pending');
     if (!next) return;
     const ok = await updateOrder(order, { fulfillment_status: next }, { requireOpen: true });
     if (ok) toast({ title: `Marked ${next}`, description: order.invoice_number });
@@ -138,3 +150,6 @@ export const useTakeawayQueue = (currencySymbol = '₹') => {
     settleOrder,
   };
 };
+
+export const useDineInQueue = (currencySymbol = '₹') => useOrderQueue('dine_in', currencySymbol);
+export const useTakeawayQueue = (currencySymbol = '₹') => useOrderQueue('takeaway', currencySymbol);

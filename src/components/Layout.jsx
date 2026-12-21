@@ -1,14 +1,14 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { LayoutDashboard, LayoutGrid, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
+import { LayoutDashboard, Utensils, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePosRealtimeSync } from '@/hooks/usePosRealtimeSync';
 
 // `capability` omitted means every signed-in staff member gets the tab.
 const NAV_ITEMS = [
   { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { path: '/tables', icon: LayoutGrid, label: 'Tables' },
+  { path: '/dine-in', icon: Utensils, label: 'Dine In' },
   { path: '/takeaway', icon: CookingPot, label: 'Take Away' },
   { path: '/menu', icon: UtensilsCrossed, label: 'Menu', capability: 'menu.manage' },
   { path: '/settings', icon: SettingsIcon, label: 'Settings', capability: 'settings.access' },
@@ -28,7 +28,7 @@ const Layout = ({ children }) => {
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/';
     if (path === '/settings') return location.pathname.startsWith('/settings') || location.pathname.startsWith('/customers') || location.pathname.startsWith('/orders') || location.pathname.startsWith('/reports');
-    if (path === '/tables') return location.pathname.startsWith('/tables');
+    if (path === '/dine-in') return location.pathname.startsWith('/dine-in');
     return location.pathname.startsWith(path);
   };
 

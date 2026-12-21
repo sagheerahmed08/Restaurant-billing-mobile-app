@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { TrendingUp, TrendingDown, UtensilsCrossed, LayoutGrid, ShoppingBag } from 'lucide-react';
+import { TrendingUp, TrendingDown, UtensilsCrossed, Utensils, ShoppingBag } from 'lucide-react';
 import { currencyIcon } from '@/lib/paymentMethods';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -37,12 +37,11 @@ const MetricsGrid = ({
   revenueChangePct,
   menuItemsCount,
   availableMenuItemsCount,
-  occupiedCount,
-  totalTables,
+  openDineInCount,
+  openTakeawayCount,
   todaysOrdersCount,
   openOrdersCount,
 }) => {
-  const occupancyRate = totalTables > 0 ? Math.round((occupiedCount / totalTables) * 100) : 0;
   const RevenueIcon = currencyIcon(currency);
   const { can, role } = useAuth();
   const canOpen = (capability) => Boolean(role && can(capability));
@@ -70,12 +69,12 @@ const MetricsGrid = ({
         indicator={<Delta positive={null}>{availableMenuItemsCount} available</Delta>}
       />
       <MetricCard
-        to="/tables"
-        icon={LayoutGrid}
+        to="/dine-in"
+        icon={Utensils}
         iconClass="bg-blue-500/10 text-blue-600 dark:text-blue-400"
-        label="Tables Occupied"
-        value={`${occupiedCount}/${totalTables}`}
-        indicator={<Delta positive={null}>{occupancyRate}% occupancy</Delta>}
+        label="Dine In Active"
+        value={openDineInCount}
+        indicator={<Delta positive={null}>{openTakeawayCount} takeaway active</Delta>}
       />
       <MetricCard
         to="/orders"

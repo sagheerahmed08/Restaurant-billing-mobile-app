@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMenu } from '@/hooks/useMenu';
-import { useTables } from '@/hooks/useTables';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 
@@ -11,21 +10,26 @@ import RevenueChartCard from '@/components/dashboard/RevenueChartCard';
 import RecentTransactions from '@/components/dashboard/RecentTransactions';
 import QuickActions from '@/components/dashboard/QuickActions';
 import { Button } from '@/components/ui/button';
-import { isTableFree } from '@/lib/tableStatus';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { menuItems, loading: menuLoading } = useMenu();
-  const { tables, loading: tablesLoading } = useTables();
   const { settings } = useShopSettings();
-  const { loading: statsLoading, error: statsError, todaysOrders, todaysRevenue, revenueChangePct, hourlyRevenue, fetchStats } = useDashboardStats();
+  const {
+    loading: statsLoading,
+    error: statsError,
+    todaysOrders,
+    todaysRevenue,
+    revenueChangePct,
+    hourlyRevenue,
+    openOrdersCount,
+    openDineInCount,
+    openTakeawayCount,
+    fetchStats,
+  } = useDashboardStats();
 
-  const initialLoading = menuLoading || tablesLoading || statsLoading;
+  const initialLoading = menuLoading || statsLoading;
   const unavailableCount = menuItems.filter((item) => !item.is_available).length;
-  // Derived from the orders, like the Tables grid -- reading the stored column
-  // here let the dashboard and the floor disagree about who is seated.
-  const occupiedCount = tables.filter((t) => !isTableFree(t)).length;
-  const openOrdersCount = tables.filter((t) => t.openOrder).length;
 
   return (
     <div>
@@ -58,8 +62,8 @@ const Dashboard = () => {
             revenueChangePct={revenueChangePct}
             menuItemsCount={menuItems.length}
             availableMenuItemsCount={menuItems.length - unavailableCount}
-            occupiedCount={occupiedCount}
-            totalTables={tables.length}
+            openDineInCount={openDineInCount}
+            openTakeawayCount={openTakeawayCount}
             todaysOrdersCount={todaysOrders.length}
             openOrdersCount={openOrdersCount}
           />

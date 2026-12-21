@@ -36,6 +36,7 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
             const style = METHOD_STYLES[order.payment_method] || { icon: Receipt, className: 'bg-muted text-muted-foreground' };
             const Icon = style.icon;
             const itemCount = order.order_items?.[0]?.count || 0;
+            const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
             return (
               <Link
                 key={order.id}
@@ -48,13 +49,10 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">
-                      {order.table_name || 'Counter'}
+                      {order.customer_name || order.table_name || (isTakeaway ? 'Counter' : 'Dine-in guest')}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {/* Read the recorded type rather than inferring it from a
-                          missing table: a dine-in whose table was later deleted
-                          has no table_name and was being mislabelled takeaway. */}
-                      {(order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway' ? 'Take Away' : 'Dine In'}
+                      {isTakeaway ? 'Take Away' : 'Dine In'}
                       {' · '}{itemCount} item{itemCount !== 1 ? 's' : ''}
                     </p>
                   </div>

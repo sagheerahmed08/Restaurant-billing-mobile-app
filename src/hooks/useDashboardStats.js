@@ -17,10 +17,10 @@ export const fetchDashboardStatsFromDb = async () => {
   const today = dayBounds(0);
   const yesterday = dayBounds(1);
 
-  const [todayRes, yesterdayRes] = await Promise.all([
+  const [todayRes, yesterdayRes, openRes] = await Promise.all([
     supabase
       .from('orders')
-      .select('id, invoice_number, table_name, order_type, payment_method, total_amount, closed_at, order_items(count)')
+      .select('id, invoice_number, table_name, order_type, customer_name, payment_method, total_amount, closed_at, order_items(count)')
       .eq('status', 'paid')
       .gte('closed_at', today.start.toISOString())
       .lte('closed_at', today.end.toISOString())
@@ -31,14 +31,25 @@ export const fetchDashboardStatsFromDb = async () => {
       .eq('status', 'paid')
       .gte('closed_at', yesterday.start.toISOString())
       .lte('closed_at', yesterday.end.toISOString()),
+    supabase
+      .from('orders')
+      .select('id, order_type')
+      .eq('status', 'open'),
   ]);
 
-  const failure = todayRes.error || yesterdayRes.error;
+  const failure = todayRes.error || yesterdayRes.error || openRes.error;
   if (failure) throw failure;
+
+  const openOrders = openRes.data || [];
+  const openTakeawayCount = openOrders.filter((o) => o.order_type === 'takeaway').length;
+  const openDineInCount = openOrders.length - openTakeawayCount;
 
   return {
     todaysOrders: todayRes.data || [],
     yesterdayRevenue: (yesterdayRes.data || []).reduce((sum, o) => sum + o.total_amount, 0),
+    openOrdersCount: openOrders.length,
+    openDineInCount,
+    openTakeawayCount,
   };
 };
 
@@ -72,6 +83,9 @@ export const useDashboardStats = () => {
       yesterdayRevenue,
       revenueChangePct,
       hourlyRevenue,
+      openOrdersCount: data?.openOrdersCount || 0,
+      openDineInCount: data?.openDineInCount || 0,
+      openTakeawayCount: data?.openTakeawayCount || 0,
       fetchStats,
     };
   }, [data, loading, queryError, fetchStats]);

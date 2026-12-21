@@ -135,14 +135,9 @@ const OrderDetail = () => {
       });
       return;
     }
-    // An open order held its table. Nothing points at it now, so release it.
-    if (order.table_id && order.status === 'open') {
-      await supabase.from('restaurant_tables').update({ status: 'free' }).eq('id', order.table_id);
-    }
     queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
     queryClient.invalidateQueries({ queryKey: ['reports'] });
-    queryClient.invalidateQueries({ queryKey: ['tables'] });
-    queryClient.invalidateQueries({ queryKey: ['takeawayQueue'] });
+    queryClient.invalidateQueries({ queryKey: ['orderQueue'] });
     setConfirmDelete(false);
     toast({ title: 'Invoice deleted', description: `${order.invoice_number || 'The order'} and its items are gone.` });
     navigate('/orders');

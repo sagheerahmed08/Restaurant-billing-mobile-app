@@ -142,7 +142,9 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
           </motion.p>
           <p className="text-xs text-emerald-100/80 mt-1">
             Paid by {invoice.payment_method}
-            {invoice.table_name ? ` · ${invoice.table_name}` : ' · Take Away'}
+            {(invoice.order_type || (invoice.table_name ? 'dine_in' : 'takeaway')) === 'takeaway'
+              ? ' · Take Away'
+              : (invoice.table_name ? ` · ${invoice.table_name}` : ' · Dine In')}
           </p>
         </div>
       </section>
