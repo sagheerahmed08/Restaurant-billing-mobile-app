@@ -154,17 +154,13 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
 
       {/* Centered 3D DigiDine logo filling left-to-right */}
       <div className="relative z-10 flex-1 w-full flex items-center justify-center">
-        <div
-          className={`relative w-72 sm:w-80 aspect-[960/360] ${
-            isDark ? 'rounded-3xl bg-[#DCE6FA]/92 px-4 py-2 shadow-[0_20px_50px_-15px_rgba(37,99,235,0.45)]' : ''
-          }`}
-        >
+        <div className="relative w-72 sm:w-80 aspect-[960/360]">
           <img
             src={unfilledSrc}
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="block w-full h-full object-contain"
+            className={`block w-full h-full object-contain ${isDark ? 'opacity-35 brightness-150' : ''}`}
           />
           <div
             className="absolute inset-0 overflow-hidden"
@@ -189,17 +185,15 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
         className="relative z-10 mt-auto flex flex-col items-center gap-0.5 text-center"
         aria-hidden="true"
       >
-        <span className={`text-[11px] font-medium tracking-wide leading-none ${isDark ? 'text-slate-300/80' : 'text-[#01117A]/60'}`}>
+        <span className={`text-[11px] font-medium tracking-wide leading-none ${isDark ? 'text-slate-300/75' : 'text-[#01117A]/60'}`}>
           a product of
         </span>
-        <div className={isDark ? 'rounded-xl bg-[#DCE6FA]/90 px-3 py-0.5 mt-0.5' : ''}>
-          <img
-            src={digitizeSrc}
-            alt=""
-            decoding="async"
-            className="w-28 sm:w-32 aspect-[480/160] object-contain"
-          />
-        </div>
+        <img
+          src={digitizeSrc}
+          alt=""
+          decoding="async"
+          className={`w-28 sm:w-32 aspect-[480/160] object-contain ${isDark ? 'brightness-110' : ''}`}
+        />
       </div>
     </motion.div>
   );

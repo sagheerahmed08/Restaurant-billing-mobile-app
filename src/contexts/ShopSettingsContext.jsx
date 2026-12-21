@@ -258,6 +258,7 @@ export const ShopSettingsProvider = ({ children }) => {
     if (themeMeta) {
       themeMeta.setAttribute('content', settings.darkMode ? '#0C1019' : '#EAF0FD');
     }
+    window.AndroidThemeBridge?.setDarkMode?.(Boolean(settings.darkMode));
   }, [settings.darkMode, settings.theme]);
 
   const value = useMemo(
