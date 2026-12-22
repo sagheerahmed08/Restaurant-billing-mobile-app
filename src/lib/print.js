@@ -32,12 +32,14 @@ const printIosHtml = async (ref, paperSize, onAfterPrint, toaster) => {
   if (!ref?.current || !NativeIosPrint) return;
   try {
     const html = buildPrintableHtml(ref, paperSize);
-    await NativeIosPrint.printHtml({
+    const res = await NativeIosPrint.printHtml({
       html,
       paperSize: paperSize || '80mm',
       baseUrl: window.location.origin + '/',
     });
-    onAfterPrint?.();
+    if (!res?.ignored) {
+      onAfterPrint?.();
+    }
   } catch (err) {
     toaster?.toast?.({
       title: 'Print failed',

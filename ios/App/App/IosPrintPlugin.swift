@@ -13,7 +13,9 @@ public class IosPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate {
 
     private var offscreenWebView: WKWebView?
     private var pendingCall: CAPPluginCall?
-    private var pendingPaperSize: String = "80mm"
+    private var pendingHtml: String?
+    private var fallbackTimer: Timer?
+    private var sheetPresented = false
 
     @objc public func printHtml(_ call: CAPPluginCall) {
         guard let html = call.getString("html"), !html.isEmpty else {
@@ -21,18 +23,19 @@ public class IosPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate {
             return
         }
         let paperSize = call.getString("paperSize") ?? "80mm"
-        let baseUrlString = call.getString("baseUrl") ?? "capacitor://localhost/"
 
         DispatchQueue.main.async {
-            if let existingCall = self.pendingCall {
-                existingCall.reject("Print superseded by a new print request.")
-                self.pendingCall = nil
+            if self.pendingCall != nil {
+                // Ignore duplicate taps while the AirPrint sheet is already preparing/open.
+                call.resolve(["printed": false, "ignored": true])
+                return
             }
-            self.pendingCall = call
-            self.pendingPaperSize = paperSize
 
-            // Size the offscreen WKWebView width to match 58mm (~164pt), 80mm (~227pt),
-            // or A4 (~595pt) so CSS wrapping and columns match the preview accurately.
+            self.cleanupWebView()
+            self.pendingCall = call
+            self.pendingHtml = html
+            self.sheetPresented = false
+
             let pointWidth: CGFloat
             switch paperSize {
             case "58mm":
@@ -46,44 +49,80 @@ public class IosPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate {
             let config = WKWebViewConfiguration()
             let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: pointWidth, height: 800), configuration: config)
             webView.navigationDelegate = self
+            webView.alpha = 0.01
+            webView.isUserInteractionEnabled = false
             webView.isOpaque = false
             webView.backgroundColor = .white
+
+            // WebKit requires the WKWebView to live inside a window hierarchy to load and render reliably.
+            if let hostView = self.bridge?.viewController?.view {
+                hostView.addSubview(webView)
+            }
             self.offscreenWebView = webView
 
-            let baseURL = URL(string: baseUrlString)
-            webView.loadHTMLString(html, baseURL: baseURL)
+            // Safety fallback: if WebView didFinish takes longer than 1.5s, fall back to UIMarkupTextPrintFormatter.
+            self.fallbackTimer?.invalidate()
+            self.fallbackTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+                guard let self = self, !self.sheetPresented, let rawHtml = self.pendingHtml else { return }
+                self.presentMarkupFallback(html: rawHtml)
+            }
+
+            webView.loadHTMLString(html, baseURL: nil)
         }
     }
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            self?.presentPrintSheet(for: webView)
+            guard let self = self, !self.sheetPresented else { return }
+            self.presentPrintSheet(formatter: webView.viewPrintFormatter())
         }
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        finishPendingCall(error: error)
+        presentMarkupFallbackOrReject(error: error)
     }
 
     public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        finishPendingCall(error: error)
+        presentMarkupFallbackOrReject(error: error)
     }
 
-    private func presentPrintSheet(for webView: WKWebView) {
+    private func presentMarkupFallbackOrReject(error: Error) {
+        guard !sheetPresented else { return }
+        if let rawHtml = pendingHtml {
+            presentMarkupFallback(html: rawHtml)
+        } else {
+            finishWithError(error)
+        }
+    }
+
+    private func presentMarkupFallback(html: String) {
+        guard !sheetPresented else { return }
+        let formatter = UIMarkupTextPrintFormatter(markupText: html)
+        presentPrintSheet(formatter: formatter)
+    }
+
+    private func presentPrintSheet(formatter: UIPrintFormatter) {
+        guard !sheetPresented else { return }
+        sheetPresented = true
+        fallbackTimer?.invalidate()
+        fallbackTimer = nil
+
         let controller = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
         info.outputType = .grayscale
         info.jobName = "digidine Receipt"
         controller.printInfo = info
-        controller.printFormatter = webView.viewPrintFormatter()
+        controller.printFormatter = formatter
 
         let completion: UIPrintInteractionController.CompletionHandler = { [weak self] _, completed, error in
+            guard let self = self else { return }
             if let error = error {
-                self?.finishPendingCall(error: error)
+                self.finishWithError(error)
             } else {
-                self?.pendingCall?.resolve(["printed": completed])
-                self?.pendingCall = nil
-                self?.offscreenWebView = nil
+                self.pendingCall?.resolve(["printed": completed])
+                self.pendingCall = nil
+                self.pendingHtml = nil
+                self.cleanupWebView()
             }
         }
 
@@ -100,9 +139,18 @@ public class IosPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate {
         }
     }
 
-    private func finishPendingCall(error: Error) {
+    private func finishWithError(_ error: Error) {
+        fallbackTimer?.invalidate()
+        fallbackTimer = nil
         pendingCall?.reject(error.localizedDescription)
         pendingCall = nil
+        pendingHtml = nil
+        cleanupWebView()
+    }
+
+    private func cleanupWebView() {
+        offscreenWebView?.navigationDelegate = nil
+        offscreenWebView?.removeFromSuperview()
         offscreenWebView = nil
     }
 }
