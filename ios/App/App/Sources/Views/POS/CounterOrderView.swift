@@ -3,6 +3,9 @@ import SwiftUI
 struct CounterOrderView: View {
     let orderType: OrderType
     let queuedOrderId: String?
+    var isEmbeddedRoot: Bool = false
+    var completedTodayCount: Int = 0
+    var onViewCompletedToday: (() -> Void)? = nil
     var onDone: () -> Void
 
     @Environment(ShopSettingsStore.self) private var settingsStore
@@ -21,7 +24,9 @@ struct CounterOrderView: View {
     @State private var isLoadingOrder = false
     @State private var loadError: String?
 
-    @State private var variantPickerItem: MenuItem?
+    // Inline modal state for multi-variant selection (avoids .sheet dismissal bugs)
+    @State private var pendingVariantItem: MenuItem?
+    @State private var selectedVariantId: String = ""
     @State private var flashItemId: String?
     @State private var showCartSheet = false
     @State private var settledOrder: Order?
@@ -71,42 +76,46 @@ struct CounterOrderView: View {
     }
 
     var body: some View {
-        Group {
-            if step == 3, let settledOrder {
-                SettledBillView(order: settledOrder) {
-                    onDone()
-                }
-            } else if step == 2 {
-                PaymentWorkspaceView(
-                    orderType: orderType,
-                    queuedOrderId: queuedOrderId,
-                    cart: $cart,
-                    customerName: $customerName,
-                    customerPhone: $customerPhone,
-                    discountType: $discountType,
-                    discountValueString: $discountValueString,
-                    onBack: { step = 1 },
-                    onCompleted: { completedOrder in
-                        if completedOrder.status == "paid" {
-                            settledOrder = completedOrder
-                            step = 3
-                        } else {
-                            onDone()
-                        }
+        ZStack {
+            Group {
+                if step == 3, let settledOrder {
+                    SettledBillView(order: settledOrder) {
+                        onDone()
                     }
-                )
-            } else {
-                orderWorkspace
+                } else if step == 2 {
+                    PaymentWorkspaceView(
+                        orderType: orderType,
+                        queuedOrderId: queuedOrderId,
+                        cart: $cart,
+                        customerName: $customerName,
+                        customerPhone: $customerPhone,
+                        discountType: $discountType,
+                        discountValueString: $discountValueString,
+                        onBack: { step = 1 },
+                        onCompleted: { completedOrder in
+                            if completedOrder.status == "paid" {
+                                settledOrder = completedOrder
+                                step = 3
+                            } else {
+                                onDone()
+                            }
+                        }
+                    )
+                } else {
+                    orderWorkspace
+                }
+            }
+
+            if let variantItem = pendingVariantItem {
+                variantModalOverlay(for: variantItem)
+                    .transition(.opacity)
+                    .zIndex(50)
             }
         }
         .navigationTitle(step == 1 ? (queuedOrderId == nil ? "New \(orderType.displayName)" : "Edit \(orderType.displayName)") : (step == 2 ? "Payment" : "Bill Settled"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .sheet(item: $variantPickerItem) { item in
-            VariantSelectionSheet(item: item, currency: currency) { variant in
-                addToCart(item: item, variant: variant)
-            }
-        }
+        .toolbar(isEmbeddedRoot ? .hidden : .visible, for: .navigationBar)
+        .toolbar(isEmbeddedRoot && step == 1 ? .visible : .hidden, for: .tabBar)
         .sheet(isPresented: $showCartSheet) {
             NavigationStack {
                 cartListView
@@ -150,28 +159,97 @@ struct CounterOrderView: View {
             }
             .digiScreenBackground(accent: accentColor)
         } else {
-            VStack(spacing: 0) {
-                menuBrowser
-                if !cart.isEmpty {
-                    compactMobileFooter
+            menuBrowser
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !cart.isEmpty {
+                        compactMobileFooter
+                    }
                 }
-            }
-            .digiScreenBackground(accent: accentColor)
+                .digiScreenBackground(accent: accentColor)
         }
     }
 
     private var menuBrowser: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
+            if isEmbeddedRoot {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(orderType.displayName)
+                            .font(.system(size: 28, weight: .bold))
+                            .tracking(-0.4)
+                        Text(totalItemCount == 0 ? "No items in order" : "\(totalItemCount) item\(totalItemCount == 1 ? "" : "s") in order")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let onViewCompletedToday {
+                        Button(action: onViewCompletedToday) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.caption.weight(.semibold))
+                                Text("Completed today")
+                                    .font(.caption.weight(.semibold))
+                                if completedTodayCount > 0 {
+                                    Text("\(completedTodayCount)")
+                                        .font(.caption2.bold())
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 38)
+                            .background(DigiPalette.card(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                                    .allowsHitTesting(false)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+            }
+
+            // Inline Search bar (works cleanly in both embedded root and pushed mode)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search menu...", text: $searchQuery)
+                    .autocorrectionDisabled()
+                if !searchQuery.isEmpty {
+                    Button {
+                        searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(DigiPalette.card(colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
+            .padding(.horizontal, AppSpacing.md)
+
             DigiFilterPills(
                 options: categoryNames.map { cat in
+                    let known = Set(posStore.categories.map(\.name))
                     let count = cat == "All"
                         ? posStore.menuItems.filter(\.isAvailable).count
-                        : posStore.menuItems.filter { $0.isAvailable && (cat == "Other" ? !Set(posStore.categories.map(\.name)).contains($0.category) : $0.category == cat) }.count
+                        : posStore.menuItems.filter { $0.isAvailable && (cat == "Other" ? !known.contains($0.category) : $0.category == cat) }.count
                     return DigiPillOption(value: cat, label: cat, count: count)
                 },
                 selection: $selectedCategory
             )
-            .padding(.top, 4)
 
             if filteredItems.isEmpty {
                 ContentUnavailableView.search(text: searchQuery)
@@ -193,9 +271,11 @@ struct CounterOrderView: View {
                         .padding(.bottom, AppSpacing.sm)
                 }
                 .scrollIndicators(.hidden)
+                .refreshable {
+                    await posStore.fetchMenu()
+                }
             }
         }
-        .searchable(text: $searchQuery, prompt: "Search menu...")
     }
 
     private func menuItemCard(_ item: MenuItem) -> some View {
@@ -282,6 +362,89 @@ struct CounterOrderView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(item.name), \(Formatters.formatMoney(item.displayStartingPrice, currency: currency))")
+    }
+
+    private func variantModalOverlay(for item: MenuItem) -> some View {
+        let variants = item.sortedVariants
+        return ZStack {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    pendingVariantItem = nil
+                }
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Select Variant for \(item.name)")
+                    .font(.headline.bold())
+                    .foregroundStyle(.primary)
+
+                VStack(spacing: 8) {
+                    ForEach(variants) { variant in
+                        let selected = selectedVariantId == variant.id
+                        Button {
+                            selectedVariantId = variant.id
+                            HapticService.selection()
+                        } label: {
+                            HStack {
+                                Text(variant.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text(Formatters.formatMoney(variant.price, currency: currency))
+                                    .font(.subheadline.bold())
+                                    .monospacedDigit()
+                                    .foregroundStyle(selected ? accentColor : .secondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 46)
+                            .background(selected ? accentColor.opacity(0.14) : DigiPalette.mutedSurface(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(selected ? accentColor : DigiPalette.border(colorScheme), lineWidth: selected ? 1.5 : 1)
+                                    .allowsHitTesting(false)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button("Cancel") {
+                        pendingVariantItem = nil
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .foregroundStyle(.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    Button("Add to Order") {
+                        if let picked = variants.first(where: { $0.id == selectedVariantId }) ?? variants.first {
+                            addToCart(item: item, variant: picked)
+                        }
+                        pendingVariantItem = nil
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(accentColor)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+            .padding(AppSpacing.md)
+            .background(DigiPalette.popover(colorScheme))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
+            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+            .frame(maxWidth: 380)
+            .padding(.horizontal, AppSpacing.md)
+        }
     }
 
     private var cartListView: some View {
@@ -416,7 +579,9 @@ struct CounterOrderView: View {
         if variants.isEmpty {
             addToCart(item: item, variant: nil)
         } else {
-            variantPickerItem = item
+            selectedVariantId = variants.first?.id ?? ""
+            pendingVariantItem = item
+            HapticService.selection()
         }
     }
 
@@ -480,43 +645,5 @@ struct CounterOrderView: View {
         } catch {
             loadError = error.localizedDescription
         }
-    }
-}
-
-struct VariantSelectionSheet: View {
-    let item: MenuItem
-    let currency: CurrencyConfig
-    let onSelect: (MenuItemVariant) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List(item.sortedVariants) { variant in
-                Button {
-                    onSelect(variant)
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text(variant.name)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(Formatters.formatMoney(variant.price, currency: currency))
-                            .font(.headline)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .frame(minHeight: 44)
-                }
-            }
-            .navigationTitle(item.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }

@@ -20,6 +20,8 @@ struct OrderChannelRootView: View {
 
     @State private var navPath = NavigationPath()
     @State private var selectedTab: QueueTabFilter = .active
+    @State private var forceShowQueue = false
+    @State private var counterInstanceId = UUID()
     @State private var closingOrder: Order?
     @State private var actionError: String?
 
@@ -31,107 +33,44 @@ struct OrderChannelRootView: View {
         orderType == .dineIn ? posStore.dineInCompletedToday : posStore.takeawayCompletedToday
     }
 
+    private var shouldShowEmbeddedMenu: Bool {
+        openOrders.isEmpty && !forceShowQueue
+    }
+
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
         NavigationStack(path: $navPath) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    // PageHeader matching PageHeader.jsx + OrderQueueView.jsx
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(orderType.displayName)
-                                .font(.system(size: 28, weight: .bold))
-                                .tracking(-0.4)
-                            Text(orderType == .dineIn ? "In-house dining orders" : "Counter and pickup orders")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+            Group {
+                if shouldShowEmbeddedMenu {
+                    // Matches OrderQueueView.jsx: when nothing is waiting in the queue,
+                    // go directly to taking a new Dine In / Take Away order.
+                    CounterOrderView(
+                        orderType: orderType,
+                        queuedOrderId: nil,
+                        isEmbeddedRoot: true,
+                        completedTodayCount: completedOrders.count,
+                        onViewCompletedToday: {
+                            selectedTab = .completed
+                            forceShowQueue = true
+                        },
+                        onDone: {
+                            forceShowQueue = false
+                            counterInstanceId = UUID()
                         }
-                        Spacer()
-                        Button {
-                            navPath.append(POSRoute.counter(orderId: nil))
-                        } label: {
-                            Label("New", systemImage: "plus")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 40)
-                                .background(accentColor)
-                                .foregroundStyle(.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                    }
-                    .padding(.horizontal, AppSpacing.md)
-
-                    DigiFilterPills(
-                        options: [
-                            DigiPillOption(value: .active, label: "Active", count: openOrders.count),
-                            DigiPillOption(value: .completed, label: "Completed today", count: completedOrders.count)
-                        ],
-                        selection: $selectedTab
                     )
-
-                    let list = selectedTab == .active ? openOrders : completedOrders
-                    if list.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: orderType == .dineIn ? "fork.knife" : "bag")
-                                .font(.system(size: 36))
-                                .foregroundStyle(accentColor.opacity(0.55))
-
-                            Text(selectedTab == .active ? "Nothing in the queue" : "Nothing completed today")
-                                .font(.headline)
-
-                            Text(
-                                selectedTab == .active
-                                    ? (orderType == .dineIn ? "Start an order for seated guests." : "Start an order for a walk-in customer.")
-                                    : "\(orderType.displayName) orders settled today appear here."
-                            )
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-
-                            if selectedTab == .active {
-                                Button("Create \(orderType.displayName)") {
-                                    navPath.append(POSRoute.counter(orderId: nil))
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 18)
-                                .frame(minHeight: 44)
-                                .background(accentColor)
-                                .foregroundStyle(.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .padding(.top, 4)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 32)
-                        .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
-                        .padding(.horizontal, AppSpacing.md)
-                    } else {
-                        LazyVStack(spacing: 12) {
-                            ForEach(list) { order in
-                                queueCard(order: order, isOpen: selectedTab == .active)
-                            }
-                        }
-                        .padding(.horizontal, AppSpacing.md)
-                    }
-
-                    PoweredByWatermark()
-                        .padding(.bottom, AppSpacing.sm)
+                    .id(counterInstanceId)
+                } else {
+                    queueContent
                 }
-                .padding(.top, 12)
-            }
-            .scrollIndicators(.hidden)
-            .digiScreenBackground(accent: accentColor)
-            .toolbar(.hidden, for: .navigationBar)
-            .refreshable {
-                await posStore.fetchQueue(for: orderType)
             }
             .navigationDestination(for: POSRoute.self) { route in
                 switch route {
                 case .counter(let orderId):
                     CounterOrderView(orderType: orderType, queuedOrderId: orderId) {
                         if !navPath.isEmpty { navPath.removeLast() }
+                        forceShowQueue = false
                     }
                 case .invoice(let inv):
                     OrderDetailView(invoiceNumber: inv)
@@ -159,6 +98,104 @@ struct OrderChannelRootView: View {
             .task {
                 await posStore.fetchQueue(for: orderType)
             }
+        }
+    }
+
+    private var queueContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // PageHeader matching PageHeader.jsx + OrderQueueView.jsx
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(orderType.displayName)
+                            .font(.system(size: 28, weight: .bold))
+                            .tracking(-0.4)
+                        Text(orderType == .dineIn ? "In-house dining orders" : "Counter and pickup orders")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        if openOrders.isEmpty {
+                            forceShowQueue = false
+                            counterInstanceId = UUID()
+                        } else {
+                            navPath.append(POSRoute.counter(orderId: nil))
+                        }
+                    } label: {
+                        Label("New", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 40)
+                            .background(accentColor)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, AppSpacing.md)
+
+                DigiFilterPills(
+                    options: [
+                        DigiPillOption(value: .active, label: "Active", count: openOrders.count),
+                        DigiPillOption(value: .completed, label: "Completed today", count: completedOrders.count)
+                    ],
+                    selection: $selectedTab
+                )
+
+                let list = selectedTab == .active ? openOrders : completedOrders
+                if list.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: orderType == .dineIn ? "fork.knife" : "bag")
+                            .font(.system(size: 36))
+                            .foregroundStyle(accentColor.opacity(0.55))
+
+                        Text(selectedTab == .active ? "Nothing in the queue" : "Nothing completed today")
+                            .font(.headline)
+
+                        Text(
+                            selectedTab == .active
+                                ? (orderType == .dineIn ? "Start an order for seated guests." : "Start an order for a walk-in customer.")
+                                : "\(orderType.displayName) orders settled today appear here."
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                        Button("Take New \(orderType.displayName) Order") {
+                            forceShowQueue = false
+                            counterInstanceId = UUID()
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(accentColor)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+                    .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                    .padding(.horizontal, AppSpacing.md)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(list) { order in
+                            queueCard(order: order, isOpen: selectedTab == .active)
+                        }
+                    }
+                    .padding(.horizontal, AppSpacing.md)
+                }
+
+                PoweredByWatermark()
+                    .padding(.bottom, AppSpacing.sm)
+            }
+            .padding(.top, 12)
+        }
+        .scrollIndicators(.hidden)
+        .digiScreenBackground(accent: accentColor)
+        .toolbar(.hidden, for: .navigationBar)
+        .refreshable {
+            await posStore.fetchQueue(for: orderType)
         }
     }
 

@@ -14,7 +14,7 @@ struct MainTabView: View {
     @Environment(POSStore.self) private var posStore
     @Environment(\.colorScheme) private var colorScheme
 
-    @SceneStorage("selectedMainTab") private var selectedTab: MainTab = .dashboard
+    @State private var selectedTab: MainTab = .dashboard
 
     private var accentColor: Color {
         settingsStore.settings.theme.color(for: colorScheme)

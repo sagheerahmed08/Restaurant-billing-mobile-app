@@ -5,11 +5,25 @@ struct MenuListView: View {
     @Environment(POSStore.self) private var posStore
     @Environment(\.colorScheme) private var colorScheme
 
+    enum FormSheetMode: Identifiable {
+        case add
+        case edit(MenuItem)
+        var id: String {
+            switch self {
+            case .add: return "add"
+            case .edit(let item): return item.id
+            }
+        }
+        var item: MenuItem? {
+            if case .edit(let item) = self { return item }
+            return nil
+        }
+    }
+
     @State private var searchQuery = ""
     @State private var selectedCategory = "All"
     @State private var availabilityFilter: AvailabilityFilter = .all
-    @State private var editingItem: MenuItem?
-    @State private var showForm = false
+    @State private var formMode: FormSheetMode?
     @State private var errorMessage: String?
 
     enum AvailabilityFilter: String, CaseIterable, Identifiable {
@@ -71,8 +85,7 @@ struct MenuListView: View {
                         }
                         Spacer()
                         Button {
-                            editingItem = nil
-                            showForm = true
+                            formMode = .add
                         } label: {
                             Label("Add Item", systemImage: "plus")
                                 .font(.subheadline.weight(.semibold))
@@ -165,8 +178,8 @@ struct MenuListView: View {
             .refreshable {
                 await posStore.fetchMenu()
             }
-            .sheet(isPresented: $showForm) {
-                MenuItemFormSheet(editingItem: editingItem)
+            .sheet(item: $formMode) { mode in
+                MenuItemFormSheet(editingItem: mode.item)
             }
             .alert("Menu Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -230,8 +243,7 @@ struct MenuListView: View {
 
             Menu {
                 Button {
-                    editingItem = item
-                    showForm = true
+                    formMode = .edit(item)
                 } label: {
                     Label("Edit Item", systemImage: "pencil")
                 }
@@ -260,8 +272,7 @@ struct MenuListView: View {
         }
         .cardSurface(padding: 12, cornerRadius: 18)
         .onTapGesture {
-            editingItem = item
-            showForm = true
+            formMode = .edit(item)
         }
     }
 

@@ -480,14 +480,30 @@ struct EditOrderSheet: View {
 
                     DisclosureGroup("Add Menu Item", isExpanded: $showAddItemPicker) {
                         ForEach(posStore.menuItems.filter(\.isAvailable)) { menuItem in
-                            Button {
-                                addItem(menuItem)
-                            } label: {
-                                HStack {
-                                    Text(menuItem.name)
-                                    Spacer()
-                                    Text(Formatters.formatMoney(menuItem.displayStartingPrice, currency: currency))
-                                        .foregroundStyle(.secondary)
+                            let variants = menuItem.sortedVariants
+                            if variants.isEmpty {
+                                Button {
+                                    addItem(menuItem, variant: nil)
+                                } label: {
+                                    HStack {
+                                        Text(menuItem.name)
+                                        Spacer()
+                                        Text(Formatters.formatMoney(menuItem.price, currency: currency))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            } else {
+                                ForEach(variants) { variant in
+                                    Button {
+                                        addItem(menuItem, variant: variant)
+                                    } label: {
+                                        HStack {
+                                            Text("\(menuItem.name) (\(variant.name))")
+                                            Spacer()
+                                            Text(Formatters.formatMoney(variant.price, currency: currency))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -547,13 +563,12 @@ struct EditOrderSheet: View {
         if next <= 0 { items.remove(at: idx) } else { items[idx].quantity = next }
     }
 
-    private func addItem(_ menu: MenuItem) {
-        let v = menu.sortedVariants.first
-        let key = "\(menu.id)__\(v?.name ?? "")"
+    private func addItem(_ menu: MenuItem, variant: MenuItemVariant? = nil) {
+        let key = "\(menu.id)__\(variant?.name ?? "")"
         if let idx = items.firstIndex(where: { $0.id == key }) {
             items[idx].quantity += 1
         } else {
-            items.append(CartItem(menuItemId: menu.id, itemName: menu.name, variantName: v?.name, unitPrice: v?.price ?? menu.price, quantity: 1))
+            items.append(CartItem(menuItemId: menu.id, itemName: menu.name, variantName: variant?.name, unitPrice: variant?.price ?? menu.price, quantity: 1))
         }
     }
 
