@@ -115,7 +115,6 @@ struct CounterOrderView: View {
         .navigationTitle(step == 1 ? (queuedOrderId == nil ? "New \(orderType.displayName)" : "Edit \(orderType.displayName)") : (step == 2 ? "Payment" : "Bill Settled"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isEmbeddedRoot ? .hidden : .visible, for: .navigationBar)
-        .toolbar(isEmbeddedRoot && step == 1 ? .visible : .hidden, for: .tabBar)
         .sheet(isPresented: $showCartSheet) {
             NavigationStack {
                 cartListView
@@ -145,17 +144,56 @@ struct CounterOrderView: View {
     private var orderWorkspace: some View {
         if sizeClass == .regular {
             // Side-by-side split POS workspace for iPad / landscape regular width
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
                 menuBrowser
-                    .frame(maxWidth: .infinity)
-                Divider()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                 VStack(spacing: 0) {
-                    cartListView
+                    // Header bar inside Order card (matches OrderWorkspace.jsx)
+                    HStack {
+                        HStack(spacing: 8) {
+                            Text("Order")
+                                .font(.headline.bold())
+                            if totalItemCount > 0 {
+                                Text("\(totalItemCount) item\(totalItemCount == 1 ? "" : "s")")
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(DigiPalette.mutedSurface(colorScheme))
+                                    .foregroundStyle(.secondary)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        Spacer()
+                        if !cart.isEmpty {
+                            Button("Clear") {
+                                cart.removeAll()
+                                HapticService.selection()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.red)
+                        }
+                    }
+                    .padding(.horizontal, AppSpacing.md)
+                    .padding(.top, 14)
+                    .padding(.bottom, 10)
+
                     Divider()
+
+                    cartListView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    Divider()
+
                     checkoutFooter
                 }
-                .frame(width: 340)
-                .background(DigiPalette.card(colorScheme))
+                .frame(width: 348)
+                .frame(maxHeight: .infinity)
+                .cardSurface(padding: 0, cornerRadius: 22)
+                .padding(.top, 12)
+                .padding(.trailing, AppSpacing.md)
+                .padding(.bottom, 12)
             }
             .digiScreenBackground(accent: accentColor)
         } else {
@@ -448,59 +486,96 @@ struct CounterOrderView: View {
     }
 
     private var cartListView: some View {
-        List {
+        ScrollView {
             if cart.isEmpty {
-                ContentUnavailableView(
-                    "Empty Order",
-                    systemImage: "cart",
-                    description: Text("Tap items from the menu to add them to this bill.")
-                )
+                VStack(spacing: 10) {
+                    Image(systemName: "cart")
+                        .font(.system(size: 32))
+                        .foregroundStyle(accentColor.opacity(0.5))
+                    Text("No items yet")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Tap dishes on the menu to add them to this bill.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 48)
+                .padding(.horizontal, AppSpacing.md)
             } else {
-                ForEach(cart) { item in
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.itemName)
-                                .font(.subheadline.weight(.semibold))
-                            if let variant = item.variantName {
-                                Text(variant)
+                LazyVStack(spacing: 8) {
+                    ForEach(cart) { item in
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(item.itemName)\(item.variantName.map { " (\($0))" } ?? "")")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("\(Formatters.formatMoney(item.unitPrice, currency: currency)) × \(item.quantity) = \(Formatters.formatMoney(item.totalPrice, currency: currency))")
                                     .font(.caption)
+                                    .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
-                            Text(Formatters.formatMoney(item.unitPrice, currency: currency))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
 
-                        Spacer()
+                            Spacer(minLength: 6)
 
-                        HStack(spacing: 6) {
-                            Button {
-                                adjustQty(for: item.id, delta: -1)
-                            } label: {
-                                Image(systemName: item.quantity == 1 ? "trash" : "minus.circle")
-                                    .frame(width: 40, height: 40)
+                            HStack(spacing: 4) {
+                                Button {
+                                    adjustQty(for: item.id, delta: -1)
+                                } label: {
+                                    Image(systemName: "minus")
+                                        .font(.caption.bold())
+                                        .frame(width: 32, height: 32)
+                                        .background(DigiPalette.card(colorScheme))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                .foregroundStyle(.primary)
+
+                                Text("\(item.quantity)")
+                                    .font(.subheadline.bold())
+                                    .monospacedDigit()
+                                    .frame(minWidth: 22)
+
+                                Button {
+                                    adjustQty(for: item.id, delta: 1)
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.caption.bold())
+                                        .frame(width: 32, height: 32)
+                                        .background(DigiPalette.card(colorScheme))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                .foregroundStyle(accentColor)
+
+                                Button {
+                                    adjustQty(for: item.id, delta: -item.quantity)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption.bold())
+                                        .frame(width: 32, height: 32)
+                                        .background(Color.red.opacity(0.12))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                .foregroundStyle(.red)
+                                .accessibilityLabel("Remove \(item.itemName)")
                             }
-                            .tint(item.quantity == 1 ? .red : accentColor)
-
-                            Text("\(item.quantity)")
-                                .font(.subheadline.bold())
-                                .monospacedDigit()
-                                .frame(minWidth: 24)
-
-                            Button {
-                                adjustQty(for: item.id, delta: 1)
-                            } label: {
-                                Image(systemName: "plus.circle.fill")
-                                    .frame(width: 40, height: 40)
-                            }
-                            .tint(accentColor)
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(DigiPalette.mutedSurface(colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                                .allowsHitTesting(false)
+                        )
                     }
                 }
+                .padding(12)
             }
         }
-        .listStyle(.plain)
+        .scrollIndicators(.hidden)
     }
 
     private var checkoutFooter: some View {

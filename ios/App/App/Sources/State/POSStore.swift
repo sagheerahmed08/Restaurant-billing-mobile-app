@@ -312,18 +312,15 @@ final class POSStore {
         }
 
         let itemRows: [[String: Any]] = cart.map { item in
-            var dict: [String: Any] = [
+            [
                 "order_id": created.id,
                 "menu_item_id": item.menuItemId,
                 "item_name": item.itemName,
+                "variant_name": item.variantName?.nilIfEmpty as Any? ?? NSNull(),
                 "unit_price": item.unitPrice,
                 "quantity": item.quantity,
                 "total_price": item.totalPrice
             ]
-            if let v = item.variantName?.nilIfEmpty {
-                dict["variant_name"] = v
-            }
-            return dict
         }
 
         do {
@@ -398,16 +395,15 @@ final class POSStore {
 
         try await SupabaseClient.shared.delete(table: "order_items", query: [URLQueryItem(name: "order_id", value: "eq.\(orderId)")])
         let itemRows: [[String: Any]] = cart.map { item in
-            var dict: [String: Any] = [
+            [
                 "order_id": orderId,
                 "menu_item_id": item.menuItemId,
                 "item_name": item.itemName,
+                "variant_name": item.variantName?.nilIfEmpty as Any? ?? NSNull(),
                 "unit_price": item.unitPrice,
                 "quantity": item.quantity,
                 "total_price": item.totalPrice
             ]
-            if let v = item.variantName?.nilIfEmpty { dict["variant_name"] = v }
-            return dict
         }
         let _: [OrderItem] = try await SupabaseClient.shared.insert(table: "order_items", body: itemRows)
 
