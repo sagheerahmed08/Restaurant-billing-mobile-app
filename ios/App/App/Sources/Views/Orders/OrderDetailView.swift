@@ -1,0 +1,500 @@
+import SwiftUI
+
+struct OrderDetailView: View {
+    let invoiceNumber: String
+
+    @Environment(AuthStore.self) private var authStore
+    @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(POSStore.self) private var posStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var order: Order?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var showEditSheet = false
+    @State private var isPrinting = false
+    @State private var showDeleteConfirm = false
+    @State private var holdProgress: CGFloat = 0
+    @State private var holdTimer: Timer?
+
+    private var currency: CurrencyConfig { settingsStore.settings.currency }
+
+    var body: some View {
+        Group {
+            if isLoading {
+                ProgressView("Loading invoice...")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let order {
+                List {
+                    // Summary Card
+                    Section("Summary") {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(order.status == "cancelled" ? "Not Charged" : "Total Paid")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(Formatters.formatMoney(order.totalAmount, currency: currency))
+                                    .font(.largeTitle.bold())
+                                    .strikethrough(order.status == "cancelled", color: .red)
+                                    .foregroundStyle(order.status == "cancelled" ? .secondary : .primary)
+                            }
+                            Spacer()
+                            StatusStageBadge(order: order)
+                        }
+                        .padding(.vertical, 4)
+
+                        LabeledContent("Order Type", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
+                        LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
+                        if let pm = order.paymentMethod?.nilIfEmpty {
+                            LabeledContent("Payment", value: pm.uppercased())
+                        }
+                        if order.isEditedAfterClose {
+                            Label("Edited \(Formatters.shortDateTime(from: order.updatedAt))", systemImage: "pencil.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+
+                    // Customer
+                    Section("Customer") {
+                        if let customer = order.customer {
+                            NavigationLink {
+                                CustomerDetailView(customerId: customer.id)
+                            } label: {
+                                LabeledContent(customer.name, value: customer.phone)
+                            }
+                        } else {
+                            LabeledContent("Guest", value: order.displayGuestName)
+                            if let ph = order.customerPhone?.nilIfEmpty {
+                                LabeledContent("Phone", value: ph)
+                            }
+                        }
+                    }
+
+                    // Items
+                    Section("Items (\((order.orderItems ?? []).reduce(0) { $0 + $1.quantity }))") {
+                        ForEach(order.orderItems ?? []) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.displayTitle)
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("\(item.quantity) × \(Formatters.formatMoney(item.unitPrice, currency: currency))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(Formatters.formatMoney(item.totalPrice, currency: currency))
+                                    .font(.subheadline.bold())
+                            }
+                        }
+                    }
+
+                    // Totals
+                    Section("Totals") {
+                        LabeledContent("Subtotal", value: Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: currency))
+                        if let disc = order.discountAmount, disc > 0 {
+                            LabeledContent("Discount", value: "-\(Formatters.formatMoney(disc, currency: currency))")
+                                .foregroundStyle(.orange)
+                        }
+                        LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: currency))
+                        LabeledContent("Grand Total", value: Formatters.formatMoney(order.totalAmount, currency: currency))
+                            .font(.headline)
+                    }
+
+                    // Owner Delete (Hold 1.5s + accessible tap confirmation)
+                    if authStore.can(.invoiceDelete) && authStore.isOwner {
+                        Section {
+                            ZStack(alignment: .leading) {
+                                GeometryReader { geo in
+                                    Rectangle()
+                                        .fill(Color.red.opacity(0.28))
+                                        .frame(width: geo.size.width * holdProgress)
+                                }
+                                .allowsHitTesting(false)
+
+                                HStack {
+                                    Spacer()
+                                    Label(holdProgress > 0 ? "Keep Holding to Delete..." : "Hold 1.5s to Delete Invoice", systemImage: "trash")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.red)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 12)
+                            }
+                            .contentShape(Rectangle())
+                            .onLongPressGesture(minimumDuration: 1.5, pressing: { pressing in
+                                if pressing {
+                                    startHoldTimer()
+                                } else {
+                                    cancelHoldTimer()
+                                }
+                            }, perform: {
+                                cancelHoldTimer()
+                                Task { await deleteInvoice(order) }
+                            })
+                            .accessibilityAction(named: "Delete Invoice") {
+                                showDeleteConfirm = true
+                            }
+                            .onTapGesture {
+                                // Accessibility fallback: quick tap asks confirmation if VoiceOver/tap
+                                showDeleteConfirm = true
+                            }
+                        } footer: {
+                            Text("Owner-only action. Hold for 1.5 seconds or tap for confirmation.")
+                        }
+                    }
+
+                    Section {
+                        PoweredByWatermark()
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                .listStyle(.insetGrouped)
+            } else {
+                ContentUnavailableView(
+                    "Invoice Not Found",
+                    systemImage: "doc.questionmark",
+                    description: Text(errorMessage ?? "Could not find invoice \(invoiceNumber).")
+                )
+            }
+        }
+        .navigationTitle(invoiceNumber)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let order {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if authStore.can(.invoiceEdit) {
+                        Button {
+                            showEditSheet = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .accessibilityLabel("Edit invoice")
+                    }
+                    Button {
+                        Task { await printOrder(order) }
+                    } label: {
+                        if isPrinting {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "printer")
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                    }
+                    .disabled(isPrinting)
+                    .accessibilityLabel("Print invoice")
+                }
+            }
+        }
+        .sheet(isPresented: $showEditSheet) {
+            if let order {
+                EditOrderSheet(order: order) {
+                    Task { await fetchOrder() }
+                }
+            }
+        }
+        .confirmationDialog("Delete Invoice Permanently?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Delete Invoice", role: .destructive) {
+                if let order {
+                    Task { await deleteInvoice(order) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Deleting \(invoiceNumber) removes it permanently and logs an audit entry.")
+        }
+        .task {
+            await fetchOrder()
+        }
+        .onDisappear {
+            cancelHoldTimer()
+        }
+    }
+
+    private func fetchOrder() async {
+        isLoading = order == nil
+        defer { isLoading = false }
+        do {
+            let rows: [Order] = try await SupabaseClient.shared.get(
+                table: "orders",
+                query: [
+                    URLQueryItem(name: "select", value: "*,customer:customers(*),order_items(*)"),
+                    URLQueryItem(name: "invoice_number", value: "eq.\(invoiceNumber)"),
+                    URLQueryItem(name: "limit", value: "1")
+                ]
+            )
+            order = rows.first
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func printOrder(_ order: Order) async {
+        isPrinting = true
+        defer { isPrinting = false }
+        do {
+            try await ReceiptPrinterCoordinator.printOrder(
+                order,
+                shop: settingsStore.settings,
+                printer: settingsStore.printerSettings
+            )
+            HapticService.notification(.success)
+        } catch {
+            errorMessage = error.localizedDescription
+            HapticService.notification(.error)
+        }
+    }
+
+    private func deleteInvoice(_ order: Order) async {
+        await authStore.logAudit(
+            eventType: "invoice.deleted",
+            targetId: order.id,
+            metadata: ["invoice_number": order.invoiceNumber ?? "", "total_amount": order.totalAmount]
+        )
+        do {
+            try await SupabaseClient.shared.delete(
+                table: "orders",
+                query: [URLQueryItem(name: "id", value: "eq.\(order.id)")]
+            )
+            await posStore.refreshLiveOperationalData()
+            HapticService.notification(.warning)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func startHoldTimer() {
+        holdTimer?.invalidate()
+        holdProgress = 0
+        holdTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+            Task { @MainActor in
+                holdProgress = min(1, holdProgress + (0.05 / 1.5))
+            }
+        }
+    }
+
+    private func cancelHoldTimer() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        holdProgress = 0
+    }
+}
+
+struct EditOrderSheet: View {
+    let order: Order
+    let onSaved: () -> Void
+
+    @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(POSStore.self) private var posStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var customerName: String
+    @State private var customerPhone: String
+    @State private var items: [CartItem]
+    @State private var discountType: DiscountType
+    @State private var discountValueText: String
+    @State private var paymentMethod: PaymentMethod
+    @State private var showAddItemPicker = false
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(order: Order, onSaved: @escaping () -> Void) {
+        self.order = order
+        self.onSaved = onSaved
+        _customerName = State(initialValue: order.customerName ?? "")
+        _customerPhone = State(initialValue: order.customerPhone ?? "")
+        _items = State(initialValue: (order.orderItems ?? []).map {
+            CartItem(
+                menuItemId: $0.menuItemId ?? $0.id,
+                itemName: $0.itemName,
+                variantName: $0.variantName,
+                unitPrice: $0.unitPrice,
+                quantity: $0.quantity
+            )
+        })
+        _discountType = State(initialValue: DiscountType(rawValue: order.discountType ?? "flat") ?? .flat)
+        let dv = order.discountValue ?? 0
+        _discountValueText = State(initialValue: dv > 0 ? String(format: "%.2f", dv) : "")
+        _paymentMethod = State(initialValue: PaymentMethod(rawValue: (order.paymentMethod ?? "CASH").uppercased()) ?? .cash)
+    }
+
+    private var currency: CurrencyConfig { settingsStore.settings.currency }
+
+    private var totals: ComputedOrderTotals {
+        Formatters.computeOrderTotals(
+            itemTotals: items.map(\.totalPrice),
+            discountType: discountType,
+            discountValue: Double(discountValueText) ?? 0,
+            taxRate: settingsStore.settings.taxRate
+        )
+    }
+
+    private var selectablePaymentMethods: [PaymentMethod] {
+        var set = settingsStore.settings.paymentMethods.enabledMethods
+        if let orig = PaymentMethod(rawValue: (order.paymentMethod ?? "").uppercased()), !set.contains(orig) {
+            set.append(orig)
+        }
+        return set
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Customer") {
+                    TextField("Name", text: $customerName)
+                    TextField("Phone", text: $customerPhone)
+                        .keyboardType(.phonePad)
+                }
+
+                Section {
+                    ForEach(items) { item in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(item.itemName).font(.subheadline.weight(.medium))
+                                if let v = item.variantName { Text(v).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                            HStack(spacing: 8) {
+                                Button {
+                                    adjust(item.id, -1)
+                                } label: {
+                                    Image(systemName: item.quantity <= 1 ? "trash" : "minus.circle")
+                                }
+                                .tint(item.quantity <= 1 ? .red : .accentColor)
+                                Text("\(item.quantity)").monospacedDigit()
+                                Button {
+                                    adjust(item.id, 1)
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    DisclosureGroup("Add Menu Item", isExpanded: $showAddItemPicker) {
+                        ForEach(posStore.menuItems.filter(\.isAvailable)) { menuItem in
+                            Button {
+                                addItem(menuItem)
+                            } label: {
+                                HStack {
+                                    Text(menuItem.name)
+                                    Spacer()
+                                    Text(Formatters.formatMoney(menuItem.displayStartingPrice, currency: currency))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Order Items")
+                }
+
+                Section("Payment & Discount") {
+                    Picker("Payment Method", selection: $paymentMethod) {
+                        ForEach(selectablePaymentMethods) { m in
+                            Text(m.displayName).tag(m)
+                        }
+                    }
+                    HStack {
+                        Picker("Discount", selection: $discountType) {
+                            Text(currency.symbol).tag(DiscountType.flat)
+                            Text("%").tag(DiscountType.percent)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 110)
+                        Spacer()
+                        TextField("0", text: $discountValueText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("New Total", value: Formatters.formatMoney(totals.totalAmount, currency: currency))
+                        .font(.headline)
+                }
+
+                if let errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Edit \(order.invoiceNumber ?? "Invoice")")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task { await save() }
+                    }
+                    .disabled(items.isEmpty || isSaving)
+                }
+            }
+        }
+    }
+
+    private func adjust(_ id: String, _ delta: Int) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        let next = items[idx].quantity + delta
+        if next <= 0 { items.remove(at: idx) } else { items[idx].quantity = next }
+    }
+
+    private func addItem(_ menu: MenuItem) {
+        let v = menu.sortedVariants.first
+        let key = "\(menu.id)__\(v?.name ?? "")"
+        if let idx = items.firstIndex(where: { $0.id == key }) {
+            items[idx].quantity += 1
+        } else {
+            items.append(CartItem(menuItemId: menu.id, itemName: menu.name, variantName: v?.name, unitPrice: v?.price ?? menu.price, quantity: 1))
+        }
+    }
+
+    private func save() async {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+
+        do {
+            let customerId = try await posStore.upsertCustomerIfNeeded(name: customerName, phone: customerPhone)
+            let pItems: [[String: Any]] = items.map {
+                [
+                    "menu_item_id": $0.menuItemId,
+                    "item_name": $0.itemName,
+                    "variant_name": $0.variantName as Any? ?? NSNull(),
+                    "unit_price": $0.unitPrice,
+                    "quantity": $0.quantity,
+                    "total_price": $0.totalPrice
+                ]
+            }
+            let discVal = Double(discountValueText) ?? 0
+            let params: [String: Any] = [
+                "p_order_id": order.id,
+                "p_customer_id": customerId as Any? ?? NSNull(),
+                "p_customer_name": customerName.nilIfEmpty as Any? ?? NSNull(),
+                "p_customer_phone": customerPhone.nilIfEmpty as Any? ?? NSNull(),
+                "p_table_name": order.tableName ?? order.resolvedOrderType.displayName,
+                "p_payment_method": paymentMethod.rawValue,
+                "p_discount_type": discountType.rawValue,
+                "p_discount_value": discVal,
+                "p_subtotal": totals.subtotal,
+                "p_discount_amount": totals.discountAmount,
+                "p_tax_amount": totals.taxAmount,
+                "p_total_amount": totals.totalAmount,
+                "p_amount_received": paymentMethod == .cash ? (order.amountReceived ?? totals.totalAmount) : NSNull(),
+                "p_items": pItems
+            ]
+            let _: EmptyJSON = try await SupabaseClient.shared.rpc(name: "update_settled_invoice", params: params)
+            await posStore.refreshLiveOperationalData()
+            HapticService.notification(.success)
+            onSaved()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+            HapticService.notification(.error)
+        }
+    }
+}

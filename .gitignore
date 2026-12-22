@@ -16,3 +16,4 @@ ios/App/App/public
 .cache
 .vscode
 supabase/.temp
+ios/App/App/Secrets.plist
