@@ -581,13 +581,15 @@ struct CounterOrderView: View {
     private var checkoutFooter: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Subtotal (\(totalItemCount) items)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Subtotal (")
+                    CountingIntText(target: totalItemCount, suffix: " items)", countFromZeroOnAppear: false, changeDuration: 0.25)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 Spacer()
-                Text(Formatters.formatMoney(totals.subtotal, currency: currency))
+                CountingMoneyText(target: totals.subtotal, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
                     .font(.headline.bold())
-                    .monospacedDigit()
             }
             Button {
                 step = 2
@@ -610,13 +612,17 @@ struct CounterOrderView: View {
                 showCartSheet = true
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(totalItemCount) item\(totalItemCount == 1 ? "" : "s")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    CountingIntText(
+                        target: totalItemCount,
+                        suffix: totalItemCount == 1 ? " item" : " items",
+                        countFromZeroOnAppear: false,
+                        changeDuration: 0.25
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     HStack(spacing: 4) {
-                        Text(Formatters.formatMoney(totals.totalAmount, currency: currency))
+                        CountingMoneyText(target: totals.totalAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
                             .font(.headline.bold())
-                            .monospacedDigit()
                             .foregroundStyle(.primary)
                         Image(systemName: "chevron.up")
                             .font(.caption.bold())

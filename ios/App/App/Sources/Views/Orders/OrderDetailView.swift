@@ -140,9 +140,8 @@ struct OrderDetailView: View {
                     Text(order.status == "cancelled" ? "Not Charged" : "Total Paid")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                    Text(Formatters.formatMoney(order.totalAmount, currency: currency))
+                    CountingMoneyText(target: order.totalAmount, currency: currency, appearDuration: 0.55)
                         .font(.system(size: 32, weight: .bold))
-                        .monospacedDigit()
                         .strikethrough(order.status == "cancelled", color: .red)
                         .foregroundStyle(order.status == "cancelled" ? .secondary : .primary)
                 }

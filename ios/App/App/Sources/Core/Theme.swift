@@ -327,6 +327,139 @@ struct InitialsAvatar: View {
     }
 }
 
+struct AnimatedMoneyText: View, Animatable {
+    var value: Double
+    let currency: CurrencyConfig
+    var prefix: String = ""
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(prefix + Formatters.formatMoney(value, currency: currency))
+            .monospacedDigit()
+    }
+}
+
+struct CountingMoneyText: View {
+    let target: Double
+    let currency: CurrencyConfig
+    var prefix: String = ""
+    var countFromZeroOnAppear: Bool = true
+    var appearDuration: Double = 0.65
+    var changeDuration: Double = 0.40
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animatedValue: Double = 0
+    @State private var hasAppeared = false
+
+    var body: some View {
+        AnimatedMoneyText(
+            value: reduceMotion ? target : animatedValue,
+            currency: currency,
+            prefix: prefix
+        )
+        .onAppear {
+            if reduceMotion {
+                animatedValue = target
+                hasAppeared = true
+                return
+            }
+            if !hasAppeared {
+                hasAppeared = true
+                if countFromZeroOnAppear {
+                    animatedValue = 0
+                    if target != 0 {
+                        withAnimation(.easeOut(duration: appearDuration)) {
+                            animatedValue = target
+                        }
+                    }
+                } else {
+                    animatedValue = target
+                }
+            }
+        }
+        .onChange(of: target) { _, newValue in
+            if reduceMotion {
+                animatedValue = newValue
+            } else {
+                withAnimation(.easeOut(duration: changeDuration)) {
+                    animatedValue = newValue
+                }
+            }
+        }
+    }
+}
+
+struct AnimatedIntText: View, Animatable {
+    var value: Double
+    var prefix: String = ""
+    var suffix: String = ""
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text("\(prefix)\(Int(value.rounded()))\(suffix)")
+            .monospacedDigit()
+    }
+}
+
+struct CountingIntText: View {
+    let target: Int
+    var prefix: String = ""
+    var suffix: String = ""
+    var countFromZeroOnAppear: Bool = true
+    var appearDuration: Double = 0.55
+    var changeDuration: Double = 0.35
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animatedValue: Double = 0
+    @State private var hasAppeared = false
+
+    var body: some View {
+        AnimatedIntText(
+            value: reduceMotion ? Double(target) : animatedValue,
+            prefix: prefix,
+            suffix: suffix
+        )
+        .onAppear {
+            let targetDouble = Double(target)
+            if reduceMotion {
+                animatedValue = targetDouble
+                hasAppeared = true
+                return
+            }
+            if !hasAppeared {
+                hasAppeared = true
+                if countFromZeroOnAppear {
+                    animatedValue = 0
+                    if target != 0 {
+                        withAnimation(.easeOut(duration: appearDuration)) {
+                            animatedValue = targetDouble
+                        }
+                    }
+                } else {
+                    animatedValue = targetDouble
+                }
+            }
+        }
+        .onChange(of: target) { _, newValue in
+            if reduceMotion {
+                animatedValue = Double(newValue)
+            } else {
+                withAnimation(.easeOut(duration: changeDuration)) {
+                    animatedValue = Double(newValue)
+                }
+            }
+        }
+    }
+}
+
 private extension String {
     func ifEmpty(_ fallback: String) -> String {
         isEmpty ? fallback : self

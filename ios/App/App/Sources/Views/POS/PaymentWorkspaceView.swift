@@ -223,21 +223,20 @@ struct PaymentWorkspaceView: View {
                 HStack {
                     Text("Subtotal").foregroundStyle(.secondary)
                     Spacer()
-                    Text(Formatters.formatMoney(totals.subtotal, currency: currency)).monospacedDigit()
+                    CountingMoneyText(target: totals.subtotal, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
                 }
                 if totals.discountAmount > 0 {
                     HStack {
                         Text("Discount").foregroundStyle(.orange)
                         Spacer()
-                        Text("-\(Formatters.formatMoney(totals.discountAmount, currency: currency))")
+                        CountingMoneyText(target: totals.discountAmount, currency: currency, prefix: "-", countFromZeroOnAppear: false, changeDuration: 0.30)
                             .foregroundStyle(.orange)
-                            .monospacedDigit()
                     }
                 }
                 HStack {
                     Text("Tax (\(Int((taxRate * 100).rounded()))%)").foregroundStyle(.secondary)
                     Spacer()
-                    Text(Formatters.formatMoney(totals.taxAmount, currency: currency)).monospacedDigit()
+                    CountingMoneyText(target: totals.taxAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
                 }
             }
             .font(.subheadline)
@@ -248,9 +247,8 @@ struct PaymentWorkspaceView: View {
                 Text("Grand Total")
                     .font(.headline.bold())
                 Spacer()
-                Text(Formatters.formatMoney(totals.totalAmount, currency: currency))
+                CountingMoneyText(target: totals.totalAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
                     .font(.title3.bold())
-                    .monospacedDigit()
                     .foregroundStyle(accentColor)
             }
         }
@@ -327,7 +325,7 @@ struct PaymentWorkspaceView: View {
                                 Text(delta >= 0 ? "Change" : "Short by")
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
-                                Text(Formatters.formatMoney(abs(delta), currency: currency))
+                                CountingMoneyText(target: abs(delta), currency: currency, countFromZeroOnAppear: false, changeDuration: 0.25)
                                     .font(.headline.bold())
                                     .foregroundStyle(delta >= 0 ? .green : .red)
                             }
@@ -354,8 +352,11 @@ struct PaymentWorkspaceView: View {
                 } label: {
                     HStack {
                         if isSubmitting { ProgressView().tint(.white) }
-                        Text("Confirm Payment · \(Formatters.formatMoney(totals.totalAmount, currency: currency))")
-                            .font(.headline)
+                        HStack(spacing: 4) {
+                            Text("Confirm Payment ·")
+                            CountingMoneyText(target: totals.totalAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
+                        }
+                        .font(.headline)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(accentColor)

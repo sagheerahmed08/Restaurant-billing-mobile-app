@@ -109,14 +109,15 @@ struct DashboardView: View {
                             } label: {
                                 MetricTile(
                                     title: "Today's Revenue",
-                                    value: Formatters.formatMoney(posStore.todayRevenue, currency: currency),
                                     subtitle: revenueDeltaText,
                                     isPositiveDelta: (posStore.revenueDeltaPercent ?? 0) >= 0,
                                     showDeltaArrow: posStore.revenueDeltaPercent != nil,
                                     systemImage: "indianrupeesign",
                                     iconBg: accentColor.opacity(0.12),
                                     iconTint: accentColor
-                                )
+                                ) {
+                                    CountingMoneyText(target: posStore.todayRevenue, currency: currency)
+                                }
                             }
                             .buttonStyle(.plain)
 
@@ -127,14 +128,15 @@ struct DashboardView: View {
                             } label: {
                                 MetricTile(
                                     title: "Menu Items",
-                                    value: "\(posStore.menuItems.count)",
                                     subtitle: "\(posStore.availableMenuItemsCount) available",
                                     isPositiveDelta: false,
                                     showDeltaArrow: false,
                                     systemImage: "fork.knife.circle",
                                     iconBg: Color.purple.opacity(0.12),
                                     iconTint: Color.purple
-                                )
+                                ) {
+                                    CountingIntText(target: posStore.menuItems.count)
+                                }
                             }
                             .buttonStyle(.plain)
 
@@ -143,14 +145,15 @@ struct DashboardView: View {
                             } label: {
                                 MetricTile(
                                     title: "Dine In Active",
-                                    value: "\(posStore.openDineInOrdersCount)",
                                     subtitle: "\(posStore.openTakeawayOrdersCount) takeaway active",
                                     isPositiveDelta: false,
                                     showDeltaArrow: false,
                                     systemImage: "fork.knife",
                                     iconBg: Color.blue.opacity(0.12),
                                     iconTint: Color.blue
-                                )
+                                ) {
+                                    CountingIntText(target: posStore.openDineInOrdersCount)
+                                }
                             }
                             .buttonStyle(.plain)
 
@@ -159,14 +162,15 @@ struct DashboardView: View {
                             } label: {
                                 MetricTile(
                                     title: "Total Orders",
-                                    value: "\(posStore.todayPaidOrders.count + posStore.openOrdersCount)",
                                     subtitle: "\(posStore.openOrdersCount) still open",
                                     isPositiveDelta: false,
                                     showDeltaArrow: false,
                                     systemImage: "bag",
                                     iconBg: Color.orange.opacity(0.14),
                                     iconTint: Color.orange
-                                )
+                                ) {
+                                    CountingIntText(target: posStore.todayPaidOrders.count + posStore.openOrdersCount)
+                                }
                             }
                             .buttonStyle(.plain)
                         }
@@ -238,9 +242,8 @@ struct DashboardView: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Formatters.formatMoney(posStore.todayRevenue, currency: currency))
+                CountingMoneyText(target: posStore.todayRevenue, currency: currency)
                     .font(.title2.bold())
-                    .monospacedDigit()
 
                 if let selectedHour,
                    let bucket = hourlyRevenue.first(where: { Int($0.label) == selectedHour }) {
@@ -444,15 +447,15 @@ struct DashboardView: View {
     }
 }
 
-private struct MetricTile: View {
+private struct MetricTile<ValueContent: View>: View {
     let title: String
-    let value: String
     let subtitle: String
     let isPositiveDelta: Bool
     let showDeltaArrow: Bool
     let systemImage: String
     let iconBg: Color
     let iconTint: Color
+    @ViewBuilder let valueContent: () -> ValueContent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -473,7 +476,7 @@ private struct MetricTile: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(value)
+                valueContent()
                     .font(.title2.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(.primary)

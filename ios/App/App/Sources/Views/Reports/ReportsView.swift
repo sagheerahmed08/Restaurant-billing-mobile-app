@@ -85,15 +85,20 @@ struct ReportsView: View {
                     ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
                     : Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
                 LazyVGrid(columns: cols, spacing: 12) {
-                    summaryCard(title: "Total Collected", value: Formatters.formatMoney(grossNet.totalCollected, currency: currency), subtitle: "\(paidOrders.count) paid orders", icon: "indianrupeesign", tone: accentColor)
-                    summaryCard(title: "Net Sales", value: Formatters.formatMoney(grossNet.netSales, currency: currency), subtitle: "Excl. tax & discounts", icon: "chart.line.uptrend.xyaxis", tone: .green)
+                    summaryCard(title: "Total Collected", subtitle: "\(paidOrders.count) paid orders", icon: "indianrupeesign", tone: accentColor) {
+                        CountingMoneyText(target: grossNet.totalCollected, currency: currency, appearDuration: 0.60)
+                    }
+                    summaryCard(title: "Net Sales", subtitle: "Excl. tax & discounts", icon: "chart.line.uptrend.xyaxis", tone: .green) {
+                        CountingMoneyText(target: grossNet.netSales, currency: currency, appearDuration: 0.60)
+                    }
                     summaryCard(
                         title: "Avg Order Value",
-                        value: Formatters.formatMoney(paidOrders.isEmpty ? 0 : grossNet.totalCollected / Double(paidOrders.count), currency: currency),
                         subtitle: "\(newCustomersCount) new customers",
                         icon: "bag",
                         tone: .purple
-                    )
+                    ) {
+                        CountingMoneyText(target: paidOrders.isEmpty ? 0 : grossNet.totalCollected / Double(paidOrders.count), currency: currency, appearDuration: 0.60)
+                    }
                     summaryCard(
                         title: "Most Selling Item",
                         value: rankedItems.byQty.first?.displayName ?? "—",
@@ -171,6 +176,12 @@ struct ReportsView: View {
     }
 
     private func summaryCard(title: String, value: String, subtitle: String, icon: String, tone: Color) -> some View {
+        summaryCard(title: title, subtitle: subtitle, icon: icon, tone: tone) {
+            Text(value).monospacedDigit()
+        }
+    }
+
+    private func summaryCard<ValueView: View>(title: String, subtitle: String, icon: String, tone: Color, @ViewBuilder valueView: () -> ValueView) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title)
@@ -187,7 +198,7 @@ struct ReportsView: View {
                             .foregroundStyle(tone)
                     )
             }
-            Text(value)
+            valueView()
                 .font(.title3.bold())
                 .monospacedDigit()
                 .foregroundStyle(.primary)
