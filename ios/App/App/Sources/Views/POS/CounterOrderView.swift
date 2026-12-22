@@ -101,6 +101,7 @@ struct CounterOrderView: View {
         }
         .navigationTitle(step == 1 ? (queuedOrderId == nil ? "New \(orderType.displayName)" : "Edit \(orderType.displayName)") : (step == 2 ? "Payment" : "Bill Settled"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .sheet(item: $variantPickerItem) { item in
             VariantSelectionSheet(item: item, currency: currency) { variant in
                 addToCart(item: item, variant: variant)
