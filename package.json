@@ -10,15 +10,17 @@
     "preview": "vite preview",
     "build:mobile": "vite build --mode capacitor",
     "sync:android": "vite build --mode capacitor && cap sync android",
+    "sync:ios": "vite build --mode capacitor && cap sync ios",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src --ext .js,.jsx"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.1",
+    "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.1",
-    "@capacitor/core": "^8.5.1",
+    "@capacitor/core": "^8.7.1",
     "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.7.1",
     "@capacitor/network": "^8.0.1",
     "@capacitor/preferences": "^8.0.1",
     "@radix-ui/react-alert-dialog": "^1.0.5",
@@ -46,7 +48,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^8.5.1",
+    "@capacitor/cli": "^8.7.1",
     "@types/node": "^20.8.3",
     "@types/react": "^18.2.15",
     "@types/react-dom": "^18.2.7",

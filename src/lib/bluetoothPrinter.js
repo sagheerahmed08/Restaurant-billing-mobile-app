@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { uint8ToBase64 } from '@/lib/escpos';
 
-const NativeBluetoothPrinter = Capacitor.isNativePlatform()
+const NativeBluetoothPrinter = Capacitor.getPlatform() === 'android'
   ? registerPlugin('BluetoothPrinter')
   : null;
 
@@ -37,7 +37,7 @@ const findWebWritableCharacteristic = async (server) => {
 };
 
 export const isBluetoothPrintingSupported = () =>
-  Capacitor.isNativePlatform() || isWebBluetoothSupported();
+  Capacitor.getPlatform() === 'android' || isWebBluetoothSupported();
 
 export const getBluetoothStatus = async () => {
   if (NativeBluetoothPrinter) {
@@ -59,7 +59,7 @@ export const scanBluetoothPrinters = async () => {
   }
 
   if (!isWebBluetoothSupported()) {
-    throw new Error('Direct Bluetooth printing is only supported in the Android app or Chrome/Edge (BLE printers).');
+    throw new Error('Direct Bluetooth printing is supported in the Android app or Chrome/Edge (BLE printers). On iPhone/iPad, use System Print.');
   }
 
   const device = await navigator.bluetooth.requestDevice({

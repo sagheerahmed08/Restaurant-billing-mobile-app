@@ -5,11 +5,13 @@ dist
 .env.*.local
 *.apk
 *.aab
+*.ipa
 android/local.properties
 android/.gradle
 android/build
 android/app/build
 android/app/src/main/assets/public
+ios/App/App/public
 .DS_Store
 .cache
 .vscode

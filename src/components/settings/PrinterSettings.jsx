@@ -288,7 +288,7 @@ const PrinterSettings = () => {
 
             {!btSupported && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                Direct Bluetooth scanning requires the Android app (or Chrome/Edge with a BLE thermal printer).
+                Direct Bluetooth scanning requires the Android app (or Chrome/Edge with a BLE thermal printer). On iPhone/iPad, use System Print above for AirPrint.
               </p>
             )}
 
