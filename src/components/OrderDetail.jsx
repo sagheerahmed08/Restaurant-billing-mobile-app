@@ -159,7 +159,7 @@ const OrderDetail = () => {
   const isCancelled = order.status === 'cancelled';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto w-full flex flex-col gap-4 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[32rem]">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto w-full flex flex-col gap-4 lg:h-[calc(100dvh-env(safe-area-inset-top)-7.5rem)] lg:min-h-[30rem]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <BackButton fallback="/orders" label="Back" />

@@ -264,7 +264,7 @@ const PrinterSettings = () => {
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Pair your 58 mm or 80 mm Bluetooth printer in Android settings (or power on a nearby printer), then tap Detect Printers.
+                Pair your 58 mm or 80 mm Bluetooth printer (Classic SPP / BLE on Android, or BLE on iPhone/iPad), then tap Detect Printers.
               </p>
             )}
 
@@ -288,7 +288,7 @@ const PrinterSettings = () => {
 
             {!btSupported && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                Direct Bluetooth scanning requires the Android app (or Chrome/Edge with a BLE thermal printer). On iPhone/iPad, use System Print above for AirPrint.
+                Direct Bluetooth scanning requires the digidine mobile app (or Chrome/Edge with a BLE thermal printer). Safari iOS users can use System Print above for AirPrint.
               </p>
             )}
 

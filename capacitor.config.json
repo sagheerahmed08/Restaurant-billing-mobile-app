@@ -6,6 +6,11 @@
     "allowMixedContent": false,
     "loggingBehavior": "none"
   },
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  },
   "server": {
     "androidScheme": "https"
   }

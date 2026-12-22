@@ -21,20 +21,21 @@ describe('bluetoothPrinter platform guards', () => {
     vi.resetModules();
   });
 
-  it('enables native Bluetooth printer on Android', async () => {
-    mockPlatform = 'android';
-    const { isBluetoothPrintingSupported, getBluetoothStatus } = await import('./bluetoothPrinter');
-    expect(isBluetoothPrintingSupported()).toBe(true);
-    const status = await getBluetoothStatus();
-    expect(status.supported).toBe(true);
+  it('enables native Bluetooth printer on Android and iOS', async () => {
+    for (const platform of ['android', 'ios']) {
+      mockPlatform = platform;
+      vi.resetModules();
+      const { isBluetoothPrintingSupported, getBluetoothStatus } = await import('./bluetoothPrinter');
+      expect(isBluetoothPrintingSupported()).toBe(true);
+      const status = await getBluetoothStatus();
+      expect(status.supported).toBe(true);
+    }
   });
 
-  it('disables Android-only Bluetooth printer plugin on iOS and guides user to System Print', async () => {
-    mockPlatform = 'ios';
-    const { isBluetoothPrintingSupported, getBluetoothStatus, scanBluetoothPrinters } = await import('./bluetoothPrinter');
+  it('falls back to Web Bluetooth guidance on unsupported web browsers', async () => {
+    mockPlatform = 'web';
+    const { isBluetoothPrintingSupported, scanBluetoothPrinters } = await import('./bluetoothPrinter');
     expect(isBluetoothPrintingSupported()).toBe(false);
-    const status = await getBluetoothStatus();
-    expect(status.supported).toBe(false);
-    await expect(scanBluetoothPrinters()).rejects.toThrow(/System Print/i);
+    await expect(scanBluetoothPrinters()).rejects.toThrow(/digidine mobile app/i);
   });
 });

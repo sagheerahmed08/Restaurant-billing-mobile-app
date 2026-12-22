@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
 import { useToast } from '@/components/ui/use-toast';
@@ -8,16 +8,43 @@ import { buildEscPosReceipt } from '@/lib/escpos';
 import { printBluetoothBytes } from '@/lib/bluetoothPrinter';
 import { getReceiptPageStyle } from '@/lib/receiptCss';
 
+const NativeIosPrint = Capacitor.getPlatform() === 'ios'
+  ? registerPlugin('IosPrint')
+  : null;
+
+const buildPrintableHtml = (ref, paperSize) => {
+  const css = getReceiptPageStyle(paperSize);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${ref.current.outerHTML}</body></html>`;
+};
+
 const printNativeHtml = (ref, paperSize, onAfterPrint) => {
   if (!ref?.current) return;
 
   // Inline self-contained POS stylesheet rather than relying on external <link> URLs,
   // because Android PrintManager's standalone WebView cannot fetch Capacitor virtual assets.
-  const css = getReceiptPageStyle(paperSize);
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${ref.current.outerHTML}</body></html>`;
+  const html = buildPrintableHtml(ref, paperSize);
 
   window.AndroidPrintBridge.printHtml(html, window.location.origin + '/', paperSize || '80mm');
   onAfterPrint?.();
+};
+
+const printIosHtml = async (ref, paperSize, onAfterPrint, toaster) => {
+  if (!ref?.current || !NativeIosPrint) return;
+  try {
+    const html = buildPrintableHtml(ref, paperSize);
+    await NativeIosPrint.printHtml({
+      html,
+      paperSize: paperSize || '80mm',
+      baseUrl: window.location.origin + '/',
+    });
+    onAfterPrint?.();
+  } catch (err) {
+    toaster?.toast?.({
+      title: 'Print failed',
+      description: err?.message || 'Could not open iOS AirPrint dialog.',
+      variant: 'destructive',
+    });
+  }
 };
 
 /**
@@ -88,6 +115,8 @@ export const useAppPrint = (ref, options = {}) => {
 
     if (Capacitor.isNativePlatform() && window.AndroidPrintBridge) {
       printNativeHtml(targetRef, currentPrinter?.paperSize || '80mm', opts.onAfterPrint);
+    } else if (NativeIosPrint) {
+      await printIosHtml(targetRef, currentPrinter?.paperSize || '80mm', opts.onAfterPrint, toaster);
     } else {
       triggerWeb();
     }

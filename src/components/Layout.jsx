@@ -35,8 +35,8 @@ const Layout = ({ children }) => {
   // No gradient on this wrapper: the layered tints now live on <body>, so it
   // stays transparent and lets them show through the whole app.
   return (
-    <div className="min-h-screen text-foreground md:pl-24">
-      <main className="max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+92px)] md:pb-10 min-h-screen flex flex-col [&>*]:min-w-0 [&>*]:w-full">
+    <div className="min-h-[100dvh] text-foreground md:pl-24">
+      <main className="max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+92px)] md:pb-[calc(env(safe-area-inset-bottom)+2.5rem)] min-h-[100dvh] flex flex-col [&>*]:min-w-0 [&>*]:w-full">
         {children}
         <footer
           aria-label="App watermark"

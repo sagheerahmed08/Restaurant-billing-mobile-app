@@ -261,7 +261,7 @@ const MenuItemPicker = ({ menuItems, onAdd, settings, fill = false }) => {
           {/* Fill mode: as many ~9rem columns as the width allows — two on a
               phone, three or four on a tablet — instead of a fixed count. */}
           <AnimatedList
-            className={fill ? 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start' : 'grid grid-cols-2 sm:grid-cols-3'}
+            className={fill ? 'grid grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] content-start' : 'grid grid-cols-2 sm:grid-cols-3'}
             style={{ gap: ROW_GAP }}
           >
             {filteredItems.map((item) => (

@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { uint8ToBase64 } from '@/lib/escpos';
 
-const NativeBluetoothPrinter = Capacitor.getPlatform() === 'android'
+const NativeBluetoothPrinter = Capacitor.isNativePlatform()
   ? registerPlugin('BluetoothPrinter')
   : null;
 
@@ -37,7 +37,7 @@ const findWebWritableCharacteristic = async (server) => {
 };
 
 export const isBluetoothPrintingSupported = () =>
-  Capacitor.getPlatform() === 'android' || isWebBluetoothSupported();
+  Capacitor.isNativePlatform() || isWebBluetoothSupported();
 
 export const getBluetoothStatus = async () => {
   if (NativeBluetoothPrinter) {
@@ -59,7 +59,7 @@ export const scanBluetoothPrinters = async () => {
   }
 
   if (!isWebBluetoothSupported()) {
-    throw new Error('Direct Bluetooth printing is supported in the Android app or Chrome/Edge (BLE printers). On iPhone/iPad, use System Print.');
+    throw new Error('Direct Bluetooth printing requires the digidine mobile app (Android or iOS BLE) or Chrome/Edge with a BLE printer.');
   }
 
   const device = await navigator.bluetooth.requestDevice({

@@ -104,19 +104,39 @@
   * {
     @apply border-border;
   }
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    /* Two very faint tints fixed behind the app. They give the translucent
-       surfaces something to refract instead of flat white, which is what makes
-       the glass read as glass. Deliberately weak - this is a POS, not a
-       showcase, and the background must never compete with the data. */
+    position: relative;
+  }
+  /* Fixed ambient tints in a dedicated GPU layer instead of background-attachment: fixed,
+     which causes scroll jitter and paint stalls in iOS WKWebView. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image:
       radial-gradient(60rem 40rem at 12% -8%, hsl(221 83% 53% / 0.07), transparent 60%),
       radial-gradient(50rem 36rem at 108% 8%, hsl(268 70% 58% / 0.06), transparent 60%);
-    background-attachment: fixed;
   }
-  .dark body {
+  .dark body::before {
     background-image:
       radial-gradient(56rem 36rem at 12% -10%, hsl(var(--primary) / 0.12), transparent 62%),
       radial-gradient(48rem 34rem at 106% 8%, hsl(265 75% 58% / 0.08), transparent 60%);
@@ -205,6 +225,7 @@
     display: flex;
     gap: 0.5rem;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     -ms-overflow-style: none;
     margin-inline: -1rem;
@@ -287,9 +308,11 @@
     pointer-events: none;
     transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
   }
-  .btn-luminous:hover:not(:disabled)::after {
-    opacity: 1;
-    transform: translateX(360%) skewX(-22deg);
+  @media (hover: hover) {
+    .btn-luminous:hover:not(:disabled)::after {
+      opacity: 1;
+      transform: translateX(360%) skewX(-22deg);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn-luminous::after {
@@ -366,6 +389,9 @@
   background: hsl(var(--primary));
 }
 
+.custom-scrollbar {
+  -webkit-overflow-scrolling: touch;
+}
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -437,15 +463,21 @@
 
 /* A screen exactly one viewport tall inside <Layout>: viewport minus the
    layout's own top padding, watermark footer and bottom padding (which holds
-   the phone's bottom nav). Inner panes scroll instead of the page. */
+   the phone's bottom nav). Inner panes scroll instead of the page.
+   On short/landscape phones, fall back to natural document flow so controls
+   never clip behind the bottom bar. */
 .fit-screen {
-  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 164px);
-  min-height: 26rem;
+  min-height: 22rem;
+}
+@media (min-height: 620px) {
+  .fit-screen {
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 148px);
+  }
 }
 @media (min-width: 768px) {
   .fit-screen {
-    height: calc(100dvh - env(safe-area-inset-top) - 112px);
-    min-height: 30rem;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 104px);
+    min-height: 28rem;
   }
 }
 
