@@ -34,42 +34,47 @@ struct OrderDetailView: View {
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let order {
-                ScrollView {
-                    VStack(spacing: 14) {
-                        if sizeClass == .regular {
-                            HStack(alignment: .top, spacing: 16) {
-                                VStack(spacing: 14) {
-                                    summaryCard(order)
-                                    customerCard(order)
-                                    totalsCard(order)
-                                }
-                                .frame(maxWidth: .infinity)
-
-                                VStack(spacing: 14) {
-                                    itemsCard(order, twoColumns: true)
-                                    if authStore.can(.invoiceDelete) && authStore.isOwner {
-                                        deleteCard(order)
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            if sizeClass == .regular {
+                                HStack(alignment: .top, spacing: 16) {
+                                    VStack(spacing: 14) {
+                                        summaryCard(order)
+                                        customerCard(order)
+                                        totalsCard(order)
                                     }
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                        } else {
-                            summaryCard(order)
-                            customerCard(order)
-                            itemsCard(order, twoColumns: false)
-                            totalsCard(order)
-                            if authStore.can(.invoiceDelete) && authStore.isOwner {
-                                deleteCard(order)
-                            }
-                        }
+                                    .frame(maxWidth: .infinity)
 
-                        PoweredByWatermark()
-                            .padding(.bottom, AppSpacing.sm)
+                                    VStack(spacing: 14) {
+                                        itemsCard(order, twoColumns: true)
+                                        if authStore.can(.invoiceDelete) && authStore.isOwner {
+                                            deleteCard(order)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                            } else {
+                                summaryCard(order)
+                                customerCard(order)
+                                itemsCard(order, twoColumns: false)
+                                totalsCard(order)
+                                if authStore.can(.invoiceDelete) && authStore.isOwner {
+                                    deleteCard(order)
+                                }
+                            }
+
+                            Spacer(minLength: 0)
+
+                            PoweredByWatermark()
+                                .padding(.bottom, AppSpacing.sm)
+                        }
+                        .padding(.horizontal, AppSpacing.md)
+                        .padding(.top, 8)
+                        .frame(minHeight: geo.size.height)
                     }
-                    .padding(.horizontal, AppSpacing.md)
-                    .padding(.top, 8)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             } else {
                 ContentUnavailableView(
                     "Invoice Not Found",

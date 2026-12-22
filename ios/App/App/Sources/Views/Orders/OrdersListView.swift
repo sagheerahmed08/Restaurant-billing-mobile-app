@@ -24,6 +24,7 @@ enum OrderDatePreset: String, CaseIterable, Identifiable {
 
 struct OrdersListView: View {
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var orders: [Order] = []
@@ -70,7 +71,10 @@ struct OrdersListView: View {
                         .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
                         .padding(.horizontal, AppSpacing.md)
                 } else {
-                    LazyVStack(spacing: 10) {
+                    let cols = sizeClass == .regular
+                        ? [GridItem(.adaptive(minimum: 360, maximum: 560), spacing: 12)]
+                        : [GridItem(.flexible(), spacing: 10)]
+                    LazyVGrid(columns: cols, spacing: 10) {
                         ForEach(orders) { order in
                             if let inv = order.invoiceNumber {
                                 NavigationLink {
@@ -85,28 +89,29 @@ struct OrdersListView: View {
                                     .cardSurface(padding: 14, cornerRadius: 18)
                             }
                         }
-
-                        if orders.count < totalCount {
-                            Button {
-                                Task { await loadOrders(page: currentPage + 1, append: true) }
-                            } label: {
-                                HStack {
-                                    Spacer()
-                                    if isLoading {
-                                        ProgressView()
-                                    } else {
-                                        Text("Load More (\(orders.count) / \(totalCount))")
-                                            .font(.subheadline.weight(.semibold))
-                                    }
-                                    Spacer()
-                                }
-                                .frame(minHeight: 46)
-                                .cardSurface(padding: 10, cornerRadius: 14)
-                            }
-                            .buttonStyle(.plain)
-                        }
                     }
                     .padding(.horizontal, AppSpacing.md)
+
+                    if orders.count < totalCount {
+                        Button {
+                            Task { await loadOrders(page: currentPage + 1, append: true) }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if isLoading {
+                                    ProgressView()
+                                } else {
+                                    Text("Load More (\(orders.count) / \(totalCount))")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                Spacer()
+                            }
+                            .frame(minHeight: 46)
+                            .cardSurface(padding: 10, cornerRadius: 14)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, AppSpacing.md)
+                    }
                 }
 
                 PoweredByWatermark()

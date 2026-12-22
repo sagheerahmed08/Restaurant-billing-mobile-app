@@ -51,58 +51,63 @@ struct PaymentWorkspaceView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                // Header
-                HStack(spacing: 10) {
-                    Button(action: onBack) {
-                        Image(systemName: "arrow.left")
-                            .font(.body.weight(.semibold))
-                            .frame(width: 40, height: 40)
-                            .background(DigiPalette.card(colorScheme))
-                            .clipShape(Circle())
-                            .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1).allowsHitTesting(false))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Back to order")
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(orderType.displayName) Payment")
-                            .font(.title2.bold())
-                        Text("\(cart.reduce(0) { $0 + $1.quantity }) items · \(Formatters.formatMoney(totals.totalAmount, currency: currency))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 14) {
-                            customerDiscountCard
-                            billCard
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Header
+                    HStack(spacing: 10) {
+                        Button(action: onBack) {
+                            Image(systemName: "arrow.left")
+                                .font(.body.weight(.semibold))
+                                .frame(width: 40, height: 40)
+                                .background(DigiPalette.card(colorScheme))
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1).allowsHitTesting(false))
                         }
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Back to order")
 
-                        VStack(spacing: 14) {
-                            paymentPanelCard
-                            actionButtons
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(orderType.displayName) Payment")
+                                .font(.title2.bold())
+                            Text("\(cart.reduce(0) { $0 + $1.quantity }) items · \(Formatters.formatMoney(totals.totalAmount, currency: currency))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .frame(width: 380)
                     }
-                } else {
-                    customerDiscountCard
-                    billCard
-                    paymentPanelCard
-                    actionButtons
-                }
 
-                PoweredByWatermark()
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 14) {
+                                customerDiscountCard
+                                billCard
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            VStack(spacing: 14) {
+                                paymentPanelCard
+                                actionButtons
+                            }
+                            .frame(width: min(460, max(360, geo.size.width * 0.40)))
+                        }
+                    } else {
+                        customerDiscountCard
+                        billCard
+                        paymentPanelCard
+                        actionButtons
+                    }
+
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 8)
+                .padding(.bottom, AppSpacing.md)
+                .frame(minHeight: geo.size.height)
             }
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.top, 8)
-            .padding(.bottom, AppSpacing.md)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .digiScreenBackground(accent: accentColor)
         .onAppear {
             if !enabledMethods.contains(selectedMethod), let first = enabledMethods.first {

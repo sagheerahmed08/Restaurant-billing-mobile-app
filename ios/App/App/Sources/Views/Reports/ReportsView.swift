@@ -117,6 +117,24 @@ struct ReportsView: View {
                     )
                     .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
                     .padding(.horizontal, AppSpacing.md)
+                } else if sizeClass == .regular {
+                    HStack(alignment: .top, spacing: 14) {
+                        salesTrendCard.frame(maxWidth: .infinity)
+                        peakTimingCard.frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, AppSpacing.md)
+
+                    HStack(alignment: .top, spacing: 14) {
+                        grossNetCard.frame(maxWidth: .infinity)
+                        channelRatioCard.frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, AppSpacing.md)
+
+                    HStack(alignment: .top, spacing: 14) {
+                        paymentCollectionsCard.frame(maxWidth: .infinity)
+                        topItemsCard.frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, AppSpacing.md)
                 } else {
                     salesTrendCard.padding(.horizontal, AppSpacing.md)
                     peakTimingCard.padding(.horizontal, AppSpacing.md)

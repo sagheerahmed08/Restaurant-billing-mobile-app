@@ -20,36 +20,52 @@ struct SettledBillView: View {
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: AppSpacing.md) {
-                if sizeClass == .regular {
-                    HStack(alignment: .top, spacing: 16) {
+        GeometryReader { geo in
+            let isRegularLandscape = sizeClass == .regular && geo.size.width > geo.size.height
+            ScrollView {
+                VStack(spacing: AppSpacing.md) {
+                    if sizeClass == .regular {
+                        Group {
+                            if isRegularLandscape {
+                                HStack(alignment: .top, spacing: 16) {
+                                    celebratoryBanner
+                                        .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
+                                    ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                }
+                            } else {
+                                VStack(spacing: AppSpacing.md) {
+                                    celebratoryBanner
+                                        .frame(maxWidth: .infinity, minHeight: 280)
+                                    ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                }
+                            }
+                        }
+                        .frame(maxHeight: .infinity)
+                    } else {
                         celebratoryBanner
-                            .frame(maxWidth: .infinity, minHeight: 280)
                         ReceiptPreviewCard(order: order, shop: settingsStore.settings)
-                            .frame(maxWidth: .infinity)
                     }
-                } else {
-                    celebratoryBanner
-                    ReceiptPreviewCard(order: order, shop: settingsStore.settings)
+
+                    if let feedbackMessage {
+                        Text(feedbackMessage)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+
+                    actionBar
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
-
-                if let feedbackMessage {
-                    Text(feedbackMessage)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-
-                actionBar
-
-                PoweredByWatermark()
-                    .padding(.bottom, AppSpacing.sm)
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 8)
+                .frame(minHeight: geo.size.height)
             }
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.top, 8)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
         .digiScreenBackground(accent: accentColor)
         .task {
             if settingsStore.printerSettings.autoPrint && !didAutoPrint {
@@ -211,6 +227,7 @@ struct SettledBillView: View {
 struct ReceiptPreviewCard: View {
     let order: Order
     let shop: ShopSettings
+    var fillAvailableHeight: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -218,63 +235,17 @@ struct ReceiptPreviewCard: View {
             Label("Invoice preview", systemImage: "doc.text")
                 .font(.subheadline.weight(.bold))
 
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(spacing: 2) {
-                    Text(shop.shopName)
-                        .font(.headline.bold())
-                    Text(shop.address)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let gst = shop.gstNo.nilIfEmpty {
-                        Text("GST: \(gst)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+            Group {
+                if fillAvailableHeight {
+                    ScrollView {
+                        receiptPaperContent
                     }
+                    .scrollIndicators(.hidden)
+                } else {
+                    receiptPaperContent
                 }
-                .frame(maxWidth: .infinity)
-
-                Divider()
-
-                Group {
-                    LabeledContent("Bill No", value: order.invoiceNumber ?? "-")
-                    LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
-                    LabeledContent("Order", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
-                    LabeledContent("Guest", value: order.displayGuestName)
-                }
-                .font(.caption.monospaced())
-
-                Divider()
-
-                ForEach(order.orderItems ?? []) { item in
-                    HStack {
-                        Text("\(item.displayTitle) × \(item.quantity)")
-                            .font(.caption.monospaced())
-                        Spacer()
-                        Text(Formatters.formatMoney(item.totalPrice, currency: shop.currency))
-                            .font(.caption.monospaced().bold())
-                    }
-                }
-
-                Divider()
-
-                Group {
-                    LabeledContent("Subtotal", value: Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: shop.currency))
-                    if let disc = order.discountAmount, disc > 0 {
-                        LabeledContent("Discount", value: "-\(Formatters.formatMoney(disc, currency: shop.currency))")
-                    }
-                    LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: shop.currency))
-                    LabeledContent("GRAND TOTAL", value: Formatters.formatMoney(order.totalAmount, currency: shop.currency))
-                        .font(.subheadline.monospaced().bold())
-                }
-                .font(.caption.monospaced())
-
-                Text("Powered by Digitize")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
             }
-            .padding(AppSpacing.md)
+            .frame(maxWidth: .infinity, maxHeight: fillAvailableHeight ? .infinity : nil, alignment: .top)
             .background(Color.white)
             .foregroundStyle(Color.black)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -283,6 +254,67 @@ struct ReceiptPreviewCard: View {
                     .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
             )
         }
+        .frame(maxHeight: fillAvailableHeight ? .infinity : nil, alignment: .top)
         .cardSurface(padding: 14, cornerRadius: 20)
+    }
+
+    private var receiptPaperContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 2) {
+                Text(shop.shopName)
+                    .font(.headline.bold())
+                Text(shop.address)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let gst = shop.gstNo.nilIfEmpty {
+                    Text("GST: \(gst)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Divider()
+
+            Group {
+                LabeledContent("Bill No", value: order.invoiceNumber ?? "-")
+                LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
+                LabeledContent("Order", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
+                LabeledContent("Guest", value: order.displayGuestName)
+            }
+            .font(.caption.monospaced())
+
+            Divider()
+
+            ForEach(order.orderItems ?? []) { item in
+                HStack {
+                    Text("\(item.displayTitle) × \(item.quantity)")
+                        .font(.caption.monospaced())
+                    Spacer()
+                    Text(Formatters.formatMoney(item.totalPrice, currency: shop.currency))
+                        .font(.caption.monospaced().bold())
+                }
+            }
+
+            Divider()
+
+            Group {
+                LabeledContent("Subtotal", value: Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: shop.currency))
+                if let disc = order.discountAmount, disc > 0 {
+                    LabeledContent("Discount", value: "-\(Formatters.formatMoney(disc, currency: shop.currency))")
+                }
+                LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: shop.currency))
+                LabeledContent("GRAND TOTAL", value: Formatters.formatMoney(order.totalAmount, currency: shop.currency))
+                    .font(.subheadline.monospaced().bold())
+            }
+            .font(.caption.monospaced())
+
+            Text("Powered by Digitize")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+        }
+        .padding(AppSpacing.md)
     }
 }

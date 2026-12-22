@@ -35,8 +35,10 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack(path: $navPath) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+            GeometryReader { geo in
+                let isRegularLandscape = sizeClass == .regular && geo.size.width > geo.size.height
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
                     // Header matching DashboardHeader.jsx
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -176,11 +178,22 @@ struct DashboardView: View {
                         }
                         .padding(.horizontal, AppSpacing.md)
 
-                        revenueChartCard
+                        if isRegularLandscape {
+                            HStack(alignment: .top, spacing: 14) {
+                                revenueChartCard(expandChart: true)
+                                    .frame(maxWidth: .infinity)
+                                recentTransactionsCard(fillHeight: true)
+                                    .frame(width: min(480, max(340, geo.size.width * 0.42)))
+                            }
+                            .frame(minHeight: 280, maxHeight: .infinity)
                             .padding(.horizontal, AppSpacing.md)
+                        } else {
+                            revenueChartCard(expandChart: false)
+                                .padding(.horizontal, AppSpacing.md)
 
-                        recentTransactionsCard
-                            .padding(.horizontal, AppSpacing.md)
+                            recentTransactionsCard(fillHeight: sizeClass == .regular)
+                                .padding(.horizontal, AppSpacing.md)
+                        }
                     }
 
                     quickActionsSection
@@ -190,8 +203,10 @@ struct DashboardView: View {
                         .padding(.bottom, AppSpacing.sm)
                 }
                 .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            }
             .digiScreenBackground(accent: accentColor)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
@@ -225,7 +240,7 @@ struct DashboardView: View {
         return String(format: "%.1f%% vs yesterday", abs(delta))
     }
 
-    private var revenueChartCard: some View {
+    private func revenueChartCard(expandChart: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Revenue Overview")
@@ -299,8 +314,9 @@ struct DashboardView: View {
                 }
             }
             .chartXSelection(value: $selectedHour)
-            .frame(height: 124)
+            .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 210 : 124), maxHeight: expandChart ? .infinity : nil)
         }
+        .frame(maxHeight: expandChart ? .infinity : nil, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
     }
 
@@ -367,7 +383,7 @@ struct DashboardView: View {
         }
     }
 
-    private var recentTransactionsCard: some View {
+    private func recentTransactionsCard(fillHeight: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Recent Transactions")
@@ -381,13 +397,18 @@ struct DashboardView: View {
                 .frame(minHeight: 36)
             }
 
-            let recent = Array(posStore.todayPaidOrders.prefix(5))
+            let recent = Array(posStore.todayPaidOrders.prefix(sizeClass == .regular ? 7 : 5))
             if recent.isEmpty {
-                Text("No orders settled yet today.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
+                VStack {
+                    Spacer(minLength: 0)
+                    Text("No orders settled yet today.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxHeight: fillHeight ? .infinity : nil)
             } else {
                 VStack(spacing: 0) {
                     ForEach(recent) { order in
@@ -443,6 +464,7 @@ struct DashboardView: View {
                 }
             }
         }
+        .frame(maxHeight: fillHeight ? .infinity : nil, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
     }
 }

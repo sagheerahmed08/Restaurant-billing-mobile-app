@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsHomeView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showSupportSheet = false
@@ -35,131 +36,18 @@ struct SettingsHomeView: View {
                         .padding(.horizontal, AppSpacing.md)
                     }
 
-                    // Manage Card
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("MANAGE")
-                            .font(.caption.weight(.bold))
-                            .tracking(0.8)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-
-                        VStack(spacing: 0) {
-                            settingsLinkRow(
-                                icon: "list.clipboard",
-                                title: "Orders & Invoices",
-                                subtitle: "Every order, searchable and filterable"
-                            ) {
-                                OrdersListView()
-                            }
-
-                            if authStore.can(.customersManage) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "person",
-                                    title: "Customers",
-                                    subtitle: "Contacts, spend and order history"
-                                ) {
-                                    CustomersListView()
-                                }
-                            }
-
-                            if authStore.can(.reportsView) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "chart.bar.xaxis",
-                                    title: "Reports",
-                                    subtitle: "Sales, payments and top items"
-                                ) {
-                                    ReportsView()
-                                }
-                            }
-
-                            if authStore.can(.auditView) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "shield.checkered",
-                                    title: "Audit Logs",
-                                    subtitle: "Sign-ins, PIN locks, and invoice edits"
-                                ) {
-                                    AuditLogsView()
-                                }
-                            }
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 16) {
+                            manageSection.frame(maxWidth: .infinity)
+                            configureSection.frame(maxWidth: .infinity)
                         }
-                        .cardSurface(padding: 0, cornerRadius: 20)
+                        .padding(.horizontal, AppSpacing.md)
+                    } else {
+                        manageSection
+                            .padding(.horizontal, AppSpacing.md)
+                        configureSection
+                            .padding(.horizontal, AppSpacing.md)
                     }
-                    .padding(.horizontal, AppSpacing.md)
-
-                    // Configure Card
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("CONFIGURE")
-                            .font(.caption.weight(.bold))
-                            .tracking(0.8)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-
-                        VStack(spacing: 0) {
-                            settingsLinkRow(
-                                icon: "key",
-                                title: "My Account",
-                                subtitle: "Sign-in account and shared-device POS PIN"
-                            ) {
-                                AccountSettingsView()
-                            }
-
-                            if authStore.can(.settingsShop) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "storefront",
-                                    title: "Restaurant Details",
-                                    subtitle: "Name, address, tax and invoice fields"
-                                ) {
-                                    RestaurantSettingsView()
-                                }
-
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "creditcard",
-                                    title: "Payment Methods",
-                                    subtitle: "Choose what appears at settlement"
-                                ) {
-                                    PaymentMethodSettingsView()
-                                }
-                            }
-
-                            Divider()
-                            settingsLinkRow(
-                                icon: "slider.horizontal.3",
-                                title: "App Preferences",
-                                subtitle: "Dark mode and theme colour"
-                            ) {
-                                AppearanceSettingsView()
-                            }
-
-                            if authStore.can(.staffView) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "person.2",
-                                    title: "Users & Staff",
-                                    subtitle: "Roles and access for your team"
-                                ) {
-                                    StaffSettingsView()
-                                }
-                            }
-
-                            if authStore.can(.settingsShop) {
-                                Divider()
-                                settingsLinkRow(
-                                    icon: "printer",
-                                    title: "Printer Settings",
-                                    subtitle: "Paper size, copies and test print"
-                                ) {
-                                    PrinterSettingsView()
-                                }
-                            }
-                        }
-                        .cardSurface(padding: 0, cornerRadius: 20)
-                    }
-                    .padding(.horizontal, AppSpacing.md)
 
                     // Support & Sign Out
                     VStack(spacing: 0) {
@@ -237,6 +125,132 @@ struct SettingsHomeView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
+        }
+    }
+
+    private var manageSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("MANAGE")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                settingsLinkRow(
+                    icon: "list.clipboard",
+                    title: "Orders & Invoices",
+                    subtitle: "Every order, searchable and filterable"
+                ) {
+                    OrdersListView()
+                }
+
+                if authStore.can(.customersManage) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "person",
+                        title: "Customers",
+                        subtitle: "Contacts, spend and order history"
+                    ) {
+                        CustomersListView()
+                    }
+                }
+
+                if authStore.can(.reportsView) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "chart.bar.xaxis",
+                        title: "Reports",
+                        subtitle: "Sales, payments and top items"
+                    ) {
+                        ReportsView()
+                    }
+                }
+
+                if authStore.can(.auditView) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "shield.checkered",
+                        title: "Audit Logs",
+                        subtitle: "Sign-ins, PIN locks, and invoice edits"
+                    ) {
+                        AuditLogsView()
+                    }
+                }
+            }
+            .cardSurface(padding: 0, cornerRadius: 20)
+        }
+    }
+
+    private var configureSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CONFIGURE")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                settingsLinkRow(
+                    icon: "key",
+                    title: "My Account",
+                    subtitle: "Sign-in account and shared-device POS PIN"
+                ) {
+                    AccountSettingsView()
+                }
+
+                if authStore.can(.settingsShop) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "storefront",
+                        title: "Restaurant Details",
+                        subtitle: "Name, address, tax and invoice fields"
+                    ) {
+                        RestaurantSettingsView()
+                    }
+
+                    Divider()
+                    settingsLinkRow(
+                        icon: "creditcard",
+                        title: "Payment Methods",
+                        subtitle: "Choose what appears at settlement"
+                    ) {
+                        PaymentMethodSettingsView()
+                    }
+                }
+
+                Divider()
+                settingsLinkRow(
+                    icon: "slider.horizontal.3",
+                    title: "App Preferences",
+                    subtitle: "Dark mode and theme colour"
+                ) {
+                    AppearanceSettingsView()
+                }
+
+                if authStore.can(.staffView) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "person.2",
+                        title: "Users & Staff",
+                        subtitle: "Roles and access for your team"
+                    ) {
+                        StaffSettingsView()
+                    }
+                }
+
+                if authStore.can(.settingsShop) {
+                    Divider()
+                    settingsLinkRow(
+                        icon: "printer",
+                        title: "Printer Settings",
+                        subtitle: "Paper size, copies and test print"
+                    ) {
+                        PrinterSettingsView()
+                    }
+                }
+            }
+            .cardSurface(padding: 0, cornerRadius: 20)
         }
     }
 
@@ -384,6 +398,7 @@ struct AccountSettingsView: View {
 struct AppearanceSettingsView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {

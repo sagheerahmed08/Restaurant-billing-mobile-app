@@ -16,6 +16,7 @@ struct OrderChannelRootView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var navPath = NavigationPath()
@@ -178,9 +179,13 @@ struct OrderChannelRootView: View {
                     .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
                     .padding(.horizontal, AppSpacing.md)
                 } else {
-                    LazyVStack(spacing: 12) {
+                    let cols = sizeClass == .regular
+                        ? [GridItem(.adaptive(minimum: 340, maximum: 540), spacing: 12)]
+                        : [GridItem(.flexible(), spacing: 12)]
+                    LazyVGrid(columns: cols, spacing: 12) {
                         ForEach(list) { order in
                             queueCard(order: order, isOpen: selectedTab == .active)
+                                .frame(maxHeight: .infinity, alignment: .top)
                         }
                     }
                     .padding(.horizontal, AppSpacing.md)

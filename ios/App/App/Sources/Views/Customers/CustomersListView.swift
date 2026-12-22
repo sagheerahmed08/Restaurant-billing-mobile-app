@@ -3,6 +3,7 @@ import SwiftUI
 struct CustomersListView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var customers: [CustomerWithOrders] = []
@@ -65,7 +66,10 @@ struct CustomersListView: View {
                     .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
                     .padding(.horizontal, AppSpacing.md)
                 } else {
-                    LazyVStack(spacing: 10) {
+                    let cols = sizeClass == .regular
+                        ? [GridItem(.adaptive(minimum: 340, maximum: 540), spacing: 12)]
+                        : [GridItem(.flexible(), spacing: 10)]
+                    LazyVGrid(columns: cols, spacing: 10) {
                         ForEach(filtered) { customer in
                             NavigationLink {
                                 CustomerDetailView(customerId: customer.id)

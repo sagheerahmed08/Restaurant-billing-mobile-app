@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuListView: View {
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
     enum FormSheetMode: Identifiable {
@@ -159,7 +160,10 @@ struct MenuListView: View {
                         .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
                         .padding(.horizontal, AppSpacing.md)
                     } else {
-                        LazyVStack(spacing: 10) {
+                        let cols = sizeClass == .regular
+                            ? [GridItem(.adaptive(minimum: 340, maximum: 520), spacing: 12)]
+                            : [GridItem(.flexible(), spacing: 10)]
+                        LazyVGrid(columns: cols, spacing: 10) {
                             ForEach(filteredItems) { item in
                                 menuCard(item)
                             }
