@@ -14,6 +14,10 @@ struct PaymentWorkspaceView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var discNamespace
+    @Namespace private var pmNamespace
 
     @State private var selectedMethod: PaymentMethod = .cash
     @State private var cashReceivedText = ""
@@ -24,6 +28,7 @@ struct PaymentWorkspaceView: View {
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var taxRate: Double { settingsStore.settings.taxRate }
     private var enabledMethods: [PaymentMethod] { settingsStore.settings.paymentMethods.enabledMethods }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var totals: ComputedOrderTotals {
         Formatters.computeOrderTotals(
@@ -46,72 +51,256 @@ struct PaymentWorkspaceView: View {
     }
 
     var body: some View {
-        Form {
-            // Customer Section
-            Section("Customer (Optional)") {
-                TextField("Guest name", text: $customerName)
-                    .textContentType(.name)
-                TextField("WhatsApp / Phone number", text: $customerPhone)
-                    .keyboardType(.phonePad)
-                    .textContentType(.telephoneNumber)
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // Header
+                HStack(spacing: 10) {
+                    Button(action: onBack) {
+                        Image(systemName: "arrow.left")
+                            .font(.body.weight(.semibold))
+                            .frame(width: 40, height: 40)
+                            .background(DigiPalette.card(colorScheme))
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back to order")
 
-            // Discount & Totals
-            Section("Bill Summary") {
-                DisclosureGroup("Items (\(cart.reduce(0) { $0 + $1.quantity }))", isExpanded: $showItems) {
-                    ForEach(cart) { item in
-                        HStack {
-                            Text("\(item.quantity)x \(item.itemName)\(item.variantName.map { " (\($0))" } ?? "")")
-                                .font(.subheadline)
-                            Spacer()
-                            Text(Formatters.formatMoney(item.totalPrice, currency: currency))
-                                .font(.subheadline.weight(.medium))
-                        }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(orderType.displayName) Payment")
+                            .font(.title2.bold())
+                        Text("\(cart.reduce(0) { $0 + $1.quantity }) items · \(Formatters.formatMoney(totals.totalAmount, currency: currency))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
-                HStack {
-                    Picker("Discount", selection: $discountType) {
-                        Text(currency.symbol).tag(DiscountType.flat)
-                        Text("%").tag(DiscountType.percent)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 110)
+                if sizeClass == .regular {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 14) {
+                            customerDiscountCard
+                            billCard
+                        }
+                        .frame(maxWidth: .infinity)
 
-                    Spacer()
+                        VStack(spacing: 14) {
+                            paymentPanelCard
+                            actionButtons
+                        }
+                        .frame(width: 380)
+                    }
+                } else {
+                    customerDiscountCard
+                    billCard
+                    paymentPanelCard
+                    actionButtons
+                }
+
+                PoweredByWatermark()
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.top, 8)
+            .padding(.bottom, AppSpacing.md)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .digiScreenBackground(accent: accentColor)
+        .onAppear {
+            if !enabledMethods.contains(selectedMethod), let first = enabledMethods.first {
+                selectedMethod = first
+            }
+            if sizeClass == .regular {
+                showItems = true
+            }
+        }
+    }
+
+    private var customerDiscountCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Customer name", systemImage: "person")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField("Walk-in customer", text: $customerName)
+                    .textContentType(.name)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Phone (for WhatsApp bill)", systemImage: "phone")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField("Optional", text: $customerPhone)
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Discount", systemImage: "percent")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    HStack(spacing: 0) {
+                        ForEach([(DiscountType.flat, currency.symbol), (.percent, "%")], id: \.0) { option, title in
+                            let active = discountType == option
+                            Button {
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                    discountType = option
+                                }
+                            } label: {
+                                Text(title)
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(width: 44, height: 42)
+                                    .foregroundStyle(active ? .white : .secondary)
+                                    .background {
+                                        if active {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(accentColor)
+                                                .matchedGeometryEffect(id: "discPill", in: discNamespace)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     TextField("0", text: $discountValueString)
                         .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 90)
+                        .padding(.horizontal, 12)
+                        .frame(height: 44)
+                        .background(DigiPalette.mutedSurface(colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+            }
+        }
+        .cardSurface(padding: 14, cornerRadius: 20)
+    }
 
-                LabeledContent("Subtotal", value: Formatters.formatMoney(totals.subtotal, currency: currency))
-                if totals.discountAmount > 0 {
-                    LabeledContent("Discount", value: "-\(Formatters.formatMoney(totals.discountAmount, currency: currency))")
-                        .foregroundStyle(.orange)
+    private var billCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showItems.toggle()
                 }
-                LabeledContent("Tax (\(Int((taxRate * 100).rounded()))%)", value: Formatters.formatMoney(totals.taxAmount, currency: currency))
-                LabeledContent("Grand Total") {
-                    Text(Formatters.formatMoney(totals.totalAmount, currency: currency))
-                        .font(.title3.bold())
-                        .foregroundStyle(Color.accentColor)
+            } label: {
+                HStack {
+                    Label("Bill Summary (\(cart.reduce(0) { $0 + $1.quantity }) items)", systemImage: "doc.text")
+                        .font(.subheadline.weight(.bold))
+                    Spacer()
+                    Image(systemName: showItems ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showItems {
+                Divider()
+                ForEach(cart) { item in
+                    HStack {
+                        Text("\(item.quantity)× \(item.itemName)\(item.variantName.map { " (\($0))" } ?? "")")
+                            .font(.subheadline)
+                        Spacer()
+                        Text(Formatters.formatMoney(item.totalPrice, currency: currency))
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                    }
                 }
             }
 
-            // Payment Method (if user has settle capability)
-            if authStore.can(.ordersSettle) {
-                Section("Payment Method") {
-                    Picker("Method", selection: $selectedMethod) {
-                        ForEach(enabledMethods) { method in
-                            Label(method.displayName, systemImage: method.iconName).tag(method)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+            Divider()
 
-                    if selectedMethod == .cash {
-                        TextField("Cash tendered (leave blank for exact)", text: $cashReceivedText)
+            Group {
+                HStack {
+                    Text("Subtotal").foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Formatters.formatMoney(totals.subtotal, currency: currency)).monospacedDigit()
+                }
+                if totals.discountAmount > 0 {
+                    HStack {
+                        Text("Discount").foregroundStyle(.orange)
+                        Spacer()
+                        Text("-\(Formatters.formatMoney(totals.discountAmount, currency: currency))")
+                            .foregroundStyle(.orange)
+                            .monospacedDigit()
+                    }
+                }
+                HStack {
+                    Text("Tax (\(Int((taxRate * 100).rounded()))%)").foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Formatters.formatMoney(totals.taxAmount, currency: currency)).monospacedDigit()
+                }
+            }
+            .font(.subheadline)
+
+            Divider()
+
+            HStack {
+                Text("Grand Total")
+                    .font(.headline.bold())
+                Spacer()
+                Text(Formatters.formatMoney(totals.totalAmount, currency: currency))
+                    .font(.title3.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(accentColor)
+            }
+        }
+        .cardSurface(padding: 14, cornerRadius: 20)
+    }
+
+    @ViewBuilder
+    private var paymentPanelCard: some View {
+        if authStore.can(.ordersSettle) {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Payment Method", systemImage: "wallet.bifold")
+                    .font(.subheadline.weight(.bold))
+
+                HStack(spacing: 8) {
+                    ForEach(enabledMethods) { method in
+                        let selected = selectedMethod == method
+                        Button {
+                            selectedMethod = method
+                            HapticService.selection()
+                        } label: {
+                            VStack(spacing: 6) {
+                                Image(systemName: method.iconName)
+                                    .font(.title3.weight(.semibold))
+                                Text(method.displayName)
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .background(selected ? accentColor.opacity(0.15) : DigiPalette.mutedSurface(colorScheme))
+                            .foregroundStyle(selected ? accentColor : .primary)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(selected ? accentColor : DigiPalette.border(colorScheme), lineWidth: selected ? 1.5 : 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if selectedMethod == .cash {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Amount Received")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        TextField("Exact amount (\(Formatters.formatMoney(totals.totalAmount, currency: currency)))", text: $cashReceivedText)
                             .keyboardType(.decimalPad)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 46)
+                            .background(DigiPalette.mutedSurface(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         let fills = Formatters.cashQuickFills(total: totals.totalAmount, currency: currency)
                         if !fills.isEmpty {
@@ -122,7 +311,11 @@ struct PaymentWorkspaceView: View {
                                             cashReceivedText = String(format: "%.0f", amount)
                                             HapticService.selection()
                                         }
-                                        .buttonStyle(.bordered)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 36)
+                                        .background(DigiPalette.mutedSurface(colorScheme))
+                                        .clipShape(Capsule())
                                     }
                                 }
                             }
@@ -130,67 +323,63 @@ struct PaymentWorkspaceView: View {
 
                         if let delta = cashDelta {
                             HStack {
-                                Text(delta >= 0 ? "Change to Return" : "Short By")
+                                Text(delta >= 0 ? "Change" : "Short by")
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
                                 Text(Formatters.formatMoney(abs(delta), currency: currency))
                                     .font(.headline.bold())
                                     .foregroundStyle(delta >= 0 ? .green : .red)
                             }
+                            .padding(.top, 2)
                         }
                     }
                 }
-            }
 
-            if let errorMessage {
-                Section {
+                if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
                         .foregroundStyle(.red)
                 }
             }
+            .cardSurface(padding: 14, cornerRadius: 20)
+        }
+    }
 
-            // Primary Actions
-            Section {
-                if authStore.can(.ordersSettle) {
-                    Button {
-                        Task { await submitOrder(settleNow: true) }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isSubmitting {
-                                ProgressView()
-                            } else {
-                                Label("Confirm Payment · \(Formatters.formatMoney(totals.totalAmount, currency: currency))", systemImage: "checkmark.circle.fill")
-                                    .font(.headline)
-                            }
-                            Spacer()
-                        }
-                    }
-                    .listRowBackground(Color.accentColor)
-                    .foregroundStyle(.white)
-                    .disabled(isSubmitting || (cashDelta ?? 0) < 0)
-                }
-
+    private var actionButtons: some View {
+        VStack(spacing: 10) {
+            if authStore.can(.ordersSettle) {
                 Button {
-                    Task { await submitOrder(settleNow: false) }
+                    Task { await submitOrder(settleNow: true) }
                 } label: {
                     HStack {
-                        Spacer()
-                        Text(queuedOrderId == nil ? "Send to Kitchen (Pay Later)" : "Save Changes & Keep Open")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
+                        if isSubmitting { ProgressView().tint(.white) }
+                        Text("Confirm Payment · \(Formatters.formatMoney(totals.totalAmount, currency: currency))")
+                            .font(.headline)
                     }
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(accentColor)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: accentColor.opacity(0.30), radius: 10, y: 4)
                 }
-                .disabled(isSubmitting)
+                .disabled(isSubmitting || (cashDelta ?? 0) < 0)
+            }
 
-                Button("Back to Menu Items", action: onBack)
-                    .foregroundStyle(.secondary)
+            Button {
+                Task { await submitOrder(settleNow: false) }
+            } label: {
+                Label(queuedOrderId == nil ? "Send to Kitchen (Pay Later)" : "Save Changes & Keep Open", systemImage: "flame")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(DigiPalette.card(colorScheme))
+                    .foregroundStyle(.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    )
             }
-        }
-        .onAppear {
-            if !enabledMethods.contains(selectedMethod), let first = enabledMethods.first {
-                selectedMethod = first
-            }
+            .disabled(isSubmitting)
         }
     }
 

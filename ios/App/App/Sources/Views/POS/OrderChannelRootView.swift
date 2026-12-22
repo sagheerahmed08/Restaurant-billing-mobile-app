@@ -5,15 +5,21 @@ enum POSRoute: Hashable {
     case invoice(String)
 }
 
+enum QueueTabFilter: String, Hashable {
+    case active
+    case completed
+}
+
 struct OrderChannelRootView: View {
     let orderType: OrderType
 
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var navPath = NavigationPath()
-    @State private var selectedSegment = 0 // 0 = Active, 1 = Completed today
+    @State private var selectedTab: QueueTabFilter = .active
     @State private var closingOrder: Order?
     @State private var actionError: String?
 
@@ -26,78 +32,106 @@ struct OrderChannelRootView: View {
     }
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
         NavigationStack(path: $navPath) {
-            VStack(spacing: 0) {
-                Picker("Queue View", selection: $selectedSegment) {
-                    Text("Active (\(openOrders.count))").tag(0)
-                    Text("Completed Today (\(completedOrders.count))").tag(1)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 8)
-
-                List {
-                    let list = selectedSegment == 0 ? openOrders : completedOrders
-                    if list.isEmpty {
-                        Section {
-                            ContentUnavailableView {
-                                Label(
-                                    selectedSegment == 0 ? "No Active \(orderType.displayName) Orders" : "No Completed Orders Today",
-                                    systemImage: selectedSegment == 0 ? (orderType == .dineIn ? "fork.knife" : "bag") : "checkmark.circle"
-                                )
-                            } description: {
-                                Text(selectedSegment == 0 ? "Start a new order anytime from the button below." : "Settled orders from today appear here.")
-                            } actions: {
-                                if selectedSegment == 0 {
-                                    Button("Take New Order") {
-                                        navPath.append(POSRoute.counter(orderId: nil))
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .frame(minHeight: 44)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 24)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // PageHeader matching PageHeader.jsx + OrderQueueView.jsx
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(orderType.displayName)
+                                .font(.system(size: 28, weight: .bold))
+                                .tracking(-0.4)
+                            Text(orderType == .dineIn ? "In-house dining orders" : "Counter and pickup orders")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
-                    } else {
-                        ForEach(list) { order in
-                            queueRow(order: order, isOpen: selectedSegment == 0)
+                        Spacer()
+                        Button {
+                            navPath.append(POSRoute.counter(orderId: nil))
+                        } label: {
+                            Label("New", systemImage: "plus")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 40)
+                                .background(accentColor)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .refreshable {
-                    await posStore.fetchQueue(for: orderType)
-                }
-
-                // Bottom Thumb-Zone Primary CTA
-                VStack(spacing: 0) {
-                    Divider()
-                    Button {
-                        navPath.append(POSRoute.counter(orderId: nil))
-                    } label: {
-                        Label("New \(orderType.displayName) Order", systemImage: "plus.circle.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color.accentColor)
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .padding(.horizontal, AppSpacing.md)
-                    .padding(.vertical, 10)
-                    .background(.bar)
+
+                    DigiFilterPills(
+                        options: [
+                            DigiPillOption(value: .active, label: "Active", count: openOrders.count),
+                            DigiPillOption(value: .completed, label: "Completed today", count: completedOrders.count)
+                        ],
+                        selection: $selectedTab
+                    )
+
+                    let list = selectedTab == .active ? openOrders : completedOrders
+                    if list.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: orderType == .dineIn ? "fork.knife" : "bag")
+                                .font(.system(size: 36))
+                                .foregroundStyle(accentColor.opacity(0.55))
+
+                            Text(selectedTab == .active ? "Nothing in the queue" : "Nothing completed today")
+                                .font(.headline)
+
+                            Text(
+                                selectedTab == .active
+                                    ? (orderType == .dineIn ? "Start an order for seated guests." : "Start an order for a walk-in customer.")
+                                    : "\(orderType.displayName) orders settled today appear here."
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+
+                            if selectedTab == .active {
+                                Button("Create \(orderType.displayName)") {
+                                    navPath.append(POSRoute.counter(orderId: nil))
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 44)
+                                .background(accentColor)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .padding(.top, 4)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 32)
+                        .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                        .padding(.horizontal, AppSpacing.md)
+                    } else {
+                        LazyVStack(spacing: 12) {
+                            ForEach(list) { order in
+                                queueCard(order: order, isOpen: selectedTab == .active)
+                            }
+                        }
+                        .padding(.horizontal, AppSpacing.md)
+                    }
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
+                .padding(.top, 12)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(orderType.displayName)
-            .navigationBarTitleDisplayMode(.large)
+            .scrollIndicators(.hidden)
+            .digiScreenBackground(accent: accentColor)
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable {
+                await posStore.fetchQueue(for: orderType)
+            }
             .navigationDestination(for: POSRoute.self) { route in
                 switch route {
                 case .counter(let orderId):
                     CounterOrderView(orderType: orderType, queuedOrderId: orderId) {
-                        navPath.removeLast()
+                        if !navPath.isEmpty { navPath.removeLast() }
                     }
                 case .invoice(let inv):
                     OrderDetailView(invoiceNumber: inv)
@@ -129,22 +163,34 @@ struct OrderChannelRootView: View {
     }
 
     @ViewBuilder
-    private func queueRow(order: Order, isOpen: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
+    private func queueCard(order: Order, isOpen: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(accentColor.opacity(0.12))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: orderType == .dineIn ? "fork.knife" : "bag.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                    )
+
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(order.invoiceNumber ?? "Order")
-                            .font(.headline)
+                        Text(order.displayGuestName)
+                            .font(.subheadline.weight(.bold))
                         StatusStageBadge(order: order)
                     }
-                    Text("\(order.displayGuestName) · \(order.itemsCount) items · \(Formatters.relativeTime(from: order.closedAt ?? order.createdAt))")
+                    Text("\(order.invoiceNumber ?? "Order") · \(order.itemsCount) item\(order.itemsCount == 1 ? "" : "s") · \(Formatters.relativeTime(from: order.closedAt ?? order.createdAt))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
                 Spacer()
+
                 Text(Formatters.formatMoney(order.totalAmount, currency: currency))
                     .font(.headline.weight(.bold))
+                    .monospacedDigit()
             }
 
             if isOpen {
@@ -153,35 +199,33 @@ struct OrderChannelRootView: View {
                         Button("Start") {
                             Task { await advance(order) }
                         }
-                        .buttonStyle(.bordered)
-                        .frame(minHeight: 40)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 42)
+                        .background(DigiPalette.mutedSurface(colorScheme))
+                        .foregroundStyle(.primary)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     } else if order.resolvedFulfillment == .preparing {
                         Button("Mark Ready") {
                             Task { await advance(order) }
                         }
-                        .buttonStyle(.bordered)
-                        .tint(.green)
-                        .frame(minHeight: 40)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 42)
+                        .background(Color.green.opacity(0.14))
+                        .foregroundStyle(Color.green)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
 
-                    if authStore.can(.ordersSettle) {
-                        Button {
-                            navPath.append(POSRoute.counter(orderId: order.id))
-                        } label: {
-                            Text("Edit / Settle")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .frame(minHeight: 40)
-                    } else {
-                        Button {
-                            navPath.append(POSRoute.counter(orderId: order.id))
-                        } label: {
-                            Text("Edit Items")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .frame(minHeight: 40)
+                    Button {
+                        navPath.append(POSRoute.counter(orderId: order.id))
+                    } label: {
+                        Text(authStore.can(.ordersSettle) ? "Edit / Settle" : "Edit Items")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .background(accentColor)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
 
                     if authStore.can(.ordersCloseFree) {
@@ -189,9 +233,10 @@ struct OrderChannelRootView: View {
                             closingOrder = order
                         } label: {
                             Image(systemName: "xmark.circle")
-                                .frame(minWidth: 40, minHeight: 40)
+                                .font(.title3)
+                                .foregroundStyle(.red)
+                                .frame(minWidth: 44, minHeight: 44)
                         }
-                        .tint(.red)
                         .accessibilityLabel("Close without charge")
                     }
                 }
@@ -203,7 +248,8 @@ struct OrderChannelRootView: View {
                 } label: {
                     HStack {
                         Text("View Invoice")
-                            .font(.subheadline.weight(.medium))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(accentColor)
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.caption)
@@ -213,7 +259,7 @@ struct OrderChannelRootView: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .cardSurface(padding: 14, cornerRadius: 20)
     }
 
     private func advance(_ order: Order) async {
@@ -246,7 +292,7 @@ struct StatusStageBadge: View {
             return ("Paid", .green)
         }
         switch order.resolvedFulfillment {
-        case .pending: return ("Queued", .orange)
+        case .pending: return ("Pending", .orange)
         case .preparing: return ("Preparing", .blue)
         case .ready: return ("Ready", .green)
         case .completed: return ("Completed", .green)

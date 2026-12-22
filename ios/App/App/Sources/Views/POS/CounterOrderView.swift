@@ -8,6 +8,7 @@ struct CounterOrderView: View {
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var step = 1 // 1 = Items, 2 = Payment, 3 = Settled
     @State private var searchQuery = ""
@@ -27,6 +28,7 @@ struct CounterOrderView: View {
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var taxRate: Double { settingsStore.settings.taxRate }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var categoryNames: [String] {
         var names = ["All"] + posStore.categories.map(\.name)
@@ -143,44 +145,32 @@ struct CounterOrderView: View {
                     checkoutFooter
                 }
                 .frame(width: 340)
-                .background(Color(.secondarySystemGroupedBackground))
+                .background(DigiPalette.card(colorScheme))
             }
+            .digiScreenBackground(accent: accentColor)
         } else {
             VStack(spacing: 0) {
                 menuBrowser
                 if !cart.isEmpty {
-                    Divider()
                     compactMobileFooter
                 }
             }
+            .digiScreenBackground(accent: accentColor)
         }
     }
 
     private var menuBrowser: some View {
-        VStack(spacing: 0) {
-            // Category pills
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(categoryNames, id: \.self) { category in
-                        let selected = selectedCategory == category
-                        Button {
-                            selectedCategory = category
-                            HapticService.selection()
-                        } label: {
-                            Text(category)
-                                .font(.subheadline.weight(selected ? .semibold : .regular))
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 36)
-                                .background(selected ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                                .foregroundStyle(selected ? .white : .primary)
-                                .clipShape(Capsule())
-                        }
-                    }
-                }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 8)
-            }
-            .background(Color(.systemGroupedBackground))
+        VStack(spacing: 8) {
+            DigiFilterPills(
+                options: categoryNames.map { cat in
+                    let count = cat == "All"
+                        ? posStore.menuItems.filter(\.isAvailable).count
+                        : posStore.menuItems.filter { $0.isAvailable && (cat == "Other" ? !Set(posStore.categories.map(\.name)).contains($0.category) : $0.category == cat) }.count
+                    return DigiPillOption(value: cat, label: cat, count: count)
+                },
+                selection: $selectedCategory
+            )
+            .padding(.top, 4)
 
             if filteredItems.isEmpty {
                 ContentUnavailableView.search(text: searchQuery)
@@ -197,8 +187,11 @@ struct CounterOrderView: View {
                         }
                     }
                     .padding(AppSpacing.md)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
-                .background(Color(.systemGroupedBackground))
+                .scrollIndicators(.hidden)
             }
         }
         .searchable(text: $searchQuery, prompt: "Search menu...")
@@ -207,6 +200,7 @@ struct CounterOrderView: View {
     private func menuItemCard(_ item: MenuItem) -> some View {
         let qtyInCart = cart.filter { $0.menuItemId == item.id }.reduce(0) { $0 + $1.quantity }
         let isFlashing = flashItemId == item.id
+        let initial = String(item.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
 
         return Button {
             handleMenuTap(item)
@@ -221,10 +215,14 @@ struct CounterOrderView: View {
                                 .aspectRatio(contentMode: .fill)
                         default:
                             ZStack {
-                                Color(.tertiarySystemGroupedBackground)
-                                Image(systemName: "fork.knife")
-                                    .font(.title2)
-                                    .foregroundStyle(.secondary)
+                                LinearGradient(
+                                    colors: [accentColor.opacity(0.18), accentColor.opacity(0.06)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                Text(initial.isEmpty ? "?" : initial)
+                                    .font(.title.bold())
+                                    .foregroundStyle(accentColor.opacity(0.65))
                             }
                         }
                     }
@@ -235,16 +233,17 @@ struct CounterOrderView: View {
                     if qtyInCart > 0 {
                         Text("\(qtyInCart)")
                             .font(.caption.bold())
+                            .monospacedDigit()
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Color.accentColor)
+                            .background(accentColor)
                             .clipShape(Capsule())
                             .padding(6)
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(item.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -255,22 +254,29 @@ struct CounterOrderView: View {
                         let suffix = item.sortedVariants.isEmpty ? "" : "+"
                         Text("\(Formatters.formatMoney(item.displayStartingPrice, currency: currency))\(suffix)")
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
+                            .monospacedDigit()
+                            .foregroundStyle(accentColor)
                         Spacer()
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(Color.accentColor)
+                        Circle()
+                            .fill(isFlashing ? accentColor : accentColor.opacity(0.12))
+                            .frame(width: 28, height: 28)
+                            .overlay(
+                                Image(systemName: "plus")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(isFlashing ? Color.white : accentColor)
+                            )
                     }
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
             }
-            .background(isFlashing ? Color.accentColor.opacity(0.18) : Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(isFlashing ? accentColor.opacity(0.16) : DigiPalette.card(colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(qtyInCart > 0 ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(qtyInCart > 0 ? accentColor.opacity(0.55) : DigiPalette.border(colorScheme), lineWidth: qtyInCart > 0 ? 1.5 : 1)
             )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.05), radius: 8, y: 4)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(item.name), \(Formatters.formatMoney(item.displayStartingPrice, currency: currency))")
@@ -307,21 +313,22 @@ struct CounterOrderView: View {
                                 adjustQty(for: item.id, delta: -1)
                             } label: {
                                 Image(systemName: item.quantity == 1 ? "trash" : "minus.circle")
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 40, height: 40)
                             }
-                            .tint(item.quantity == 1 ? .red : .accentColor)
+                            .tint(item.quantity == 1 ? .red : accentColor)
 
                             Text("\(item.quantity)")
                                 .font(.subheadline.bold())
+                                .monospacedDigit()
                                 .frame(minWidth: 24)
 
                             Button {
                                 adjustQty(for: item.id, delta: 1)
                             } label: {
                                 Image(systemName: "plus.circle.fill")
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 40, height: 40)
                             }
-                            .tint(.accentColor)
+                            .tint(accentColor)
                         }
                         .buttonStyle(.plain)
                     }
@@ -340,6 +347,7 @@ struct CounterOrderView: View {
                 Spacer()
                 Text(Formatters.formatMoney(totals.subtotal, currency: currency))
                     .font(.headline.bold())
+                    .monospacedDigit()
             }
             Button {
                 step = 2
@@ -347,7 +355,7 @@ struct CounterOrderView: View {
                 Text("Next: Payment →")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(cart.isEmpty ? Color.secondary.opacity(0.3) : Color.accentColor)
+                    .background(cart.isEmpty ? Color.secondary.opacity(0.3) : accentColor)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -368,6 +376,7 @@ struct CounterOrderView: View {
                     HStack(spacing: 4) {
                         Text(Formatters.formatMoney(totals.totalAmount, currency: currency))
                             .font(.headline.bold())
+                            .monospacedDigit()
                             .foregroundStyle(.primary)
                         Image(systemName: "chevron.up")
                             .font(.caption.bold())
@@ -386,14 +395,18 @@ struct CounterOrderView: View {
                     .font(.headline)
                     .padding(.horizontal, 20)
                     .frame(minHeight: 48)
-                    .background(Color.accentColor)
+                    .background(accentColor)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
         .padding(.horizontal, AppSpacing.md)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial)
+        .background(DigiPalette.popover(colorScheme))
+        .overlay(alignment: .top) {
+            Divider()
+        }
     }
 
     private func handleMenuTap(_ item: MenuItem) {

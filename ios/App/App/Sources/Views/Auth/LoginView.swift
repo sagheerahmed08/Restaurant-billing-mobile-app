@@ -6,36 +6,45 @@ struct LoginView: View {
         case otp = "Email code"
     }
 
+    enum Field {
+        case email, password, otp
+    }
+
     @Environment(AuthStore.self) private var authStore
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var hSizeClass
+    @Environment(\.verticalSizeClass) private var vSizeClass
+    @Namespace private var modeNamespace
 
     @State private var mode: LoginMode = .password
-    @State private var email: String = KeychainService.shared.lastEmail
-    @State private var password: String = ""
+    @State private var email = KeychainService.shared.lastEmail
+    @State private var password = ""
     @State private var showPassword = false
-    @State private var rememberMe: Bool = KeychainService.shared.isRememberMeEnabled
+    @State private var rememberMe = KeychainService.shared.isRememberMeEnabled
 
-    @State private var otpCode: String = ""
     @State private var otpSent = false
+    @State private var otpCode = ""
     @State private var resendSeconds = 0
     @State private var cooldownTimer: Timer?
 
     @State private var isSubmitting = false
     @State private var errorMessage: String?
     @State private var showForgotPassword = false
+    @FocusState private var focusedField: Field?
+
+    private let amber = Color(red: 0.937, green: 0.694, blue: 0.424)
 
     private var videoResourceName: String {
-        sizeClass == .regular ? "login-bg-landscape" : "login-bg-portrait"
+        (vSizeClass == .compact || hSizeClass == .regular) ? "login-bg-landscape" : "login-bg-portrait"
     }
 
     private var posterResourceName: String {
-        sizeClass == .regular ? "login-bg-landscape-poster" : "login-bg-portrait-poster"
+        (vSizeClass == .compact || hSizeClass == .regular) ? "login-bg-landscape-poster" : "login-bg-portrait-poster"
     }
 
     var body: some View {
         ZStack {
-            // Full-bleed edge-to-edge background layer behind Dynamic Island and Home Indicator
+            // Full-bleed edge-to-edge background layer behind Dynamic Island & Home Indicator
             Color(red: 0.047, green: 0.063, blue: 0.106)
                 .ignoresSafeArea()
 
@@ -49,9 +58,9 @@ struct LoginView: View {
 
             LinearGradient(
                 colors: [
-                    Color.black.opacity(0.62),
+                    Color.black.opacity(0.65),
                     Color.black.opacity(0.45),
-                    Color(red: 0.047, green: 0.063, blue: 0.106).opacity(0.88)
+                    Color(red: 0.047, green: 0.063, blue: 0.106).opacity(0.90)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -60,15 +69,16 @@ struct LoginView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: AppSpacing.lg) {
-                    Spacer(minLength: 12)
+                    Spacer(minLength: 16)
 
                     // Brand Header
-                    VStack(spacing: AppSpacing.sm) {
-                        if BundleMedia.image(named: "digidine-3d-filled", ext: "webp") != nil {
-                            BundleMediaImage(name: "digidine-3d-filled", ext: "webp")
-                                .frame(height: 58)
-                                .shadow(color: .white.opacity(0.22), radius: 14)
-                                .shadow(color: .black.opacity(0.6), radius: 10, y: 4)
+                    VStack(spacing: 10) {
+                        if BundleMedia.image(named: "digidine-3d-unfilled", ext: "webp") != nil {
+                            BundleMediaImage(name: "digidine-3d-unfilled", ext: "webp")
+                                .frame(height: 56)
+                                .brightness(0.14)
+                                .shadow(color: .white.opacity(0.28), radius: 14)
+                                .shadow(color: .black.opacity(0.75), radius: 10, y: 4)
                         } else {
                             Text("digidine")
                                 .font(.system(size: 38, weight: .black, design: .rounded))
@@ -83,19 +93,44 @@ struct LoginView: View {
 
                     if let notice = authStore.sessionNotice {
                         bannerView(text: notice, isError: false)
+                            .frame(maxWidth: 420)
                     }
 
-                    // Glass Auth Card
+                    // Frosted Obsidian Auth Card (exact DigiDine Login.jsx UI)
                     VStack(spacing: AppSpacing.md) {
-                        Picker("Sign-in method", selection: $mode) {
+                        // Custom Warm-Amber Pill Switcher
+                        HStack(spacing: 4) {
                             ForEach(LoginMode.allCases, id: \.self) { m in
-                                Text(m.rawValue).tag(m)
+                                let active = mode == m
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8)) {
+                                        mode = m
+                                        errorMessage = nil
+                                    }
+                                    HapticService.selection()
+                                } label: {
+                                    Text(m.rawValue)
+                                        .font(.subheadline.weight(active ? .semibold : .medium))
+                                        .frame(maxWidth: .infinity, minHeight: 42)
+                                        .foregroundStyle(active ? Color.black : Color.white.opacity(0.80))
+                                        .background {
+                                            if active {
+                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                    .fill(amber)
+                                                    .matchedGeometryEffect(id: "loginTabPill", in: modeNamespace)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
-                        .pickerStyle(.segmented)
-                        .onChange(of: mode) { _, _ in
-                            errorMessage = nil
-                        }
+                        .padding(4)
+                        .background(Color.black.opacity(0.32))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                        )
 
                         if let errorMessage {
                             bannerView(text: errorMessage, isError: true)
@@ -104,21 +139,26 @@ struct LoginView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Email")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .foregroundStyle(.white.opacity(0.92))
 
                             TextField("you@restaurant.com", text: $email)
+                                .focused($focusedField, equals: .email)
                                 .textContentType(.emailAddress)
                                 .keyboardType(.emailAddress)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
+                                .submitLabel(mode == .password ? .next : .done)
+                                .onSubmit {
+                                    if mode == .password { focusedField = .password }
+                                }
                                 .padding(.horizontal, 14)
-                                .frame(minHeight: 46)
-                                .background(Color.white.opacity(0.08))
+                                .frame(minHeight: 48)
+                                .background(Color.white.opacity(0.06))
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                                        .stroke(focusedField == .email ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .email ? 1.5 : 1)
                                 )
                         }
 
@@ -140,7 +180,8 @@ struct LoginView: View {
                                         .foregroundStyle(.white.opacity(0.9))
                                 } icon: {
                                     Image(systemName: rememberMe ? "checkmark.square.fill" : "square")
-                                        .foregroundStyle(rememberMe ? Color(red: 0.937, green: 0.694, blue: 0.424) : .white.opacity(0.6))
+                                        .font(.body)
+                                        .foregroundStyle(rememberMe ? amber : .white.opacity(0.6))
                                 }
                             }
                             .frame(minHeight: 44)
@@ -152,7 +193,7 @@ struct LoginView: View {
                                 showForgotPassword = true
                             }
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Color(red: 0.937, green: 0.694, blue: 0.424))
+                            .foregroundStyle(amber)
                             .frame(minHeight: 44)
                         }
 
@@ -171,15 +212,27 @@ struct LoginView: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color(red: 0.937, green: 0.694, blue: 0.424))
+                            .background(amber)
                             .foregroundStyle(.black)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .shadow(color: amber.opacity(0.28), radius: 10, y: 4)
                         }
                         .disabled(isSubmitting)
-                        .opacity(isSubmitting ? 0.7 : 1.0)
+                        .opacity(isSubmitting ? 0.72 : 1.0)
                     }
                     .padding(AppSpacing.lg)
+                    .background(Color(red: 0.082, green: 0.098, blue: 0.145).opacity(0.76))
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(alignment: .top) {
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.22), .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(height: 1)
+                        .padding(.horizontal, 18)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .stroke(Color.white.opacity(0.16), lineWidth: 1)
@@ -188,9 +241,9 @@ struct LoginView: View {
                     .environment(\.colorScheme, .dark)
 
                     PoweredByWatermark(versionText: AppConfig.shared.appVersion)
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(.white.opacity(0.78))
                         .padding(.bottom, AppSpacing.sm)
-                    Spacer(minLength: 12)
+                    Spacer(minLength: 16)
                 }
                 .padding(.horizontal, AppSpacing.md)
                 .containerRelativeFrame(.vertical, alignment: .center)
@@ -210,7 +263,7 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Password")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(.white.opacity(0.92))
 
             HStack(spacing: 8) {
                 Group {
@@ -220,9 +273,12 @@ struct LoginView: View {
                         SecureField("Enter password", text: $password)
                     }
                 }
+                .focused($focusedField, equals: .password)
                 .textContentType(.password)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit { Task { await handlePrimaryAction() } }
                 .foregroundStyle(.white)
 
                 Button {
@@ -236,12 +292,12 @@ struct LoginView: View {
             }
             .padding(.leading, 14)
             .padding(.trailing, 4)
-            .frame(minHeight: 46)
-            .background(Color.white.opacity(0.08))
+            .frame(minHeight: 48)
+            .background(Color.white.opacity(0.06))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                    .stroke(focusedField == .password ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .password ? 1.5 : 1)
             )
         }
     }
@@ -253,7 +309,7 @@ struct LoginView: View {
                 HStack {
                     Text("Verification Code")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.92))
                     Spacer()
                     if resendSeconds > 0 {
                         Text("Resend in \(resendSeconds)s")
@@ -264,22 +320,23 @@ struct LoginView: View {
                             Task { await sendOtpCode() }
                         }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color(red: 0.937, green: 0.694, blue: 0.424))
+                        .foregroundStyle(amber)
                         .frame(minHeight: 36)
                     }
                 }
 
                 TextField("Enter 6–8 digit code", text: $otpCode)
+                    .focused($focusedField, equals: .otp)
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 46)
-                    .background(Color.white.opacity(0.08))
+                    .frame(minHeight: 48)
+                    .background(Color.white.opacity(0.06))
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                            .stroke(focusedField == .otp ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .otp ? 1.5 : 1)
                     )
             }
         }
@@ -308,6 +365,7 @@ struct LoginView: View {
     }
 
     private func handlePrimaryAction() async {
+        focusedField = nil
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedEmail.isEmpty, trimmedEmail.contains("@") else {
             errorMessage = "Enter a valid email address."

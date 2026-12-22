@@ -3,6 +3,7 @@ import SwiftUI
 struct CustomersListView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var customers: [CustomerWithOrders] = []
     @State private var isLoading = false
@@ -15,6 +16,7 @@ struct CustomersListView: View {
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var canEdit: Bool { !authStore.isLimited(.customersManage) && authStore.can(.customersManage) }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var filtered: [CustomerWithOrders] {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,74 +29,100 @@ struct CustomersListView: View {
     }
 
     var body: some View {
-        List {
-            if canEdit {
-                Section {
-                    HStack {
+        ScrollView {
+            VStack(spacing: 12) {
+                if canEdit {
+                    HStack(spacing: 8) {
                         TextField("Jump to invoice # (e.g. INV-1001)", text: $invoiceJumpText)
                             .textInputAutocapitalization(.characters)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(DigiPalette.mutedSurface(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         Button("Go") {
                             if !invoiceJumpText.trimmingCharacters(in: .whitespaces).isEmpty {
                                 showInvoiceJump = true
                             }
                         }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(accentColor)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .disabled(invoiceJumpText.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
+                    .cardSurface(padding: 12, cornerRadius: 18)
+                    .padding(.horizontal, AppSpacing.md)
                 }
-            }
 
-            if filtered.isEmpty && !isLoading {
-                ContentUnavailableView(
-                    "No Customers",
-                    systemImage: "person.2",
-                    description: Text("Customer profiles created manually or at checkout appear here.")
-                )
-            } else {
-                ForEach(filtered) { customer in
-                    NavigationLink {
-                        CustomerDetailView(customerId: customer.id)
-                    } label: {
-                        HStack(spacing: 12) {
-                            InitialsAvatar(name: customer.name)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(customer.name)
-                                    .font(.headline)
-                                Text(customer.phone)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                if filtered.isEmpty && !isLoading {
+                    ContentUnavailableView(
+                        "No Customers",
+                        systemImage: "person.2",
+                        description: Text("Customer profiles created manually or at checkout appear here.")
+                    )
+                    .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                    .padding(.horizontal, AppSpacing.md)
+                } else {
+                    LazyVStack(spacing: 10) {
+                        ForEach(filtered) { customer in
+                            NavigationLink {
+                                CustomerDetailView(customerId: customer.id)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    InitialsAvatar(name: customer.name, color: accentColor)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(customer.name)
+                                            .font(.subheadline.weight(.bold))
+                                            .foregroundStyle(.primary)
+                                        Text(customer.phone)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(Formatters.formatMoney(customer.totalSpent, currency: currency))
+                                            .font(.subheadline.bold())
+                                            .monospacedDigit()
+                                            .foregroundStyle(.primary)
+                                        Text("\(customer.paidOrdersCount) orders")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .cardSurface(padding: 12, cornerRadius: 18)
                             }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(Formatters.formatMoney(customer.totalSpent, currency: currency))
-                                    .font(.subheadline.bold())
-                                Text("\(customer.paidOrdersCount) orders")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if canEdit {
+                                    Button {
+                                        editingCustomer = customer.asCustomer
+                                    } label: {
+                                        Label("Edit Customer", systemImage: "pencil")
+                                    }
+                                    Button(role: .destructive) {
+                                        Task { await deleteCustomer(customer) }
+                                    } label: {
+                                        Label("Delete Customer", systemImage: "trash")
+                                    }
+                                }
                             }
                         }
-                        .padding(.vertical, 2)
                     }
-                    .swipeActions(edge: .trailing) {
-                        if canEdit {
-                            Button("Delete", role: .destructive) {
-                                Task { await deleteCustomer(customer) }
-                            }
-                            Button("Edit") {
-                                editingCustomer = customer.asCustomer
-                            }
-                            .tint(.blue)
-                        }
-                    }
+                    .padding(.horizontal, AppSpacing.md)
                 }
-            }
 
-            Section {
                 PoweredByWatermark()
-                    .listRowBackground(Color.clear)
+                    .padding(.bottom, AppSpacing.sm)
             }
+            .padding(.top, 8)
         }
-        .listStyle(.insetGrouped)
-        .background(Color(.systemGroupedBackground))
+        .scrollIndicators(.hidden)
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("Customers")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $searchQuery, prompt: "Search name, phone, email...")

@@ -9,12 +9,20 @@ struct AppLoadingView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
+            RadialGradient(
                 colors: isDarkMode
-                    ? [Color(red: 0.047, green: 0.063, blue: 0.106), Color(red: 0.075, green: 0.106, blue: 0.180)]
-                    : [Color(red: 0.945, green: 0.965, blue: 1.0), Color(red: 0.788, green: 0.855, blue: 0.988)],
-                startPoint: .top,
-                endPoint: .bottom
+                    ? [
+                        Color(red: 0.086, green: 0.125, blue: 0.220),
+                        Color(red: 0.047, green: 0.063, blue: 0.106)
+                    ]
+                    : [
+                        Color(red: 0.949, green: 0.969, blue: 1.0),
+                        Color(red: 0.863, green: 0.902, blue: 0.980),
+                        Color(red: 0.788, green: 0.855, blue: 0.988)
+                    ],
+                center: .center,
+                startRadius: 24,
+                endRadius: 520
             )
             .ignoresSafeArea()
 
@@ -27,7 +35,7 @@ struct AppLoadingView: View {
                         .mask(
                             GeometryReader { geo in
                                 Rectangle()
-                                    .frame(width: geo.size.width * fillProgress)
+                                    .frame(width: max(0, geo.size.width * fillProgress))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         )
@@ -40,11 +48,17 @@ struct AppLoadingView: View {
                 VStack(spacing: 6) {
                     Text("a product of")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(isDarkMode ? Color.white.opacity(0.65) : Color.black.opacity(0.55))
+                        .foregroundStyle(isDarkMode ? Color.white.opacity(0.65) : Color(red: 0.24, green: 0.30, blue: 0.42))
 
-                    BundleMediaImage(name: "digitize-3d", ext: "webp")
-                        .frame(width: 96, height: 28)
-                        .accessibilityLabel("digitize")
+                    if BundleMedia.image(named: "digitize-3d", ext: "webp") != nil {
+                        BundleMediaImage(name: "digitize-3d", ext: "webp")
+                            .frame(width: 100, height: 28)
+                            .accessibilityLabel("digitize")
+                    } else {
+                        Text("digitize")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Color(red: 0.145, green: 0.388, blue: 0.922))
+                    }
                 }
                 .padding(.bottom, AppSpacing.lg)
             }
@@ -56,10 +70,10 @@ struct AppLoadingView: View {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 onFinished()
             } else {
-                withAnimation(.easeInOut(duration: 0.6)) {
+                withAnimation(.easeInOut(duration: 0.65)) {
                     fillProgress = 1.0
                 }
-                try? await Task.sleep(nanoseconds: 650_000_000)
+                try? await Task.sleep(nanoseconds: 720_000_000)
                 onFinished()
             }
         }

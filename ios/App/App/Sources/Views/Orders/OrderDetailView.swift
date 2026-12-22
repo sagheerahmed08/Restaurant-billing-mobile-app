@@ -6,6 +6,8 @@ struct OrderDetailView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     @State private var order: Order?
@@ -18,138 +20,56 @@ struct OrderDetailView: View {
     @State private var holdTimer: Timer?
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
         Group {
             if isLoading {
-                ProgressView("Loading invoice...")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 12) {
+                    DigiSkeletonBox(height: 110, cornerRadius: 20)
+                    DigiSkeletonBox(height: 90, cornerRadius: 20)
+                    DigiSkeletonBox(height: 180, cornerRadius: 20)
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let order {
-                List {
-                    // Summary Card
-                    Section("Summary") {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(order.status == "cancelled" ? "Not Charged" : "Total Paid")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(Formatters.formatMoney(order.totalAmount, currency: currency))
-                                    .font(.largeTitle.bold())
-                                    .strikethrough(order.status == "cancelled", color: .red)
-                                    .foregroundStyle(order.status == "cancelled" ? .secondary : .primary)
-                            }
-                            Spacer()
-                            StatusStageBadge(order: order)
-                        }
-                        .padding(.vertical, 4)
+                ScrollView {
+                    VStack(spacing: 14) {
+                        if sizeClass == .regular {
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(spacing: 14) {
+                                    summaryCard(order)
+                                    customerCard(order)
+                                    totalsCard(order)
+                                }
+                                .frame(maxWidth: .infinity)
 
-                        LabeledContent("Order Type", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
-                        LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
-                        if let pm = order.paymentMethod?.nilIfEmpty {
-                            LabeledContent("Payment", value: pm.uppercased())
-                        }
-                        if order.isEditedAfterClose {
-                            Label("Edited \(Formatters.shortDateTime(from: order.updatedAt))", systemImage: "pencil.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        }
-                    }
-
-                    // Customer
-                    Section("Customer") {
-                        if let customer = order.customer {
-                            NavigationLink {
-                                CustomerDetailView(customerId: customer.id)
-                            } label: {
-                                LabeledContent(customer.name, value: customer.phone)
+                                VStack(spacing: 14) {
+                                    itemsCard(order, twoColumns: true)
+                                    if authStore.can(.invoiceDelete) && authStore.isOwner {
+                                        deleteCard(order)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity)
                             }
                         } else {
-                            LabeledContent("Guest", value: order.displayGuestName)
-                            if let ph = order.customerPhone?.nilIfEmpty {
-                                LabeledContent("Phone", value: ph)
+                            summaryCard(order)
+                            customerCard(order)
+                            itemsCard(order, twoColumns: false)
+                            totalsCard(order)
+                            if authStore.can(.invoiceDelete) && authStore.isOwner {
+                                deleteCard(order)
                             }
                         }
-                    }
 
-                    // Items
-                    Section("Items (\((order.orderItems ?? []).reduce(0) { $0 + $1.quantity }))") {
-                        ForEach(order.orderItems ?? []) { item in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.displayTitle)
-                                        .font(.subheadline.weight(.semibold))
-                                    Text("\(item.quantity) × \(Formatters.formatMoney(item.unitPrice, currency: currency))")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(Formatters.formatMoney(item.totalPrice, currency: currency))
-                                    .font(.subheadline.bold())
-                            }
-                        }
-                    }
-
-                    // Totals
-                    Section("Totals") {
-                        LabeledContent("Subtotal", value: Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: currency))
-                        if let disc = order.discountAmount, disc > 0 {
-                            LabeledContent("Discount", value: "-\(Formatters.formatMoney(disc, currency: currency))")
-                                .foregroundStyle(.orange)
-                        }
-                        LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: currency))
-                        LabeledContent("Grand Total", value: Formatters.formatMoney(order.totalAmount, currency: currency))
-                            .font(.headline)
-                    }
-
-                    // Owner Delete (Hold 1.5s + accessible tap confirmation)
-                    if authStore.can(.invoiceDelete) && authStore.isOwner {
-                        Section {
-                            ZStack(alignment: .leading) {
-                                GeometryReader { geo in
-                                    Rectangle()
-                                        .fill(Color.red.opacity(0.28))
-                                        .frame(width: geo.size.width * holdProgress)
-                                }
-                                .allowsHitTesting(false)
-
-                                HStack {
-                                    Spacer()
-                                    Label(holdProgress > 0 ? "Keep Holding to Delete..." : "Hold 1.5s to Delete Invoice", systemImage: "trash")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.red)
-                                    Spacer()
-                                }
-                                .padding(.vertical, 12)
-                            }
-                            .contentShape(Rectangle())
-                            .onLongPressGesture(minimumDuration: 1.5, pressing: { pressing in
-                                if pressing {
-                                    startHoldTimer()
-                                } else {
-                                    cancelHoldTimer()
-                                }
-                            }, perform: {
-                                cancelHoldTimer()
-                                Task { await deleteInvoice(order) }
-                            })
-                            .accessibilityAction(named: "Delete Invoice") {
-                                showDeleteConfirm = true
-                            }
-                            .onTapGesture {
-                                // Accessibility fallback: quick tap asks confirmation if VoiceOver/tap
-                                showDeleteConfirm = true
-                            }
-                        } footer: {
-                            Text("Owner-only action. Hold for 1.5 seconds or tap for confirmation.")
-                        }
-                    }
-
-                    Section {
                         PoweredByWatermark()
-                            .listRowBackground(Color.clear)
+                            .padding(.bottom, AppSpacing.sm)
                     }
+                    .padding(.horizontal, AppSpacing.md)
+                    .padding(.top, 8)
                 }
-                .listStyle(.insetGrouped)
+                .scrollIndicators(.hidden)
             } else {
                 ContentUnavailableView(
                     "Invoice Not Found",
@@ -158,6 +78,7 @@ struct OrderDetailView: View {
                 )
             }
         }
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle(invoiceNumber)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -209,6 +130,188 @@ struct OrderDetailView: View {
         }
         .onDisappear {
             cancelHoldTimer()
+        }
+    }
+
+    private func summaryCard(_ order: Order) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(order.status == "cancelled" ? "Not Charged" : "Total Paid")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(Formatters.formatMoney(order.totalAmount, currency: currency))
+                        .font(.system(size: 32, weight: .bold))
+                        .monospacedDigit()
+                        .strikethrough(order.status == "cancelled", color: .red)
+                        .foregroundStyle(order.status == "cancelled" ? .secondary : .primary)
+                }
+                Spacer()
+                StatusStageBadge(order: order)
+            }
+
+            Divider()
+
+            Group {
+                LabeledContent("Order Type", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
+                LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
+                if let pm = order.paymentMethod?.nilIfEmpty {
+                    LabeledContent("Payment", value: pm.uppercased())
+                }
+            }
+            .font(.subheadline)
+
+            if order.isEditedAfterClose {
+                Label("Edited \(Formatters.shortDateTime(from: order.updatedAt))", systemImage: "pencil.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.orange)
+            }
+        }
+        .cardSurface(padding: 16, cornerRadius: 20)
+    }
+
+    private func customerCard(_ order: Order) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Customer", systemImage: "person")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+
+            if let customer = order.customer {
+                NavigationLink {
+                    CustomerDetailView(customerId: customer.id)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(customer.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text(customer.phone)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 36)
+                }
+                .buttonStyle(.plain)
+            } else {
+                LabeledContent("Guest", value: order.displayGuestName)
+                    .font(.subheadline)
+                if let ph = order.customerPhone?.nilIfEmpty {
+                    LabeledContent("Phone", value: ph)
+                        .font(.subheadline)
+                }
+            }
+        }
+        .cardSurface(padding: 16, cornerRadius: 20)
+    }
+
+    private func itemsCard(_ order: Order, twoColumns: Bool) -> some View {
+        let lines = order.orderItems ?? []
+        let count = lines.reduce(0) { $0 + $1.quantity }
+        let cols = twoColumns
+            ? [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+            : [GridItem(.flexible())]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("Items (\(count))", systemImage: "cart")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(columns: cols, spacing: 8) {
+                ForEach(lines) { item in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.displayTitle)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(2)
+                            Text("\(item.quantity) × \(Formatters.formatMoney(item.unitPrice, currency: currency))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(Formatters.formatMoney(item.totalPrice, currency: currency))
+                            .font(.subheadline.bold())
+                            .monospacedDigit()
+                    }
+                    .padding(10)
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+        }
+        .cardSurface(padding: 16, cornerRadius: 20)
+    }
+
+    private func totalsCard(_ order: Order) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                LabeledContent("Subtotal", value: Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: currency))
+                if let disc = order.discountAmount, disc > 0 {
+                    LabeledContent("Discount", value: "-\(Formatters.formatMoney(disc, currency: currency))")
+                        .foregroundStyle(.orange)
+                }
+                LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: currency))
+            }
+            .font(.subheadline)
+
+            Divider()
+
+            LabeledContent("Grand Total", value: Formatters.formatMoney(order.totalAmount, currency: currency))
+                .font(.headline.bold())
+        }
+        .cardSurface(padding: 16, cornerRadius: 20)
+    }
+
+    private func deleteCard(_ order: Order) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .leading) {
+                GeometryReader { geo in
+                    Rectangle()
+                        .fill(Color.red.opacity(0.28))
+                        .frame(width: geo.size.width * holdProgress)
+                }
+                .allowsHitTesting(false)
+
+                HStack {
+                    Spacer()
+                    Label(holdProgress > 0 ? "Keep Holding to Delete..." : "Hold 1.5s to Delete Invoice", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.red)
+                    Spacer()
+                }
+                .padding(.vertical, 14)
+            }
+            .background(Color.red.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.red.opacity(0.32), lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 1.5, pressing: { pressing in
+                if pressing {
+                    startHoldTimer()
+                } else {
+                    cancelHoldTimer()
+                }
+            }, perform: {
+                cancelHoldTimer()
+                Task { await deleteInvoice(order) }
+            })
+            .accessibilityAction(named: "Delete Invoice") {
+                showDeleteConfirm = true
+            }
+            .onTapGesture {
+                showDeleteConfirm = true
+            }
+
+            Text("Owner-only action. Hold for 1.5 seconds or tap for confirmation.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 

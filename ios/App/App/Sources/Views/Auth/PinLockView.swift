@@ -2,25 +2,32 @@ import SwiftUI
 
 struct PinLockView: View {
     @Environment(AuthStore.self) private var authStore
+    @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var pin = ""
     @State private var isVerifying = false
     @State private var errorMessage: String?
 
     private let columns = Array(repeating: GridItem(.fixed(76), spacing: 18), count: 3)
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
         ZStack {
-            Color(.systemGroupedBackground)
-                .ignoresSafeArea()
+            DigiDineCanvasBackground(accent: accentColor)
 
             VStack(spacing: AppSpacing.lg) {
                 Spacer()
 
                 VStack(spacing: 8) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(Color.accentColor)
+                    Circle()
+                        .fill(accentColor.opacity(0.14))
+                        .frame(width: 68, height: 68)
+                        .overlay(
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(accentColor)
+                        )
 
                     Text("POS Locked")
                         .font(.title2.bold())
@@ -36,8 +43,11 @@ struct PinLockView: View {
                 HStack(spacing: 14) {
                     ForEach(0..<6, id: \.self) { index in
                         Circle()
-                            .fill(index < pin.count ? Color.accentColor : Color.secondary.opacity(0.25))
+                            .fill(index < pin.count ? accentColor : DigiPalette.mutedSurface(colorScheme))
                             .frame(width: 14, height: 14)
+                            .overlay(
+                                Circle().stroke(DigiPalette.border(colorScheme), lineWidth: index < pin.count ? 0 : 1)
+                            )
                     }
                 }
                 .accessibilityLabel("Entered \(pin.count) digits")
@@ -89,15 +99,15 @@ struct PinLockView: View {
                 } label: {
                     HStack {
                         if isVerifying {
-                            ProgressView()
+                            ProgressView().tint(.white)
                         } else {
                             Text("Unlock POS")
                                 .font(.headline)
                         }
                     }
                     .frame(maxWidth: 260, minHeight: 50)
-                    .background(pin.count >= 4 ? Color.accentColor : Color.secondary.opacity(0.3))
-                    .foregroundStyle(.white)
+                    .background(pin.count >= 4 ? accentColor : DigiPalette.mutedSurface(colorScheme))
+                    .foregroundStyle(pin.count >= 4 ? .white : .secondary)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .disabled(pin.count < 4 || isVerifying)
@@ -128,10 +138,11 @@ struct PinLockView: View {
             Text(digit)
                 .font(.title2.weight(.semibold))
                 .frame(width: 72, height: 72)
-                .background(Color(.secondarySystemGroupedBackground))
+                .background(DigiPalette.card(colorScheme))
                 .foregroundStyle(.primary)
                 .clipShape(Circle())
-                .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
+                .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1))
+                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
         }
     }
 

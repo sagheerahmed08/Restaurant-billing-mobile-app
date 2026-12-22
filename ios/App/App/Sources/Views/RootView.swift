@@ -43,7 +43,7 @@ struct RootView: View {
         .environment(authStore)
         .environment(settingsStore)
         .environment(posStore)
-        .tint(settingsStore.settings.theme.color)
+        .tint(settingsStore.settings.theme.color(for: settingsStore.isDarkMode ? .dark : .light))
         .preferredColorScheme(authStore.session == nil && authStore.loaderCompleted ? .dark : (settingsStore.isDarkMode ? .dark : .light))
         .task {
             RealtimeService.shared.onStaffDeactivated = { message in

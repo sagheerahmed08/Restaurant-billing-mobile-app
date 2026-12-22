@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuListView: View {
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var searchQuery = ""
     @State private var selectedCategory = "All"
@@ -19,6 +20,7 @@ struct MenuListView: View {
     }
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var categoryNames: [String] {
         var names = ["All"] + posStore.categories.map(\.name)
@@ -29,112 +31,138 @@ struct MenuListView: View {
         return names
     }
 
+    private var scopedByAvailability: [MenuItem] {
+        posStore.menuItems.filter { item in
+            switch availabilityFilter {
+            case .all: return true
+            case .active: return item.isAvailable
+            case .inactive: return !item.isAvailable
+            }
+        }
+    }
+
     private var filteredItems: [MenuItem] {
         let known = Set(posStore.categories.map(\.name))
-        return posStore.menuItems.filter { item in
+        return scopedByAvailability.filter { item in
             let matchCat: Bool = {
                 if selectedCategory == "All" { return true }
                 if selectedCategory == "Other" { return !known.contains(item.category) }
                 return item.category == selectedCategory
             }()
-            let matchAvail: Bool = {
-                switch availabilityFilter {
-                case .all: return true
-                case .active: return item.isAvailable
-                case .inactive: return !item.isAvailable
-                }
-            }()
             let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             let matchQuery = q.isEmpty || item.name.localizedCaseInsensitiveContains(q) || item.category.localizedCaseInsensitiveContains(q)
-            return matchCat && matchAvail && matchQuery
+            return matchCat && matchQuery
         }
     }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(categoryNames, id: \.self) { cat in
-                            Button(cat) {
-                                selectedCategory = cat
-                                HapticService.selection()
-                            }
-                            .font(.caption.weight(selectedCategory == cat ? .semibold : .regular))
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 34)
-                            .background(selectedCategory == cat ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                            .foregroundStyle(selectedCategory == cat ? .white : .primary)
-                            .clipShape(Capsule())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    // Header matching Menu.jsx
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Menu")
+                                .font(.system(size: 28, weight: .bold))
+                                .tracking(-0.4)
+                            Text("Manage your menu items")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            editingItem = nil
+                            showForm = true
+                        } label: {
+                            Label("Add Item", systemImage: "plus")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 40)
+                                .background(accentColor)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                     }
                     .padding(.horizontal, AppSpacing.md)
-                    .padding(.top, 8)
-                }
 
-                Picker("Availability", selection: $availabilityFilter) {
-                    ForEach(AvailabilityFilter.allCases) { f in
-                        Text(f.rawValue).tag(f)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 8)
-
-                List {
-                    if filteredItems.isEmpty {
-                        ContentUnavailableView(
-                            "No Menu Items",
-                            systemImage: "menucard",
-                            description: Text("Add dishes or adjust your search and category filters.")
-                        )
-                    } else {
-                        ForEach(filteredItems) { item in
-                            menuRow(item)
-                                .swipeActions(edge: .trailing) {
-                                    Button("Delete", role: .destructive) {
-                                        Task { await deleteItem(item) }
-                                    }
-                                    Button("Edit") {
-                                        editingItem = item
-                                        showForm = true
-                                    }
-                                    .tint(.blue)
-                                }
-                                .swipeActions(edge: .leading) {
-                                    Button(item.isAvailable ? "Deactivate" : "Activate") {
-                                        Task { await toggleAvailability(item) }
-                                    }
-                                    .tint(item.isAvailable ? .orange : .green)
-                                }
+                    // Search Bar
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        TextField("Search menu items...", text: $searchQuery)
+                            .autocorrectionDisabled()
+                        if !searchQuery.isEmpty {
+                            Button {
+                                searchQuery = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityLabel("Clear search")
                         }
                     }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(DigiPalette.card(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    )
+                    .padding(.horizontal, AppSpacing.md)
 
-                    Section {
-                        PoweredByWatermark()
-                            .listRowBackground(Color.clear)
+                    DigiFilterPills(
+                        options: categoryNames.map { cat in
+                            let known = Set(posStore.categories.map(\.name))
+                            let count = cat == "All"
+                                ? scopedByAvailability.count
+                                : scopedByAvailability.filter { cat == "Other" ? !known.contains($0.category) : $0.category == cat }.count
+                            return DigiPillOption(value: cat, label: cat, count: count)
+                        },
+                        selection: $selectedCategory
+                    )
+
+                    DigiFilterPills(
+                        options: AvailabilityFilter.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
+                        selection: $availabilityFilter,
+                        compact: true
+                    )
+
+                    if filteredItems.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "fork.knife")
+                                .font(.system(size: 34))
+                                .foregroundStyle(accentColor.opacity(0.55))
+                            Text("No Menu Items")
+                                .font(.headline)
+                            Text("Add dishes or adjust your search and category filters.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 32)
+                        .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                        .padding(.horizontal, AppSpacing.md)
+                    } else {
+                        LazyVStack(spacing: 10) {
+                            ForEach(filteredItems) { item in
+                                menuCard(item)
+                            }
+                        }
+                        .padding(.horizontal, AppSpacing.md)
                     }
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
-                .listStyle(.insetGrouped)
-                .refreshable {
-                    await posStore.fetchMenu()
-                }
+                .padding(.top, 12)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Menu")
-            .navigationBarTitleDisplayMode(.large)
-            .searchable(text: $searchQuery, prompt: "Search dishes...")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editingItem = nil
-                        showForm = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Add menu item")
-                }
+            .scrollIndicators(.hidden)
+            .digiScreenBackground(accent: accentColor)
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable {
+                await posStore.fetchMenu()
             }
             .sheet(isPresented: $showForm) {
                 MenuItemFormSheet(editingItem: editingItem)
@@ -147,56 +175,93 @@ struct MenuListView: View {
         }
     }
 
-    private func menuRow(_ item: MenuItem) -> some View {
-        Button {
+    private func menuCard(_ item: MenuItem) -> some View {
+        let initial = String(item.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+        return HStack(spacing: 12) {
+            AsyncImage(url: URL(string: item.imageUrl ?? "")) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().aspectRatio(contentMode: .fill)
+                default:
+                    ZStack {
+                        LinearGradient(
+                            colors: [accentColor.opacity(0.18), accentColor.opacity(0.06)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        Text(initial.isEmpty ? "?" : initial)
+                            .font(.headline.bold())
+                            .foregroundStyle(accentColor)
+                    }
+                }
+            }
+            .frame(width: 54, height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if !item.isAvailable {
+                        Text("Inactive")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red.opacity(0.15))
+                            .foregroundStyle(.red)
+                            .clipShape(Capsule())
+                    }
+                }
+                Text("\(item.category)\(item.sortedVariants.isEmpty ? "" : " · \(item.sortedVariants.count) variants")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Text(Formatters.formatMoney(item.displayStartingPrice, currency: currency) + (item.sortedVariants.isEmpty ? "" : "+"))
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(accentColor)
+
+            Menu {
+                Button {
+                    editingItem = item
+                    showForm = true
+                } label: {
+                    Label("Edit Item", systemImage: "pencil")
+                }
+
+                Button {
+                    Task { await toggleAvailability(item) }
+                } label: {
+                    Label(item.isAvailable ? "Mark Unavailable" : "Mark Available", systemImage: item.isAvailable ? "eye.slash" : "eye")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    Task { await deleteItem(item) }
+                } label: {
+                    Label("Delete Item", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More actions for \(item.name)")
+        }
+        .cardSurface(padding: 12, cornerRadius: 18)
+        .onTapGesture {
             editingItem = item
             showForm = true
-        } label: {
-            HStack(spacing: 12) {
-                AsyncImage(url: URL(string: item.imageUrl ?? "")) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    default:
-                        ZStack {
-                            Color(.tertiarySystemGroupedBackground)
-                            Image(systemName: "photo")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(item.name)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        if !item.isAvailable {
-                            Text("Inactive")
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.red.opacity(0.15))
-                                .foregroundStyle(.red)
-                                .clipShape(Capsule())
-                        }
-                    }
-                    Text("\(item.category)\(item.sortedVariants.isEmpty ? "" : " · \(item.sortedVariants.count) variants")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Text(Formatters.formatMoney(item.displayStartingPrice, currency: currency) + (item.sortedVariants.isEmpty ? "" : "+"))
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
-            }
-            .padding(.vertical, 2)
         }
-        .buttonStyle(.plain)
     }
 
     private func toggleAvailability(_ item: MenuItem) async {

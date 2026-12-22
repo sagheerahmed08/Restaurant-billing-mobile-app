@@ -10,10 +10,12 @@ enum DashboardDestination: Hashable {
 
 struct DashboardView: View {
     @Binding var selectedTab: MainTab
+
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var navPath = NavigationPath()
     @State private var showNotifications = false
@@ -21,6 +23,7 @@ struct DashboardView: View {
     @State private var selectedHour: Int?
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var hourlyRevenue: [SalesBucket] {
         ReportAnalytics.buildSalesSeries(
@@ -33,129 +36,161 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack(path: $navPath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: AppSpacing.md) {
-                    // Subtitle Greeting
-                    Text("Welcome back, \(authStore.staff?.displayName ?? "Team")")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, AppSpacing.md)
-
-                    // 4 KPI Cards
-                    let columns = sizeClass == .regular
-                        ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
-                        : Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
-
-                    LazyVGrid(columns: columns, spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Header matching DashboardHeader.jsx
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Dashboard")
+                                .font(.system(size: 28, weight: .bold))
+                                .tracking(-0.4)
+                            Text("Welcome back, \(authStore.staff?.displayName ?? settingsStore.settings.shopName)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
                         Button {
-                            if authStore.can(.reportsView) {
-                                navPath.append(DashboardDestination.reports)
+                            showNotifications = true
+                            HapticService.selection()
+                        } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: posStore.visibleAlerts.isEmpty ? "bell" : "bell.badge.fill")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 44, height: 44)
+                                    .background(DigiPalette.card(colorScheme))
+                                    .clipShape(Circle())
+                                    .overlay(
+                                        Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                                    )
+
+                                if !posStore.visibleAlerts.isEmpty {
+                                    Text("\(min(posStore.visibleAlerts.count, 99))")
+                                        .font(.caption2.bold())
+                                        .monospacedDigit()
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.red)
+                                        .clipShape(Capsule())
+                                        .offset(x: 3, y: -3)
+                                }
                             }
-                        } label: {
-                            MetricTile(
-                                title: "Today's Revenue",
-                                value: Formatters.formatMoney(posStore.todayRevenue, currency: currency),
-                                subtitle: revenueDeltaText,
-                                subtitleColor: (posStore.revenueDeltaPercent ?? 0) >= 0 ? .green : .red,
-                                systemImage: "indianrupeesign.circle.fill",
-                                accent: .blue
-                            )
                         }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            if authStore.can(.menuManage) {
-                                selectedTab = .menu
-                            }
-                        } label: {
-                            MetricTile(
-                                title: "Menu Items",
-                                value: "\(posStore.menuItems.count)",
-                                subtitle: "\(posStore.availableMenuItemsCount) available",
-                                subtitleColor: .secondary,
-                                systemImage: "menucard.fill",
-                                accent: .orange
-                            )
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            selectedTab = .dineIn
-                        } label: {
-                            MetricTile(
-                                title: "Dine In Active",
-                                value: "\(posStore.openDineInOrdersCount)",
-                                subtitle: "\(posStore.openTakeawayOrdersCount) takeaway active",
-                                subtitleColor: .secondary,
-                                systemImage: "fork.knife.circle.fill",
-                                accent: .green
-                            )
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            navPath.append(DashboardDestination.orders)
-                        } label: {
-                            MetricTile(
-                                title: "Total Orders",
-                                value: "\(posStore.todayPaidOrders.count + posStore.openOrdersCount)",
-                                subtitle: "\(posStore.openOrdersCount) still open",
-                                subtitleColor: .secondary,
-                                systemImage: "receipt.fill",
-                                accent: .purple
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        .accessibilityLabel("Notifications, \(posStore.visibleAlerts.count) active alerts")
                     }
                     .padding(.horizontal, AppSpacing.md)
-                    .redacted(reason: posStore.isDashboardLoading ? .placeholder : [])
 
-                    // Revenue Chart Card
-                    revenueChartCard
+                    if posStore.isDashboardLoading {
+                        VStack(spacing: 12) {
+                            let skelCols = sizeClass == .regular
+                                ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+                                : Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+                            LazyVGrid(columns: skelCols, spacing: 12) {
+                                ForEach(0..<4, id: \.self) { _ in
+                                    DigiSkeletonBox(height: 118, cornerRadius: 20)
+                                }
+                            }
+                            DigiSkeletonBox(height: 205, cornerRadius: 22)
+                            DigiSkeletonBox(height: 170, cornerRadius: 22)
+                        }
+                        .padding(.horizontal, AppSpacing.md)
+                    } else {
+                        // 4 KPI Cards (MetricsGrid.jsx)
+                        let columns = sizeClass == .regular
+                            ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+                            : Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            Button {
+                                if authStore.can(.reportsView) {
+                                    navPath.append(DashboardDestination.reports)
+                                }
+                            } label: {
+                                MetricTile(
+                                    title: "Today's Revenue",
+                                    value: Formatters.formatMoney(posStore.todayRevenue, currency: currency),
+                                    subtitle: revenueDeltaText,
+                                    isPositiveDelta: (posStore.revenueDeltaPercent ?? 0) >= 0,
+                                    showDeltaArrow: posStore.revenueDeltaPercent != nil,
+                                    systemImage: "indianrupeesign",
+                                    iconBg: accentColor.opacity(0.12),
+                                    iconTint: accentColor
+                                )
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                if authStore.can(.menuManage) {
+                                    selectedTab = .menu
+                                }
+                            } label: {
+                                MetricTile(
+                                    title: "Menu Items",
+                                    value: "\(posStore.menuItems.count)",
+                                    subtitle: "\(posStore.availableMenuItemsCount) available",
+                                    isPositiveDelta: false,
+                                    showDeltaArrow: false,
+                                    systemImage: "fork.knife.circle",
+                                    iconBg: Color.purple.opacity(0.12),
+                                    iconTint: Color.purple
+                                )
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                selectedTab = .dineIn
+                            } label: {
+                                MetricTile(
+                                    title: "Dine In Active",
+                                    value: "\(posStore.openDineInOrdersCount)",
+                                    subtitle: "\(posStore.openTakeawayOrdersCount) takeaway active",
+                                    isPositiveDelta: false,
+                                    showDeltaArrow: false,
+                                    systemImage: "fork.knife",
+                                    iconBg: Color.blue.opacity(0.12),
+                                    iconTint: Color.blue
+                                )
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                navPath.append(DashboardDestination.orders)
+                            } label: {
+                                MetricTile(
+                                    title: "Total Orders",
+                                    value: "\(posStore.todayPaidOrders.count + posStore.openOrdersCount)",
+                                    subtitle: "\(posStore.openOrdersCount) still open",
+                                    isPositiveDelta: false,
+                                    showDeltaArrow: false,
+                                    systemImage: "bag",
+                                    iconBg: Color.orange.opacity(0.14),
+                                    iconTint: Color.orange
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
                         .padding(.horizontal, AppSpacing.md)
 
-                    // Quick Actions
+                        revenueChartCard
+                            .padding(.horizontal, AppSpacing.md)
+
+                        recentTransactionsCard
+                            .padding(.horizontal, AppSpacing.md)
+                    }
+
                     quickActionsSection
                         .padding(.horizontal, AppSpacing.md)
 
-                    // Recent Transactions
-                    recentTransactionsCard
-                        .padding(.horizontal, AppSpacing.md)
-
                     PoweredByWatermark()
-                        .padding(.bottom, AppSpacing.md)
+                        .padding(.bottom, AppSpacing.sm)
                 }
-                .padding(.top, 4)
+                .padding(.top, 12)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Dashboard")
-            .navigationBarTitleDisplayMode(.large)
+            .scrollIndicators(.hidden)
+            .digiScreenBackground(accent: accentColor)
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await posStore.refreshAll()
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showNotifications = true
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: posStore.visibleAlerts.isEmpty ? "bell" : "bell.badge.fill")
-                                .font(.body)
-                                .symbolRenderingMode(.hierarchical)
-                                .frame(minWidth: 44, minHeight: 44)
-                            if !posStore.visibleAlerts.isEmpty {
-                                Text("\(min(posStore.visibleAlerts.count, 99))")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Color.red)
-                                    .clipShape(Capsule())
-                                    .offset(x: 4, y: 2)
-                            }
-                        }
-                    }
-                    .accessibilityLabel("Notifications, \(posStore.visibleAlerts.count) active alerts")
-                }
             }
             .navigationDestination(for: DashboardDestination.self) { dest in
                 switch dest {
@@ -182,98 +217,148 @@ struct DashboardView: View {
         guard let delta = posStore.revenueDeltaPercent else {
             return "\(posStore.todayPaidOrders.count) settled today"
         }
-        let sign = delta >= 0 ? "+" : ""
-        return "\(sign)\(String(format: "%.0f", delta))% vs yesterday"
+        return String(format: "%.1f%% vs yesterday", abs(delta))
     }
 
     private var revenueChartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Today's Revenue")
-                        .font(.headline)
-                    if let selectedHour,
-                       let bucket = hourlyRevenue.first(where: { Int($0.label) == selectedHour }) {
-                        Text("\(bucket.label):00 — \(Formatters.formatMoney(bucket.revenue, currency: currency)) (\(bucket.ordersCount) orders)")
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
-                    } else {
-                        Text("Hourly settled sales")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                Text("Revenue Overview")
+                    .font(.headline.weight(.bold))
                 Spacer()
                 if authStore.can(.reportsView) {
                     Button("View All") {
                         navPath.append(DashboardDestination.reports)
                     }
-                    .font(.subheadline.weight(.medium))
-                    .frame(minHeight: 44)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accentColor)
+                    .frame(minHeight: 36)
+                }
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Formatters.formatMoney(posStore.todayRevenue, currency: currency))
+                    .font(.title2.bold())
+                    .monospacedDigit()
+
+                if let selectedHour,
+                   let bucket = hourlyRevenue.first(where: { Int($0.label) == selectedHour }) {
+                    Text("\(formatHour(selectedHour)): \(Formatters.formatMoney(bucket.revenue, currency: currency))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                } else {
+                    let up = (posStore.revenueDeltaPercent ?? 0) >= 0
+                    Text("\(up ? "▲" : "▼") \(revenueDeltaText)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(up ? Color.green : Color.secondary)
                 }
             }
 
             Chart(hourlyRevenue) { bucket in
+                let hour = Int(bucket.label) ?? 0
                 AreaMark(
-                    x: .value("Hour", Int(bucket.label) ?? 0),
+                    x: .value("Hour", hour),
                     y: .value("Revenue", bucket.revenue)
                 )
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.02)],
+                        colors: [accentColor.opacity(0.32), accentColor.opacity(0.01)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
 
                 LineMark(
-                    x: .value("Hour", Int(bucket.label) ?? 0),
+                    x: .value("Hour", hour),
                     y: .value("Revenue", bucket.revenue)
                 )
                 .interpolationMethod(.catmullRom)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(accentColor)
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                        .foregroundStyle(Color.secondary.opacity(0.25))
+                }
             }
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18, 23]) { value in
                     AxisValueLabel {
                         if let h = value.as(Int.self) {
-                            Text("\(h)h")
+                            Text(formatHour(h))
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
             }
             .chartXSelection(value: $selectedHour)
-            .frame(height: 180)
+            .frame(height: 124)
         }
-        .cardSurface()
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
+    }
+
+    private func formatHour(_ h: Int) -> String {
+        if h == 0 { return "12 AM" }
+        if h == 12 { return "12 PM" }
+        return h > 12 ? "\(h - 12) PM" : "\(h) AM"
     }
 
     private var quickActionsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Quick Actions")
-                .font(.headline)
+        let items: [(title: String, icon: String, tint: Color, action: () -> Void)] = {
+            var arr: [(String, String, Color, () -> Void)] = []
+            if authStore.can(.menuManage) {
+                arr.append(("Add Menu Item", "fork.knife", Color.blue, { showAddMenuItem = true }))
+            }
+            arr.append(("View Orders", "list.clipboard", Color.green, { navPath.append(DashboardDestination.orders) }))
+            if authStore.can(.customersManage) {
+                arr.append(("Customers", "person.2", Color.purple, { navPath.append(DashboardDestination.customers) }))
+            }
+            if authStore.can(.reportsView) {
+                arr.append(("Reports", "chart.bar.xaxis", Color.pink, { navPath.append(DashboardDestination.reports) }))
+            }
+            return arr
+        }()
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    if authStore.can(.menuManage) {
-                        QuickActionButton(title: "Add Item", systemImage: "plus.circle.fill", tint: .orange) {
-                            showAddMenuItem = true
-                        }
-                    }
-                    QuickActionButton(title: "Orders", systemImage: "list.bullet.rectangle.portrait.fill", tint: .blue) {
-                        navPath.append(DashboardDestination.orders)
-                    }
-                    QuickActionButton(title: "Customers", systemImage: "person.2.fill", tint: .green) {
-                        navPath.append(DashboardDestination.customers)
-                    }
-                    if authStore.can(.reportsView) {
-                        QuickActionButton(title: "Reports", systemImage: "chart.bar.xaxis", tint: .purple) {
-                            navPath.append(DashboardDestination.reports)
+        return Group {
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Quick Actions")
+                        .font(.headline.weight(.bold))
+
+                    let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: max(2, items.count))
+                    LazyVGrid(columns: cols, spacing: 10) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            Button {
+                                HapticService.selection()
+                                item.action()
+                            } label: {
+                                VStack(spacing: 6) {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(item.tint.opacity(0.14))
+                                        .frame(width: 48, height: 48)
+                                        .overlay(
+                                            Image(systemName: item.icon)
+                                                .font(.system(size: 19, weight: .semibold))
+                                                .foregroundStyle(item.tint)
+                                        )
+
+                                    Text(item.title)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(2)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 68)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
+                .padding(.top, 4)
             }
         }
     }
@@ -282,24 +367,23 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Recent Transactions")
-                    .font(.headline)
+                    .font(.headline.weight(.bold))
                 Spacer()
-                Button("See All") {
+                Button("View All") {
                     navPath.append(DashboardDestination.orders)
                 }
-                .font(.subheadline.weight(.medium))
-                .frame(minHeight: 44)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(accentColor)
+                .frame(minHeight: 36)
             }
 
             let recent = Array(posStore.todayPaidOrders.prefix(5))
             if recent.isEmpty {
-                ContentUnavailableView(
-                    "No settled orders yet today",
-                    systemImage: "tray",
-                    description: Text("New settled Dine In and Take Away bills will appear here.")
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                Text("No orders settled yet today.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
             } else {
                 VStack(spacing: 0) {
                     ForEach(recent) { order in
@@ -308,20 +392,24 @@ struct DashboardView: View {
                                 navPath.append(DashboardDestination.invoice(inv))
                             }
                         } label: {
+                            let pm = PaymentMethod(rawValue: (order.paymentMethod ?? "CASH").uppercased()) ?? .cash
+                            let tone: Color = pm == .cash ? .green : (pm == .card ? .blue : .purple)
                             HStack(spacing: 12) {
-                                let pm = PaymentMethod(rawValue: (order.paymentMethod ?? "CASH").uppercased()) ?? .cash
-                                Image(systemName: pm.iconName)
-                                    .font(.title3)
-                                    .foregroundStyle(Color.accentColor)
+                                Circle()
+                                    .fill(tone.opacity(0.14))
                                     .frame(width: 40, height: 40)
-                                    .background(Color.accentColor.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(
+                                        Image(systemName: pm.iconName)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(tone)
+                                    )
 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(order.invoiceNumber ?? "Order")
+                                    Text(order.displayGuestName)
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
-                                    Text("\(order.resolvedOrderType.displayName) · \(order.displayGuestName) · \(order.itemsCount) items")
+                                        .lineLimit(1)
+                                    Text("\(order.resolvedOrderType.displayName) · \(order.itemsCount) item\(order.itemsCount == 1 ? "" : "s")")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
@@ -332,6 +420,7 @@ struct DashboardView: View {
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text(Formatters.formatMoney(order.totalAmount, currency: currency))
                                         .font(.subheadline.weight(.bold))
+                                        .monospacedDigit()
                                         .foregroundStyle(.primary)
                                     Text(Formatters.relativeTime(from: order.closedAt ?? order.createdAt))
                                         .font(.caption2)
@@ -350,7 +439,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .cardSurface()
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
     }
 }
 
@@ -358,55 +447,52 @@ private struct MetricTile: View {
     let title: String
     let value: String
     let subtitle: String
-    let subtitleColor: Color
+    let isPositiveDelta: Bool
+    let showDeltaArrow: Bool
     let systemImage: String
-    let accent: Color
+    let iconBg: Color
+    let iconTint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
                 Text(title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Image(systemName: systemImage)
-                    .font(.body)
-                    .foregroundStyle(accent)
+                    .lineLimit(2)
+                Spacer(minLength: 6)
+                Circle()
+                    .fill(iconBg)
+                    .frame(width: 36, height: 36)
+                    .overlay(
+                        Image(systemName: systemImage)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(iconTint)
+                    )
             }
 
-            Text(value)
-                .font(.title3.weight(.bold))
-                .foregroundStyle(.primary)
-                .minimumScaleFactor(0.75)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(value)
+                    .font(.title2.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .minimumScaleFactor(0.75)
+                    .lineLimit(1)
 
-            Text(subtitle)
-                .font(.caption2)
-                .foregroundStyle(subtitleColor)
-                .lineLimit(1)
+                HStack(spacing: 3) {
+                    if showDeltaArrow {
+                        Image(systemName: isPositiveDelta ? "arrow.up.right" : "arrow.down.right")
+                            .font(.caption2.bold())
+                    }
+                    Text(subtitle)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(showDeltaArrow && isPositiveDelta ? Color.green : Color.secondary)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-}
-
-private struct QuickActionButton: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(tint.opacity(0.14))
-                .foregroundStyle(tint)
-                .clipShape(Capsule())
-        }
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .cardSurface(padding: 14, cornerRadius: 20)
     }
 }
 

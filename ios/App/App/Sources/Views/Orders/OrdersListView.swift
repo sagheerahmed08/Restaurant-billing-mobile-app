@@ -24,6 +24,7 @@ enum OrderDatePreset: String, CaseIterable, Identifiable {
 
 struct OrdersListView: View {
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var orders: [Order] = []
     @State private var totalCount = 0
@@ -37,105 +38,90 @@ struct OrdersListView: View {
 
     private let pageSize = 20
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(OrderListFilter.allCases) { f in
-                        Button(f.rawValue) {
-                            selectedFilter = f
-                            HapticService.selection()
-                        }
-                        .font(.caption.weight(selectedFilter == f ? .semibold : .regular))
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 34)
-                        .background(selectedFilter == f ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                        .foregroundStyle(selectedFilter == f ? .white : .primary)
-                        .clipShape(Capsule())
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                DigiFilterPills(
+                    options: OrderListFilter.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
+                    selection: $selectedFilter
+                )
+
+                DigiFilterPills(
+                    options: OrderDatePreset.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
+                    selection: $datePreset,
+                    compact: true
+                )
+
+                if datePreset == .custom {
+                    HStack {
+                        DatePicker("From", selection: $customStart, displayedComponents: .date)
+                            .labelsHidden()
+                        Text("to").font(.caption).foregroundStyle(.secondary)
+                        DatePicker("To", selection: $customEnd, displayedComponents: .date)
+                            .labelsHidden()
                     }
+                    .padding(.horizontal, AppSpacing.md)
                 }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.top, 8)
-            }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(OrderDatePreset.allCases) { p in
-                        Button(p.rawValue) {
-                            datePreset = p
-                            HapticService.selection()
-                        }
-                        .font(.caption2.weight(datePreset == p ? .semibold : .regular))
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 30)
-                        .background(datePreset == p ? Color.accentColor.opacity(0.2) : Color(.secondarySystemGroupedBackground))
-                        .foregroundStyle(datePreset == p ? Color.accentColor : .secondary)
-                        .clipShape(Capsule())
-                    }
-                }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 6)
-            }
-
-            if datePreset == .custom {
-                HStack {
-                    DatePicker("From", selection: $customStart, displayedComponents: .date)
-                        .labelsHidden()
-                    Text("to").font(.caption).foregroundStyle(.secondary)
-                    DatePicker("To", selection: $customEnd, displayedComponents: .date)
-                        .labelsHidden()
-                }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.bottom, 6)
-            }
-
-            List {
                 if orders.isEmpty && !isLoading {
                     ContentUnavailableView.search(text: searchQuery)
+                        .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                        .padding(.horizontal, AppSpacing.md)
                 } else {
-                    ForEach(orders) { order in
-                        if let inv = order.invoiceNumber {
-                            NavigationLink {
-                                OrderDetailView(invoiceNumber: inv)
-                            } label: {
+                    LazyVStack(spacing: 10) {
+                        ForEach(orders) { order in
+                            if let inv = order.invoiceNumber {
+                                NavigationLink {
+                                    OrderDetailView(invoiceNumber: inv)
+                                } label: {
+                                    orderRow(order)
+                                        .cardSurface(padding: 14, cornerRadius: 18)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
                                 orderRow(order)
+                                    .cardSurface(padding: 14, cornerRadius: 18)
                             }
-                        } else {
-                            orderRow(order)
                         }
-                    }
 
-                    if orders.count < totalCount {
-                        Section {
+                        if orders.count < totalCount {
                             Button {
                                 Task { await loadOrders(page: currentPage + 1, append: true) }
                             } label: {
                                 HStack {
                                     Spacer()
-                                    if isLoading { ProgressView() } else { Text("Load More (\(orders.count) / \(totalCount))") }
+                                    if isLoading {
+                                        ProgressView()
+                                    } else {
+                                        Text("Load More (\(orders.count) / \(totalCount))")
+                                            .font(.subheadline.weight(.semibold))
+                                    }
                                     Spacer()
                                 }
+                                .frame(minHeight: 46)
+                                .cardSurface(padding: 10, cornerRadius: 14)
                             }
-                            .frame(minHeight: 44)
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, AppSpacing.md)
                 }
 
-                Section {
-                    PoweredByWatermark()
-                        .listRowBackground(Color.clear)
-                }
+                PoweredByWatermark()
+                    .padding(.bottom, AppSpacing.sm)
             }
-            .listStyle(.insetGrouped)
-            .refreshable {
-                await loadOrders(page: 0, append: false)
-            }
+            .padding(.top, 8)
         }
-        .background(Color(.systemGroupedBackground))
+        .scrollIndicators(.hidden)
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("Orders & Invoices")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $searchQuery, prompt: "Search invoice #, customer, phone...")
+        .refreshable {
+            await loadOrders(page: 0, append: false)
+        }
         .task(id: "\(selectedFilter.rawValue)-\(datePreset.rawValue)-\(customStart.timeIntervalSince1970)-\(customEnd.timeIntervalSince1970)-\(searchQuery)") {
             try? await Task.sleep(nanoseconds: 250_000_000)
             await loadOrders(page: 0, append: false)
@@ -147,7 +133,8 @@ struct OrdersListView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(order.invoiceNumber ?? "Order")
-                        .font(.headline)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
                     StatusStageBadge(order: order)
                 }
                 Text("\(order.resolvedOrderType.displayName) · \(order.displayGuestName) · \(order.itemsCount) items")
@@ -155,13 +142,14 @@ struct OrdersListView: View {
                     .foregroundStyle(.secondary)
                 Text(Formatters.shortDateTime(from: order.createdAt))
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             Text(Formatters.formatMoney(order.totalAmount, currency: currency))
-                .font(.subheadline.bold())
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
         }
-        .padding(.vertical, 4)
     }
 
     private func dateBounds() -> (Date, Date)? {

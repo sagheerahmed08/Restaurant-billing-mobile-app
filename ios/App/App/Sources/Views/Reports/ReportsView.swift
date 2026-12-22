@@ -13,6 +13,9 @@ enum ReportRangePreset: String, CaseIterable, Identifiable {
 struct ReportsView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var rankNamespace
 
     @State private var preset: ReportRangePreset = .today
     @State private var customStart = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
@@ -29,6 +32,7 @@ struct ReportsView: View {
     @State private var isExporting = false
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var bounds: (start: Date, end: Date) {
         let cal = Calendar.current
@@ -62,23 +66,10 @@ struct ReportsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(ReportRangePreset.allCases) { p in
-                            Button(p.rawValue) {
-                                preset = p
-                                HapticService.selection()
-                            }
-                            .font(.caption.weight(preset == p ? .semibold : .regular))
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
-                            .background(preset == p ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                            .foregroundStyle(preset == p ? .white : .primary)
-                            .clipShape(Capsule())
-                        }
-                    }
-                    .padding(.horizontal, AppSpacing.md)
-                }
+                DigiFilterPills(
+                    options: ReportRangePreset.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
+                    selection: $preset
+                )
 
                 if preset == .custom {
                     HStack {
@@ -90,24 +81,28 @@ struct ReportsView: View {
                 }
 
                 // 4 Summary Tiles
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    summaryCard(title: "Total Collected", value: Formatters.formatMoney(grossNet.totalCollected, currency: currency), subtitle: "\(paidOrders.count) paid orders", color: .blue)
-                    summaryCard(title: "Net Sales", value: Formatters.formatMoney(grossNet.netSales, currency: currency), subtitle: "Excl. tax & discounts", color: .green)
+                let cols = sizeClass == .regular
+                    ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+                    : Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+                LazyVGrid(columns: cols, spacing: 12) {
+                    summaryCard(title: "Total Collected", value: Formatters.formatMoney(grossNet.totalCollected, currency: currency), subtitle: "\(paidOrders.count) paid orders", icon: "indianrupeesign", tone: accentColor)
+                    summaryCard(title: "Net Sales", value: Formatters.formatMoney(grossNet.netSales, currency: currency), subtitle: "Excl. tax & discounts", icon: "chart.line.uptrend.xyaxis", tone: .green)
                     summaryCard(
                         title: "Avg Order Value",
                         value: Formatters.formatMoney(paidOrders.isEmpty ? 0 : grossNet.totalCollected / Double(paidOrders.count), currency: currency),
                         subtitle: "\(newCustomersCount) new customers",
-                        color: .purple
+                        icon: "bag",
+                        tone: .purple
                     )
                     summaryCard(
                         title: "Most Selling Item",
                         value: rankedItems.byQty.first?.displayName ?? "—",
                         subtitle: rankedItems.byQty.first.map { "\($0.qty) sold · \(Formatters.formatMoney($0.revenue, currency: currency))" } ?? "No items",
-                        color: .orange
+                        icon: "rosette",
+                        tone: .orange
                     )
                 }
                 .padding(.horizontal, AppSpacing.md)
-                .redacted(reason: isLoading ? .placeholder : [])
 
                 if paidOrders.isEmpty && !isLoading {
                     ContentUnavailableView(
@@ -115,7 +110,8 @@ struct ReportsView: View {
                         systemImage: "chart.bar.doc.horizontal",
                         description: Text("Try selecting 7 Days, 30 Days, or a custom date window.")
                     )
-                    .padding()
+                    .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                    .padding(.horizontal, AppSpacing.md)
                 } else {
                     salesTrendCard.padding(.horizontal, AppSpacing.md)
                     peakTimingCard.padding(.horizontal, AppSpacing.md)
@@ -130,11 +126,12 @@ struct ReportsView: View {
                 }
 
                 PoweredByWatermark()
-                    .padding(.bottom, AppSpacing.md)
+                    .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 8)
         }
-        .background(Color(.systemGroupedBackground))
+        .scrollIndicators(.hidden)
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.large)
         .refreshable {
@@ -173,14 +170,27 @@ struct ReportsView: View {
         }
     }
 
-    private func summaryCard(title: String, value: String, subtitle: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+    private func summaryCard(title: String, value: String, subtitle: String, icon: String, tone: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                Spacer()
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(tone.opacity(0.14))
+                    .frame(width: 32, height: 32)
+                    .overlay(
+                        Image(systemName: icon)
+                            .font(.caption.bold())
+                            .foregroundStyle(tone)
+                    )
+            }
             Text(value)
-                .font(.headline.bold())
-                .foregroundStyle(color)
+                .font(.title3.bold())
+                .monospacedDigit()
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(subtitle)
@@ -189,30 +199,30 @@ struct ReportsView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
+        .cardSurface(padding: 14, cornerRadius: 20)
     }
 
     private var salesTrendCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Sales Trend")
-                .font(.headline)
+                .font(.headline.bold())
             Chart(series) { b in
                 AreaMark(x: .value("Period", b.label), y: .value("Revenue", b.revenue))
-                    .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [accentColor.opacity(0.32), .clear], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.catmullRom)
                 LineMark(x: .value("Period", b.label), y: .value("Revenue", b.revenue))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(accentColor)
                     .interpolationMethod(.catmullRom)
             }
             .frame(height: 170)
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var peakTimingCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Sales Peak Time & Day")
-                .font(.headline)
+                .font(.headline.bold())
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -236,18 +246,18 @@ struct ReportsView: View {
 
             Chart(peak.hourlyBuckets.filter { $0.hour >= 6 && $0.hour <= 23 }) { bucket in
                 BarMark(x: .value("Hour", "\(bucket.hour)"), y: .value("Sales", bucket.value))
-                    .foregroundStyle(bucket.hour == peak.peakHour?.hour ? Color.orange : Color.accentColor.opacity(0.7))
+                    .foregroundStyle(bucket.hour == peak.peakHour?.hour ? Color.orange : accentColor.opacity(0.72))
                     .cornerRadius(4)
             }
             .frame(height: 130)
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var grossNetCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Net & Gross Sales")
-                .font(.headline)
+                .font(.headline.bold())
             LabeledContent("Gross Sales", value: Formatters.formatMoney(grossNet.grossSales, currency: currency))
             LabeledContent("Discounts (\(String(format: "%.1f", grossNet.discountRatePct))%)", value: "-\(Formatters.formatMoney(grossNet.discounts, currency: currency))")
                 .foregroundStyle(.orange)
@@ -257,13 +267,13 @@ struct ReportsView: View {
             LabeledContent("Total Collected", value: Formatters.formatMoney(grossNet.totalCollected, currency: currency))
                 .font(.headline)
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var channelRatioCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Dine-In vs Takeaway Ratio")
-                .font(.headline)
+                .font(.headline.bold())
 
             GeometryReader { geo in
                 HStack(spacing: 2) {
@@ -312,13 +322,13 @@ struct ReportsView: View {
             .font(.caption2)
             .foregroundStyle(.secondary)
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var paymentCollectionsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("All Payment Amounts Collected")
-                .font(.headline)
+                .font(.headline.bold())
 
             ForEach(payments.rows) { row in
                 VStack(alignment: .leading, spacing: 4) {
@@ -328,6 +338,7 @@ struct ReportsView: View {
                         Spacer()
                         Text("\(Formatters.formatMoney(row.value, currency: currency)) · \(String(format: "%.0f", row.sharePct))%")
                             .font(.subheadline.bold())
+                            .monospacedDigit()
                     }
                     ProgressView(value: row.sharePct, total: 100)
                 }
@@ -339,21 +350,42 @@ struct ReportsView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var topItemsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Top Selling Items")
-                    .font(.headline)
+                    .font(.headline.bold())
                 Spacer()
-                Picker("Sort", selection: $rankByRevenue) {
-                    Text("By Qty").tag(false)
-                    Text("By Revenue").tag(true)
+                HStack(spacing: 2) {
+                    ForEach([(false, "Qty"), (true, "Revenue")], id: \.0) { isRev, label in
+                        let selected = rankByRevenue == isRev
+                        Button {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                rankByRevenue = isRev
+                            }
+                        } label: {
+                            Text(label)
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 32)
+                                .foregroundStyle(selected ? .white : .secondary)
+                                .background {
+                                    if selected {
+                                        Capsule()
+                                            .fill(accentColor)
+                                            .matchedGeometryEffect(id: "itemSortPill", in: rankNamespace)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
+                .padding(3)
+                .background(DigiPalette.mutedSurface(colorScheme))
+                .clipShape(Capsule())
             }
 
             let list = Array((rankByRevenue ? rankedItems.byRevenue : rankedItems.byQty).prefix(10))
@@ -368,18 +400,19 @@ struct ReportsView: View {
                     Spacer()
                     Text("\(item.qty)x · \(Formatters.formatMoney(item.revenue, currency: currency))")
                         .font(.caption.bold())
+                        .monospacedDigit()
                 }
                 if idx < list.count - 1 { Divider() }
             }
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private var registerAuditCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("Register & Shift Audit", systemImage: "shield.lefthalf.filled")
-                    .font(.headline)
+                    .font(.headline.bold())
                 Spacer()
                 NavigationLink("Security Log") {
                     AuditLogsView()
@@ -404,7 +437,7 @@ struct ReportsView: View {
                     .foregroundStyle(.red)
             }
         }
-        .cardSurface()
+        .cardSurface(padding: 16, cornerRadius: 20)
     }
 
     private func fetchReports() async {

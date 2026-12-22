@@ -6,6 +6,8 @@ struct SettledBillView: View {
 
     @Environment(ShopSettingsStore.self) private var settingsStore
     @Environment(POSStore.self) private var posStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isPrinting = false
@@ -15,109 +17,152 @@ struct SettledBillView: View {
     @State private var didAutoPrint = false
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: AppSpacing.md) {
-                // Celebratory Hero Banner
-                ZStack {
-                    if reduceMotion {
-                        BundleMediaImage(name: "settled-banner-poster", ext: "jpg", contentMode: .fill)
-                    } else {
-                        LoopingVideoPlayerView(resourceName: "settled-banner", posterName: "settled-banner-poster")
+                if sizeClass == .regular {
+                    HStack(alignment: .top, spacing: 16) {
+                        celebratoryBanner
+                            .frame(maxWidth: .infinity, minHeight: 280)
+                        ReceiptPreviewCard(order: order, shop: settingsStore.settings)
+                            .frame(maxWidth: .infinity)
                     }
-                    LinearGradient(
-                        colors: [Color.black.opacity(0.45), Color.black.opacity(0.68)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    VStack(spacing: 6) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 38))
-                            .foregroundStyle(.green)
-                        Text("Bill Settled")
-                            .font(.title3.bold())
-                            .foregroundStyle(.white)
-                        Text("Invoice \(order.invoiceNumber ?? "")")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.85))
-                        Text(Formatters.formatMoney(order.totalAmount, currency: currency))
-                            .font(.largeTitle.bold())
-                            .foregroundStyle(.white)
-                        Text("Paid by \((order.paymentMethod ?? "CASH").uppercased()) · \(order.resolvedOrderType.displayName)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding()
+                } else {
+                    celebratoryBanner
+                    ReceiptPreviewCard(order: order, shop: settingsStore.settings)
                 }
-                .frame(height: 196)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.horizontal, AppSpacing.md)
-
-                // Thermal Receipt Preview Card
-                ReceiptPreviewCard(order: order, shop: settingsStore.settings)
-                    .padding(.horizontal, AppSpacing.md)
 
                 if let feedbackMessage {
                     Text(feedbackMessage)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, AppSpacing.md)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
 
-                // Bottom Action Buttons
-                VStack(spacing: 10) {
-                    Button {
-                        Task { await printNow() }
-                    } label: {
-                        HStack {
-                            if isPrinting { ProgressView().tint(.white) }
-                            Label(isPrinting ? "Printing..." : "Print Bill", systemImage: "printer.fill")
-                                .font(.headline)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.accentColor)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .disabled(isPrinting)
-
-                    if let phone = order.customerPhone?.nilIfEmpty {
-                        Button {
-                            Task { await sendWhatsApp(phone: phone) }
-                        } label: {
-                            HStack {
-                                if isSendingWhatsApp { ProgressView() }
-                                Label(whatsAppSent ? "Sent on WhatsApp" : "Send via WhatsApp", systemImage: "message.fill")
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color.green.opacity(0.16))
-                            .foregroundStyle(.green)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .disabled(isSendingWhatsApp || whatsAppSent)
-                    }
-
-                    Button("Done · Back to Counter", action: onDone)
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .foregroundStyle(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .padding(.horizontal, AppSpacing.md)
+                actionBar
 
                 PoweredByWatermark()
-                    .padding(.bottom, AppSpacing.md)
+                    .padding(.bottom, AppSpacing.sm)
             }
+            .padding(.horizontal, AppSpacing.md)
             .padding(.top, 8)
         }
-        .background(Color(.systemGroupedBackground))
+        .scrollIndicators(.hidden)
+        .digiScreenBackground(accent: accentColor)
         .task {
             if settingsStore.printerSettings.autoPrint && !didAutoPrint {
                 didAutoPrint = true
                 await printNow()
+            }
+        }
+    }
+
+    private var celebratoryBanner: some View {
+        ZStack {
+            if reduceMotion {
+                BundleMediaImage(name: "settled-banner-poster", ext: "jpg", contentMode: .fill)
+            } else {
+                LoopingVideoPlayerView(resourceName: "settled-banner", posterName: "settled-banner-poster")
+            }
+            LinearGradient(
+                colors: [Color.black.opacity(0.30), Color.black.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(spacing: 8) {
+                Circle()
+                    .fill(Color.green.opacity(0.22))
+                    .frame(width: 56, height: 56)
+                    .overlay(
+                        Circle().stroke(Color.green.opacity(0.45), lineWidth: 1.5)
+                    )
+                    .overlay(
+                        Image(systemName: "checkmark")
+                            .font(.title2.bold())
+                            .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.65))
+                    )
+                    .shadow(color: Color.green.opacity(0.45), radius: 12)
+
+                Text("Bill settled")
+                    .font(.title3.bold())
+                    .foregroundStyle(.white)
+                Text("Invoice \(order.invoiceNumber ?? "")")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.82))
+                Text(Formatters.formatMoney(order.totalAmount, currency: currency))
+                    .font(.system(size: 36, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text("Paid by \((order.paymentMethod ?? "CASH").uppercased()) · \(order.resolvedOrderType.displayName)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
+            }
+            .padding(20)
+        }
+        .frame(minHeight: 204)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.green.opacity(0.35), lineWidth: 1)
+        )
+    }
+
+    private var actionBar: some View {
+        VStack(spacing: 10) {
+            if let phone = order.customerPhone?.nilIfEmpty {
+                Button {
+                    Task { await sendWhatsApp(phone: phone) }
+                } label: {
+                    HStack {
+                        if isSendingWhatsApp { ProgressView() }
+                        Label(whatsAppSent ? "Sent on WhatsApp" : "Send via WhatsApp", systemImage: "message.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Color.green.opacity(0.16))
+                    .foregroundStyle(Color.green)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Color.green.opacity(0.3), lineWidth: 1)
+                    )
+                }
+                .disabled(isSendingWhatsApp || whatsAppSent)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: onDone) {
+                    Label("Back", systemImage: "arrow.left")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(DigiPalette.card(colorScheme))
+                        .foregroundStyle(.primary)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                        )
+                }
+
+                Button {
+                    Task { await printNow() }
+                } label: {
+                    HStack {
+                        if isPrinting { ProgressView().tint(.white) }
+                        Label(isPrinting ? "Printing..." : "Print bill", systemImage: "printer.fill")
+                            .font(.headline)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(accentColor)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: accentColor.opacity(0.3), radius: 10, y: 4)
+                }
+                .frame(maxWidth: .infinity)
+                .layoutPriority(1)
+                .disabled(isPrinting)
             }
         }
     }
@@ -158,11 +203,12 @@ struct SettledBillView: View {
 struct ReceiptPreviewCard: View {
     let order: Order
     let shop: ShopSettings
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Invoice Preview")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Invoice preview", systemImage: "doc.text")
+                .font(.subheadline.weight(.bold))
 
             VStack(alignment: .leading, spacing: 8) {
                 VStack(spacing: 2) {
@@ -221,9 +267,14 @@ struct ReceiptPreviewCard: View {
                     .padding(.top, 4)
             }
             .padding(AppSpacing.md)
-            .background(Color(.tertiarySystemGroupedBackground))
+            .background(Color.white)
+            .foregroundStyle(Color.black)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+            )
         }
-        .cardSurface()
+        .cardSurface(padding: 14, cornerRadius: 20)
     }
 }
