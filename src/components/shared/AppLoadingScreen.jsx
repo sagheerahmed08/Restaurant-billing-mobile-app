@@ -134,7 +134,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       aria-valuenow={rounded}
       aria-busy={isLoading}
       aria-label={`Loading digidine, ${rounded}%`}
-      className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col items-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] select-none"
+      className="fixed inset-0 z-50 w-full h-full overflow-hidden flex flex-col items-center px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] select-none"
       style={{
         background: isDark
           ? 'linear-gradient(180deg, #090D16 0%, #0E1628 65%, #172542 100%)'

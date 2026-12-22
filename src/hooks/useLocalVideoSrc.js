@@ -3,8 +3,9 @@ import { Capacitor } from '@capacitor/core';
 
 /**
  * On native iOS WKWebView, AVFoundation cannot byte-range stream local MP4s
- * served over `capacitor://localhost` cleanly. Converting the bundled asset
- * to a `blob:` URL lets inline muted background videos autoplay immediately.
+ * served over `capacitor://localhost` and frequently blocks `blob:capacitor://`
+ * URLs in the out-of-process media player. Converting small bundled MP4 clips
+ * to a `data:video/mp4;base64,...` URI lets muted inline video autoplay cleanly.
  */
 export const useLocalVideoSrc = (src) => {
   const isIosNative = Capacitor.getPlatform() === 'ios';
@@ -17,18 +18,23 @@ export const useLocalVideoSrc = (src) => {
     }
 
     let cancelled = false;
-    let objectUrl = null;
     setResolved(null);
 
     fetch(src)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.blob();
+        return res.arrayBuffer();
       })
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setResolved(objectUrl);
+      .then((buf) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+        reader.readAsDataURL(new Blob([buf], { type: 'video/mp4' }));
+      }))
+      .then((dataUrl) => {
+        if (!cancelled && typeof dataUrl === 'string') {
+          setResolved(dataUrl);
+        }
       })
       .catch(() => {
         if (!cancelled) setResolved(src);
@@ -36,9 +42,6 @@ export const useLocalVideoSrc = (src) => {
 
     return () => {
       cancelled = true;
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [src, isIosNative]);
 

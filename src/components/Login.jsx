@@ -283,12 +283,12 @@ const Login = () => {
     }
   };
 
-  const appVersion = import.meta.env.VITE_APP_VERSION || '1.0.0';
+  const appVersion = import.meta.env.VITE_APP_VERSION || '1.1.4';
 
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden flex items-center justify-center px-4 sm:px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] bg-[#0C101B] text-[#F8F5F0]">
-      {/* Responsive portrait (mobile) / landscape (tablet & web) restaurant backdrop */}
-      <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
+    <div className="relative min-h-[100dvh] w-full overflow-x-clip flex items-center justify-center px-4 sm:px-5 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] text-[#F8F5F0]">
+      {/* Fixed full-bleed backdrop covering behind notch, Dynamic Island, and home indicator */}
+      <div className="fixed inset-0 pointer-events-none select-none overflow-hidden bg-[#0C101B]" aria-hidden="true">
         <img
           src={posterSrc}
           alt=""
@@ -298,13 +298,14 @@ const Login = () => {
           <AnimatePresence mode="wait">
             <motion.video
               ref={videoRef}
-              key={`${mediaVariant}-${resolvedVideoSrc}`}
+              key={`${mediaVariant}-${resolvedVideoSrc.slice(0, 64)}`}
               src={resolvedVideoSrc}
               poster={posterSrc}
               autoPlay
               loop
               muted
               playsInline
+              webkit-playsinline="true"
               preload="auto"
               onLoadedData={() => setVideoReady(true)}
               onCanPlay={() => setVideoReady(true)}
