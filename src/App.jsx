@@ -135,7 +135,7 @@ class AppErrorBoundary extends React.Component {
 }
 
 const FullscreenNotice = ({ title, description, actions }) => (
-  <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
+  <div className="min-h-[100dvh] flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
     <div className="w-full max-w-sm rounded-3xl p-6 border border-[#FFF4E5]/20 bg-[#141A29] text-center space-y-4 shadow-2xl">
       <div className="w-12 h-12 rounded-2xl bg-[#F5A65B]/15 text-[#F5A65B] flex items-center justify-center mx-auto">
         <AlertTriangle className="w-6 h-6" />

@@ -50,7 +50,13 @@ const nativeRememberStorage = {
         await Preferences.remove({ key }).catch(() => {});
         return;
       } catch {
-        // Fall through to memory if native Keystore storage fails
+        // Persist in Capacitor Preferences if native Keystore/Keychain throws.
+        try {
+          await Preferences.set({ key, value });
+          return;
+        } catch {
+          // Fall through to memory if all persistent stores fail
+        }
       }
     } else {
       await SecureAuthStorage?.removeItem({ key }).catch(() => {});

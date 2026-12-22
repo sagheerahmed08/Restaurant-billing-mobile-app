@@ -77,7 +77,7 @@ const PinLockScreen = () => {
   }, [handleBackspace, handleDigit, handleVerify, pin.length]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
+    <div className="min-h-[100dvh] flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
       <motion.form
         onSubmit={handleVerify}
         initial={{ opacity: 0, y: 12 }}

@@ -9,6 +9,7 @@ import { sendWhatsAppBill } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
 import { formatMoney } from '@/lib/format';
 import { notifySuccess } from '@/lib/haptics';
+import { useLocalVideoSrc } from '@/hooks/useLocalVideoSrc';
 import Invoice from '@/components/Invoice';
 import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
@@ -81,6 +82,7 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const baseUrl = import.meta.env.BASE_URL || './';
   const bannerPoster = `${baseUrl}settled-banner-poster.jpg`;
   const bannerVideo = `${baseUrl}settled-banner.mp4`;
+  const resolvedBannerVideo = useLocalVideoSrc(bannerVideo);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -110,11 +112,11 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
       <section className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#071914] text-white p-4 sm:p-6 text-center shadow-lg lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:justify-center">
         {/* HyperFrames celebratory emerald & gold ambient graphic */}
         <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
-          {reduceMotion ? (
+          {reduceMotion || !resolvedBannerVideo ? (
             <img src={bannerPoster} alt="" className="w-full h-full object-cover" />
           ) : (
             <video
-              src={bannerVideo}
+              src={resolvedBannerVideo}
               poster={bannerPoster}
               autoPlay
               loop

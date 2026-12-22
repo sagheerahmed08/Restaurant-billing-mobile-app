@@ -19,6 +19,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
   const hintRef = useRef(progressHint);
   const onReadyRef = useRef(onReady);
   const completedRef = useRef(false);
+  const mountedAtRef = useRef(typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   hintRef.current = progressHint;
   onReadyRef.current = onReady;
@@ -54,38 +55,43 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
     let bgFallbackTimer;
     let lastTime = performance.now();
 
+    const minSweepMs = 550;
     if (!isLoading) {
+      const elapsed = performance.now() - mountedAtRef.current;
+      const fallbackMs = Math.max(220, Math.round(minSweepMs - elapsed + 160));
       bgFallbackTimer = setTimeout(() => {
         progressRef.current = 100;
         setDisplayProgress(100);
         finish();
-      }, 220);
+      }, fallbackMs);
     }
 
     const tick = (now) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
+      const elapsed = now - mountedAtRef.current;
 
       const cur = progressRef.current;
       let next = cur;
 
-      if (isLoading) {
-        const floorTarget = Math.min(95, Math.max(cur, hintRef.current));
-        const creepTarget = Math.max(floorTarget, Math.min(95, cur + dt * 45));
-        next = cur + (creepTarget - cur) * Math.min(1, dt * 12);
-        if (next > 95) next = 95;
+      if (isLoading || elapsed < minSweepMs) {
+        const sweepCap = isLoading ? 95 : 96;
+        const floorTarget = Math.min(sweepCap, Math.max(cur, hintRef.current, (elapsed / minSweepMs) * 90));
+        const creepTarget = Math.max(floorTarget, Math.min(sweepCap, cur + dt * 110));
+        next = cur + (creepTarget - cur) * Math.min(1, dt * 14);
+        if (next > sweepCap) next = sweepCap;
       } else {
-        const step = Math.max(dt * 720, (100 - cur) * Math.min(1, dt * 22));
+        const step = Math.max(dt * 420, (100 - cur) * Math.min(1, dt * 18));
         next = Math.min(100, cur + step);
       }
 
       progressRef.current = next;
       setDisplayProgress(next);
 
-      if (!isLoading && next >= 99.6) {
+      if (!isLoading && elapsed >= minSweepMs && next >= 99.6) {
         progressRef.current = 100;
         setDisplayProgress(100);
-        doneTimer = setTimeout(finish, 40);
+        doneTimer = setTimeout(finish, 60);
         return;
       }
 
@@ -128,7 +134,7 @@ const AppLoadingScreen = ({ isLoading = true, progressHint = 0, onReady }) => {
       aria-valuenow={rounded}
       aria-busy={isLoading}
       aria-label={`Loading digidine, ${rounded}%`}
-      className="relative min-h-screen w-full overflow-hidden flex flex-col items-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] select-none"
+      className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col items-center px-6 pt-[env(safe-area-inset-top)] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] select-none"
       style={{
         background: isDark
           ? 'linear-gradient(180deg, #090D16 0%, #0E1628 65%, #172542 100%)'

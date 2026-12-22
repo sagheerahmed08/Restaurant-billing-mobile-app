@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { supabase } from '@/lib/supabase';
 import { rememberManager } from '@/lib/rememberStorage';
+import { useLocalVideoSrc } from '@/hooks/useLocalVideoSrc';
 import { tapLight } from '@/lib/haptics';
 import { mapAuthError, parseRateLimitSeconds, validateEmail } from '@/lib/authErrors';
 import OtpCodeInput from '@/components/auth/OtpCodeInput';
@@ -62,9 +63,14 @@ const Login = () => {
 
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
+  const videoRef = useRef(null);
 
   useEffect(() => {
-    emailInputRef.current?.focus();
+    const isDesktopPointer = !Capacitor.isNativePlatform()
+      && Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches);
+    if (isDesktopPointer) {
+      emailInputRef.current?.focus();
+    }
   }, []);
 
   useEffect(() => {
@@ -95,9 +101,14 @@ const Login = () => {
     return () => mqLayout.removeEventListener?.('change', onLayoutChange);
   }, []);
 
-  // Idle-defer backdrop video so first paint and input focus stay instant on mobile
+  // Idle-defer backdrop video on web so first paint stays instant; on native
+  // Capacitor the MP4 is bundled locally so mount right away.
   useEffect(() => {
     if (reduceMotion || shouldSkipBackdropVideo()) return undefined;
+    if (Capacitor.isNativePlatform()) {
+      setVideoMountAllowed(true);
+      return undefined;
+    }
     let idleId;
     let timer;
     const mountVideo = () => setVideoMountAllowed(true);
@@ -152,6 +163,15 @@ const Login = () => {
   const mediaVariant = isLandscape ? 'landscape' : 'portrait';
   const posterSrc = `${baseUrl}login-bg-${mediaVariant}-poster.jpg`;
   const videoSrc = `${baseUrl}login-bg-${mediaVariant}.mp4`;
+  const resolvedVideoSrc = useLocalVideoSrc(videoSrc);
+
+  useEffect(() => {
+    if (!videoMountAllowed || !resolvedVideoSrc || !videoRef.current) return;
+    const el = videoRef.current;
+    el.defaultMuted = true;
+    el.muted = true;
+    el.play?.().catch(() => {});
+  }, [videoMountAllowed, resolvedVideoSrc]);
 
   const triggerError = (msg) => {
     setError(msg);
@@ -266,7 +286,7 @@ const Login = () => {
   const appVersion = import.meta.env.VITE_APP_VERSION || '1.0.0';
 
   return (
-    <div className="relative min-h-screen overflow-hidden flex items-center justify-center px-4 sm:px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] bg-[#0C101B] text-[#F8F5F0]">
+    <div className="relative min-h-[100dvh] overflow-hidden flex items-center justify-center px-4 sm:px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] bg-[#0C101B] text-[#F8F5F0]">
       {/* Responsive portrait (mobile) / landscape (tablet & web) restaurant backdrop */}
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
         <img
@@ -274,19 +294,21 @@ const Login = () => {
           alt=""
           className="absolute inset-0 w-full h-full object-cover scale-[1.01]"
         />
-        {!reduceMotion && videoMountAllowed && (
+        {!reduceMotion && videoMountAllowed && resolvedVideoSrc && (
           <AnimatePresence mode="wait">
             <motion.video
-              key={mediaVariant}
-              src={videoSrc}
+              ref={videoRef}
+              key={`${mediaVariant}-${resolvedVideoSrc}`}
+              src={resolvedVideoSrc}
               poster={posterSrc}
               autoPlay
               loop
               muted
               playsInline
-              preload="metadata"
+              preload="auto"
               onLoadedData={() => setVideoReady(true)}
               onCanPlay={() => setVideoReady(true)}
+              onPlaying={() => setVideoReady(true)}
               initial={{ opacity: 0 }}
               animate={{ opacity: videoReady ? 1 : 0 }}
               exit={{ opacity: 0 }}
