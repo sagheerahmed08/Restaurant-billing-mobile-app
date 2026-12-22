@@ -115,8 +115,8 @@ struct SettledBillView: View {
                 Button {
                     Task { await sendWhatsApp(phone: phone) }
                 } label: {
-                    HStack {
-                        if isSendingWhatsApp { ProgressView() }
+                    HStack(spacing: 8) {
+                        if isSendingWhatsApp { ProgressView().tint(.green) }
                         Label(whatsAppSent ? "Sent on WhatsApp" : "Send via WhatsApp", systemImage: "message.fill")
                             .font(.subheadline.weight(.semibold))
                     }
@@ -128,40 +128,49 @@ struct SettledBillView: View {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(Color.green.opacity(0.3), lineWidth: 1)
                     )
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                .buttonStyle(.plain)
                 .disabled(isSendingWhatsApp || whatsAppSent)
             }
 
             HStack(spacing: 10) {
                 Button(action: onDone) {
-                    Label("Back", systemImage: "arrow.left")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(DigiPalette.card(colorScheme))
-                        .foregroundStyle(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
-                        )
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.left")
+                        Text("Back")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .frame(width: sizeClass == .regular ? 180 : 128, height: 50)
+                    .background(DigiPalette.card(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                .buttonStyle(.plain)
 
                 Button {
                     Task { await printNow() }
                 } label: {
-                    HStack {
+                    HStack(spacing: 8) {
                         if isPrinting { ProgressView().tint(.white) }
                         Label(isPrinting ? "Printing..." : "Print bill", systemImage: "printer.fill")
                             .font(.headline)
                     }
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(accentColor)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .shadow(color: accentColor.opacity(0.3), radius: 10, y: 4)
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .frame(maxWidth: .infinity)
-                .layoutPriority(1)
+                .buttonStyle(.plain)
                 .disabled(isPrinting)
             }
         }
