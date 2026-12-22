@@ -314,7 +314,7 @@ struct DashboardView: View {
                 }
             }
             .chartXSelection(value: $selectedHour)
-            .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 210 : 124), maxHeight: expandChart ? .infinity : nil)
+            .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 170 : 124), maxHeight: expandChart ? .infinity : nil)
         }
         .frame(maxHeight: expandChart ? .infinity : nil, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
@@ -397,7 +397,7 @@ struct DashboardView: View {
                 .frame(minHeight: 36)
             }
 
-            let recent = Array(posStore.todayPaidOrders.prefix(sizeClass == .regular ? 7 : 5))
+            let recent = Array(posStore.todayPaidOrders.prefix(5))
             if recent.isEmpty {
                 VStack {
                     Spacer(minLength: 0)
