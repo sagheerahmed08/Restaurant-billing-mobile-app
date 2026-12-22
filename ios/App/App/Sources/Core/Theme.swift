@@ -145,11 +145,13 @@ struct CardSurfaceModifier: ViewModifier {
                 )
                 .frame(height: 1)
                 .padding(.horizontal, 14)
+                .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                    .allowsHitTesting(false)
             )
             .shadow(
                 color: colorScheme == .dark

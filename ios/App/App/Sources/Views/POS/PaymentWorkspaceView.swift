@@ -61,7 +61,7 @@ struct PaymentWorkspaceView: View {
                             .frame(width: 40, height: 40)
                             .background(DigiPalette.card(colorScheme))
                             .clipShape(Circle())
-                            .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1))
+                            .overlay(Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1).allowsHitTesting(false))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Back to order")
@@ -284,6 +284,7 @@ struct PaymentWorkspaceView: View {
                             .overlay(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .stroke(selected ? accentColor : DigiPalette.border(colorScheme), lineWidth: selected ? 1.5 : 1)
+                                    .allowsHitTesting(false)
                             )
                         }
                         .buttonStyle(.plain)
@@ -377,6 +378,7 @@ struct PaymentWorkspaceView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                            .allowsHitTesting(false)
                     )
             }
             .disabled(isSubmitting)

@@ -108,6 +108,7 @@ struct MenuListView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                            .allowsHitTesting(false)
                     )
                     .padding(.horizontal, AppSpacing.md)
 

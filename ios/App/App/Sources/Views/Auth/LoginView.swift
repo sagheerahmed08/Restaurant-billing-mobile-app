@@ -159,6 +159,7 @@ struct LoginView: View {
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .stroke(focusedField == .email ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .email ? 1.5 : 1)
+                                        .allowsHitTesting(false)
                                 )
                         }
 
@@ -231,11 +232,13 @@ struct LoginView: View {
                         )
                         .frame(height: 1)
                         .padding(.horizontal, 18)
+                        .allowsHitTesting(false)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                            .allowsHitTesting(false)
                     )
                     .frame(maxWidth: 420)
                     .environment(\.colorScheme, .dark)
@@ -298,6 +301,7 @@ struct LoginView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(focusedField == .password ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .password ? 1.5 : 1)
+                    .allowsHitTesting(false)
             )
         }
     }
@@ -337,6 +341,7 @@ struct LoginView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(focusedField == .otp ? amber : Color.white.opacity(0.18), lineWidth: focusedField == .otp ? 1.5 : 1)
+                            .allowsHitTesting(false)
                     )
             }
         }

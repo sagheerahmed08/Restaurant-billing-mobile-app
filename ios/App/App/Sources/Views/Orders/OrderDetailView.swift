@@ -290,6 +290,7 @@ struct OrderDetailView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.red.opacity(0.32), lineWidth: 1)
+                    .allowsHitTesting(false)
             )
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 1.5, pressing: { pressing in

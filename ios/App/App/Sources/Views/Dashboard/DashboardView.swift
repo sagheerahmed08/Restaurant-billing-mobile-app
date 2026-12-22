@@ -61,6 +61,7 @@ struct DashboardView: View {
                                     .clipShape(Circle())
                                     .overlay(
                                         Circle().stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                                            .allowsHitTesting(false)
                                     )
 
                                 if !posStore.visibleAlerts.isEmpty {

@@ -77,47 +77,53 @@ struct MainTabView: View {
         ZStack {
             DigiDineCanvasBackground(accent: accentColor)
 
-            Group {
-                switch selectedTab {
-                case .dashboard:
-                    DashboardView(selectedTab: $selectedTab)
-                case .dineIn:
-                    OrderChannelRootView(orderType: .dineIn)
-                case .takeaway:
-                    OrderChannelRootView(orderType: .takeaway)
-                case .menu:
-                    if authStore.can(.menuManage) {
-                        MenuListView()
-                    } else {
-                        DashboardView(selectedTab: $selectedTab)
-                    }
-                case .settings:
-                    if authStore.can(.settingsAccess) {
-                        SettingsHomeView()
-                    } else {
-                        DashboardView(selectedTab: $selectedTab)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Reserve clearance for the floating glass navigation pill so content and watermarks never collide with it.
-            .safeAreaPadding(useSideRail ? .leading : .bottom, useSideRail ? 96 : 84)
-        }
-        .overlay(alignment: useSideRail ? .leading : .bottom) {
             if useSideRail {
-                sideFloatingRail
-                    .padding(.leading, 12)
-                    .padding(.vertical, 10)
+                tabContent
+                    .safeAreaInset(edge: .leading, spacing: 0) {
+                        sideFloatingRail
+                            .padding(.leading, 12)
+                            .padding(.vertical, 10)
+                    }
             } else {
-                bottomFloatingPill
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                tabContent
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        bottomFloatingPill
+                            .padding(.horizontal, 16)
+                            .padding(.top, 4)
+                            .padding(.bottom, 6)
+                    }
             }
         }
         .onChange(of: selectedTab) { _, _ in
             authStore.recordUserActivity()
             HapticService.selection()
         }
+    }
+
+    private var tabContent: some View {
+        Group {
+            switch selectedTab {
+            case .dashboard:
+                DashboardView(selectedTab: $selectedTab)
+            case .dineIn:
+                OrderChannelRootView(orderType: .dineIn)
+            case .takeaway:
+                OrderChannelRootView(orderType: .takeaway)
+            case .menu:
+                if authStore.can(.menuManage) {
+                    MenuListView()
+                } else {
+                    DashboardView(selectedTab: $selectedTab)
+                }
+            case .settings:
+                if authStore.can(.settingsAccess) {
+                    SettingsHomeView()
+                } else {
+                    DashboardView(selectedTab: $selectedTab)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var bottomFloatingPill: some View {
@@ -129,24 +135,28 @@ struct MainTabView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
         .frame(maxWidth: 460)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .background(
-            DigiPalette.popover(colorScheme)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        )
-        .overlay(alignment: .top) {
-            LinearGradient(
-                colors: [.clear, DigiPalette.glassSheen(colorScheme), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(height: 1)
-            .padding(.horizontal, 22)
-        }
-        .overlay(
+        .background {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
-        )
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(DigiPalette.popover(colorScheme))
+                )
+                .overlay(alignment: .top) {
+                    LinearGradient(
+                        colors: [.clear, DigiPalette.glassSheen(colorScheme), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(height: 1)
+                    .padding(.horizontal, 22)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                )
+                .allowsHitTesting(false)
+        }
         .shadow(
             color: colorScheme == .dark
                 ? Color.black.opacity(0.60)
@@ -168,15 +178,19 @@ struct MainTabView: View {
         }
         .frame(width: 76)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .background(
-            DigiPalette.popover(colorScheme)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        )
-        .overlay(
+        .background {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
-        )
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(DigiPalette.popover(colorScheme))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                )
+                .allowsHitTesting(false)
+        }
         .shadow(
             color: colorScheme == .dark
                 ? Color.black.opacity(0.60)
@@ -231,6 +245,7 @@ struct MainTabView: View {
                                 .stroke(accentColor.opacity(0.28), lineWidth: 1)
                         )
                         .matchedGeometryEffect(id: "floatingNavHighlight", in: navNamespace)
+                        .allowsHitTesting(false)
                 }
             }
             .contentShape(Rectangle())

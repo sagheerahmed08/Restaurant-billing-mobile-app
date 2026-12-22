@@ -275,6 +275,7 @@ struct CounterOrderView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(qtyInCart > 0 ? accentColor.opacity(0.55) : DigiPalette.border(colorScheme), lineWidth: qtyInCart > 0 ? 1.5 : 1)
+                    .allowsHitTesting(false)
             )
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.05), radius: 8, y: 4)
         }
