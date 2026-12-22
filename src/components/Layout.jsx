@@ -35,8 +35,8 @@ const Layout = ({ children }) => {
   // No gradient on this wrapper: the layered tints now live on <body>, so it
   // stays transparent and lets them show through the whole app.
   return (
-    <div className="min-h-[100dvh] text-foreground md:pl-24">
-      <main className="max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+92px)] md:pb-[calc(env(safe-area-inset-bottom)+2.5rem)] min-h-[100dvh] flex flex-col [&>*]:min-w-0 [&>*]:w-full">
+    <div className="min-h-[100dvh] text-foreground md:pl-[calc(env(safe-area-inset-left)+6rem)] md:pr-[env(safe-area-inset-right)]">
+      <main className="max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+92px)] md:pb-[calc(env(safe-area-inset-bottom)+2.5rem)] min-h-[100dvh] flex flex-col [&>*]:min-w-0 [&>*]:w-full">
         {children}
         <footer
           aria-label="App watermark"
@@ -48,12 +48,12 @@ const Layout = ({ children }) => {
         </footer>
       </main>
 
-      {/* Tablet & desktop side navigation rail */}
+      {/* Tablet, landscape phone & desktop side navigation rail */}
       <nav
         aria-label="Primary navigation"
-        className="hidden md:flex fixed inset-y-0 left-0 z-40 w-24 items-center justify-center pl-[calc(env(safe-area-inset-left)+12px)] pr-2 py-4 pointer-events-none"
+        className="hidden md:flex fixed inset-y-0 left-0 z-40 items-center justify-center pl-[calc(env(safe-area-inset-left)+12px)] pr-2 py-2 sm:py-4 pointer-events-none"
       >
-        <div className="glass-sheen pointer-events-auto w-full bg-popover border border-border shadow-[0_12px_40px_-8px_hsl(220_40%_20%/0.25)] dark:shadow-[0_12px_40px_-8px_hsl(220_60%_2%/0.7)] rounded-[28px] py-2.5 px-1.5 flex flex-col items-stretch gap-1">
+        <div className="glass-sheen pointer-events-auto w-[4.75rem] max-h-[calc(100dvh-1rem)] overflow-y-auto no-scrollbar bg-popover border border-border shadow-[0_12px_40px_-8px_hsl(220_40%_20%/0.25)] dark:shadow-[0_12px_40px_-8px_hsl(220_60%_2%/0.7)] rounded-[28px] py-2 [@media(max-height:500px)]:py-1.5 px-1.5 flex flex-col items-stretch gap-1 [@media(max-height:500px)]:gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
@@ -61,7 +61,7 @@ const Layout = ({ children }) => {
               <Link
                 key={item.path}
                 to={item.path}
-                className="press relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl"
+                className="press relative flex flex-col items-center justify-center gap-1 [@media(max-height:500px)]:gap-0.5 py-2.5 [@media(max-height:500px)]:py-1.5 px-1 rounded-2xl shrink-0"
                 aria-label={item.label}
               >
                 {active && (
@@ -84,7 +84,7 @@ const Layout = ({ children }) => {
       {/* Mobile bottom floating navigation */}
       <nav
         aria-label="Primary navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(env(safe-area-inset-bottom)+12px)] pointer-events-none"
       >
         <div className="glass-sheen pointer-events-auto w-full max-w-md bg-popover border border-border shadow-[0_12px_40px_-8px_hsl(220_40%_20%/0.25)] dark:shadow-[0_12px_40px_-8px_hsl(220_60%_2%/0.7)] rounded-[28px] px-1.5 py-2 flex items-center justify-between">
           {navItems.map((item) => {
