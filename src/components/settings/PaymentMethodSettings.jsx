@@ -13,11 +13,12 @@ const PaymentMethodSettings = () => {
 
   const methods = getPaymentMethods(settings.currency);
   const enabled = settings.paymentMethods || {};
-  const enabledCount = methods.filter((m) => enabled[m.key] !== false).length;
+  const isMethodOn = (m) => (m.key === 'split' && enabled.split === undefined ? enabled.card !== false : enabled[m.key] !== false);
+  const enabledCount = methods.filter(isMethodOn).length;
 
   const toggle = async (method) => {
     tapLight();
-    const next = enabled[method.key] === false;
+    const next = !isMethodOn(method);
     // At least one method has to stay on or settlement becomes impossible.
     if (!next && enabledCount === 1) {
       toast({
@@ -27,7 +28,8 @@ const PaymentMethodSettings = () => {
       });
       return;
     }
-    const res = await updateSetting('paymentMethods', { ...enabled, [method.key]: next });
+    const patch = method.key === 'split' ? { ...enabled, split: next, card: next } : { ...enabled, [method.key]: next };
+    const res = await updateSetting('paymentMethods', patch);
     if (res && !res.ok) {
       toast({
         title: 'Could not update payment method',
@@ -52,7 +54,7 @@ const PaymentMethodSettings = () => {
       <div className="rounded-2xl bg-card border border-border divide-y divide-border">
         {methods.map((method) => {
           const Icon = method.icon;
-          const isOn = enabled[method.key] !== false;
+          const isOn = isMethodOn(method);
           return (
             <motion.button
               key={method.key}

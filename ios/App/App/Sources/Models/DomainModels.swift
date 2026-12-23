@@ -209,15 +209,41 @@ struct CurrencyConfig: Codable, Hashable {
 struct PaymentMethodsConfig: Codable, Hashable {
     var cash: Bool
     var upi: Bool
-    var card: Bool
+    var split: Bool
 
-    static let allEnabled = PaymentMethodsConfig(cash: true, upi: true, card: true)
+    static let allEnabled = PaymentMethodsConfig(cash: true, upi: true, split: true)
+
+    init(cash: Bool, upi: Bool, split: Bool) {
+        self.cash = cash
+        self.upi = upi
+        self.split = split
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case cash, upi, split, card
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.cash = try c.decodeIfPresent(Bool.self, forKey: .cash) ?? true
+        self.upi = try c.decodeIfPresent(Bool.self, forKey: .upi) ?? true
+        let fallbackCard = try c.decodeIfPresent(Bool.self, forKey: .card) ?? true
+        self.split = try c.decodeIfPresent(Bool.self, forKey: .split) ?? fallbackCard
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(cash, forKey: .cash)
+        try c.encode(upi, forKey: .upi)
+        try c.encode(split, forKey: .split)
+        try c.encode(split, forKey: .card)
+    }
 
     var enabledMethods: [PaymentMethod] {
         var list: [PaymentMethod] = []
         if cash { list.append(.cash) }
         if upi { list.append(.upi) }
-        if card { list.append(.card) }
+        if split { list.append(.split) }
         return list.isEmpty ? [.cash] : list
     }
 }
@@ -527,7 +553,7 @@ enum DiscountType: String, Codable, CaseIterable, Identifiable {
 enum PaymentMethod: String, Codable, CaseIterable, Identifiable {
     case cash = "CASH"
     case upi = "UPI"
-    case card = "CARD"
+    case split = "SPLIT"
 
     var id: String { rawValue }
 
@@ -535,7 +561,7 @@ enum PaymentMethod: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .cash: return "Cash"
         case .upi: return "UPI"
-        case .card: return "Card"
+        case .split: return "Split"
         }
     }
 
@@ -543,7 +569,41 @@ enum PaymentMethod: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .cash: return "banknote"
         case .upi: return "iphone.gen3"
-        case .card: return "creditcard"
+        case .split: return "square.split.2x1"
+        }
+    }
+
+    static func formatSplit(cash: Double, upi: Double) -> String {
+        let posix = Locale(identifier: "en_US_POSIX")
+        let cashStr = String(format: "%.2f", locale: posix, max(0, cash))
+        let upiStr = String(format: "%.2f", locale: posix, max(0, upi))
+        return "SPLIT (CASH \(cashStr) + UPI \(upiStr))"
+    }
+
+    static func extractAmount(after label: String, in raw: String) -> Double? {
+        let pattern = "(?i)\\b\(NSRegularExpression.escapedPattern(for: label))\\s+([0-9]+(?:\\.[0-9]+)?)"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = raw as NSString
+        guard let match = regex.firstMatch(in: raw, range: NSRange(location: 0, length: ns.length)),
+              match.numberOfRanges >= 2 else { return nil }
+        return Double(ns.substring(with: match.range(at: 1)))
+    }
+}
+
+struct OrderPaymentBreakdown: Hashable {
+    let primaryMethod: String
+    let isSplit: Bool
+    let cashAmount: Double
+    let upiAmount: Double
+    let cardAmount: Double
+
+    var displayTitle: String {
+        if isSplit { return "Split (Cash + UPI)" }
+        switch primaryMethod.uppercased() {
+        case "CASH": return "Cash"
+        case "UPI": return "UPI"
+        case "CARD": return "Card"
+        default: return primaryMethod.isEmpty ? "Cash" : primaryMethod
         }
     }
 }
@@ -752,6 +812,43 @@ struct Order: Codable, Identifiable, Hashable {
         guard status == "paid", let updated = Formatters.parseDate(updatedAt) else { return false }
         guard let closed = Formatters.parseDate(closedAt) else { return true }
         return updated.timeIntervalSince(closed) > 15
+    }
+
+    var paymentBreakdown: OrderPaymentBreakdown {
+        let raw = (paymentMethod ?? "CASH").trimmingCharacters(in: .whitespacesAndNewlines)
+        let upper = raw.uppercased()
+        if upper.hasPrefix("SPLIT") {
+            let parsedCash = PaymentMethod.extractAmount(after: "CASH", in: raw)
+            let parsedUpi = PaymentMethod.extractAmount(after: "UPI", in: raw)
+            if let c = parsedCash, let u = parsedUpi {
+                return OrderPaymentBreakdown(
+                    primaryMethod: "SPLIT",
+                    isSplit: true,
+                    cashAmount: Formatters.roundMoney(c),
+                    upiAmount: Formatters.roundMoney(u),
+                    cardAmount: 0
+                )
+            }
+            let fallbackCash = Formatters.roundMoney(min(totalAmount, max(0, amountReceived ?? 0)))
+            let fallbackUpi = Formatters.roundMoney(max(0, totalAmount - fallbackCash))
+            return OrderPaymentBreakdown(
+                primaryMethod: "SPLIT",
+                isSplit: true,
+                cashAmount: fallbackCash,
+                upiAmount: fallbackUpi,
+                cardAmount: 0
+            )
+        }
+        switch upper {
+        case "CASH":
+            return OrderPaymentBreakdown(primaryMethod: "CASH", isSplit: false, cashAmount: totalAmount, upiAmount: 0, cardAmount: 0)
+        case "UPI":
+            return OrderPaymentBreakdown(primaryMethod: "UPI", isSplit: false, cashAmount: 0, upiAmount: totalAmount, cardAmount: 0)
+        case "CARD":
+            return OrderPaymentBreakdown(primaryMethod: "CARD", isSplit: false, cashAmount: 0, upiAmount: 0, cardAmount: totalAmount)
+        default:
+            return OrderPaymentBreakdown(primaryMethod: upper.isEmpty ? "CASH" : upper, isSplit: false, cashAmount: 0, upiAmount: 0, cardAmount: 0)
+        }
     }
 }
 

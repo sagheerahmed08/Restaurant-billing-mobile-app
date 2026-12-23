@@ -159,7 +159,11 @@ struct OrderDetailView: View {
             Group {
                 LabeledContent("Order Type", value: order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)
                 LabeledContent("Date", value: Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))
-                if let pm = order.paymentMethod?.nilIfEmpty {
+                if order.paymentBreakdown.isSplit {
+                    LabeledContent("Payment", value: "Split (Cash + UPI)")
+                    LabeledContent("Cash Paid", value: Formatters.formatMoney(order.paymentBreakdown.cashAmount, currency: currency))
+                    LabeledContent("UPI Paid", value: Formatters.formatMoney(order.paymentBreakdown.upiAmount, currency: currency))
+                } else if let pm = order.paymentMethod?.nilIfEmpty {
                     LabeledContent("Payment", value: pm.uppercased())
                 }
             }
@@ -404,6 +408,8 @@ struct EditOrderSheet: View {
     @State private var discountType: DiscountType
     @State private var discountValueText: String
     @State private var paymentMethod: PaymentMethod
+    @State private var splitCashText: String
+    @State private var splitUpiText: String
     @State private var showAddItemPicker = false
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -425,7 +431,11 @@ struct EditOrderSheet: View {
         _discountType = State(initialValue: DiscountType(rawValue: order.discountType ?? "flat") ?? .flat)
         let dv = order.discountValue ?? 0
         _discountValueText = State(initialValue: dv > 0 ? String(format: "%.2f", dv) : "")
-        _paymentMethod = State(initialValue: PaymentMethod(rawValue: (order.paymentMethod ?? "CASH").uppercased()) ?? .cash)
+        let pb = order.paymentBreakdown
+        let posix = Locale(identifier: "en_US_POSIX")
+        _paymentMethod = State(initialValue: pb.isSplit ? .split : (PaymentMethod(rawValue: pb.primaryMethod) ?? .cash))
+        _splitCashText = State(initialValue: pb.isSplit ? String(format: "%.2f", locale: posix, pb.cashAmount) : "")
+        _splitUpiText = State(initialValue: pb.isSplit ? String(format: "%.2f", locale: posix, pb.upiAmount) : "")
     }
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
@@ -441,10 +451,19 @@ struct EditOrderSheet: View {
 
     private var selectablePaymentMethods: [PaymentMethod] {
         var set = settingsStore.settings.paymentMethods.enabledMethods
-        if let orig = PaymentMethod(rawValue: (order.paymentMethod ?? "").uppercased()), !set.contains(orig) {
+        let resolved: PaymentMethod? = order.paymentBreakdown.isSplit ? .split : PaymentMethod(rawValue: order.paymentBreakdown.primaryMethod)
+        if let orig = resolved, !set.contains(orig) {
             set.append(orig)
         }
         return set
+    }
+
+    private var editSplitValid: Bool {
+        guard paymentMethod == .split else { return true }
+        let c = Formatters.roundMoney(Double(splitCashText) ?? -1)
+        let u = Formatters.roundMoney(Double(splitUpiText) ?? -1)
+        let total = Formatters.roundMoney(totals.totalAmount)
+        return c > 0 && u > 0 && total > 0 && abs((c + u) - total) <= 0.01
     }
 
     var body: some View {
@@ -522,6 +541,27 @@ struct EditOrderSheet: View {
                             Text(m.displayName).tag(m)
                         }
                     }
+                    if paymentMethod == .split {
+                        HStack {
+                            Text("Cash (\(currency.symbol))")
+                            Spacer()
+                            TextField("0.00", text: $splitCashText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        HStack {
+                            Text("UPI (\(currency.symbol))")
+                            Spacer()
+                            TextField("0.00", text: $splitUpiText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        if !editSplitValid {
+                            Text("Cash and UPI must both be > 0 and equal \(Formatters.formatMoney(totals.totalAmount, currency: currency)).")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
                     HStack {
                         Picker("Discount", selection: $discountType) {
                             Text(currency.symbol).tag(DiscountType.flat)
@@ -555,7 +595,7 @@ struct EditOrderSheet: View {
                     Button("Save") {
                         Task { await save() }
                     }
-                    .disabled(items.isEmpty || isSaving)
+                    .disabled(items.isEmpty || isSaving || !editSplitValid)
                 }
             }
         }
@@ -594,20 +634,31 @@ struct EditOrderSheet: View {
                 ]
             }
             let discVal = Double(discountValueText) ?? 0
+            let pmString: String
+            let recValue: Any
+            if paymentMethod == .split {
+                let c = Formatters.roundMoney(Double(splitCashText) ?? 0)
+                let u = Formatters.roundMoney(Double(splitUpiText) ?? 0)
+                pmString = PaymentMethod.formatSplit(cash: c, upi: u)
+                recValue = c
+            } else {
+                pmString = paymentMethod.rawValue
+                recValue = paymentMethod == .cash ? (order.amountReceived ?? totals.totalAmount) : NSNull()
+            }
             let params: [String: Any] = [
                 "p_order_id": order.id,
                 "p_customer_id": customerId as Any? ?? NSNull(),
                 "p_customer_name": customerName.nilIfEmpty as Any? ?? NSNull(),
                 "p_customer_phone": customerPhone.nilIfEmpty as Any? ?? NSNull(),
                 "p_table_name": order.tableName ?? order.resolvedOrderType.displayName,
-                "p_payment_method": paymentMethod.rawValue,
+                "p_payment_method": pmString,
                 "p_discount_type": discountType.rawValue,
                 "p_discount_value": discVal,
                 "p_subtotal": totals.subtotal,
                 "p_discount_amount": totals.discountAmount,
                 "p_tax_amount": totals.taxAmount,
                 "p_total_amount": totals.totalAmount,
-                "p_amount_received": paymentMethod == .cash ? (order.amountReceived ?? totals.totalAmount) : NSNull(),
+                "p_amount_received": recValue,
                 "p_items": pItems
             ]
             let _: EmptyJSON = try await SupabaseClient.shared.rpc(name: "update_settled_invoice", params: params)

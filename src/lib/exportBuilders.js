@@ -31,6 +31,8 @@ export const sanitizeSpreadsheetText = (raw) => {
   return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
 };
 
+import { parsePaymentBreakdown } from '@/lib/paymentMethods';
+
 const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 
 const fmtIso = (iso) => {
@@ -181,6 +183,8 @@ export const buildSalesReportSections = ({
         'Customer Name',
         'Customer Phone',
         'Payment Method',
+        'Cash Amount',
+        'UPI Amount',
         'Subtotal',
         'Discount Type',
         'Discount Value',
@@ -193,10 +197,11 @@ export const buildSalesReportSections = ({
         'Edited?',
         'Last Edited At (ISO)',
       ],
-      moneyCols: [9, 12, 13, 14, 15, 16],
+      moneyCols: [9, 10, 11, 14, 15, 16, 17, 18],
       rows: orders.map((order) => {
         const total = round2(order.total_amount);
-        const isCash = String(order.payment_method || '').toUpperCase() === 'CASH';
+        const pb = parsePaymentBreakdown(order.payment_method, total, order.amount_received);
+        const isCash = pb.primaryMethod === 'CASH';
         const hasTender = isCash && order.amount_received !== null && order.amount_received !== undefined;
         const tendered = hasTender ? round2(order.amount_received) : '';
         const change = hasTender ? round2(Math.max(0, Number(order.amount_received) - total)) : '';
@@ -210,6 +215,8 @@ export const buildSalesReportSections = ({
           order.customer_name || 'Walk-in customer',
           order.customer_phone || '',
           order.payment_method || '',
+          pb.cashAmount,
+          pb.upiAmount,
           round2(order.subtotal),
           order.discount_type || '',
           order.discount_value ? round2(order.discount_value) : 0,

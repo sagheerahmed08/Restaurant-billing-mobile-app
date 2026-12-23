@@ -1,3 +1,5 @@
+import { parsePaymentBreakdown } from '@/lib/paymentMethods';
+
 const PAYMENT_LABELS = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -206,23 +208,41 @@ export const computePaymentSummary = (orders = []) => {
   let cashChangeRaw = 0;
 
   for (const order of orders) {
-    const rawKey = order.payment_method || 'Unrecorded';
-    const key = String(rawKey).toUpperCase();
-    const label = PAYMENT_LABELS[key] || PAYMENT_LABELS[rawKey] || rawKey;
     const amount = Number(order.total_amount || 0);
-
+    const pb = parsePaymentBreakdown(order.payment_method, amount, order.amount_received);
     totalRaw += amount;
-    if (key === 'CASH') {
-      cashTotalRaw += amount;
-      if (order.amount_received !== null && order.amount_received !== undefined) {
-        cashChangeRaw += Math.max(0, Number(order.amount_received) - amount);
-      }
-    }
 
-    const bucket = grouped.get(label) || { key, label, count: 0, value: 0, sharePct: 0 };
-    bucket.count += 1;
-    bucket.value = roundMoney(bucket.value + amount);
-    grouped.set(label, bucket);
+    if (pb.isSplit) {
+      if (pb.cashAmount > 0) {
+        cashTotalRaw += pb.cashAmount;
+        const cashBucket = grouped.get('Cash') || { key: 'CASH', label: 'Cash', count: 0, value: 0, sharePct: 0 };
+        cashBucket.count += 1;
+        cashBucket.value = roundMoney(cashBucket.value + pb.cashAmount);
+        grouped.set('Cash', cashBucket);
+      }
+      if (pb.upiAmount > 0) {
+        const upiBucket = grouped.get('UPI') || { key: 'UPI', label: 'UPI', count: 0, value: 0, sharePct: 0 };
+        upiBucket.count += 1;
+        upiBucket.value = roundMoney(upiBucket.value + pb.upiAmount);
+        grouped.set('UPI', upiBucket);
+      }
+    } else {
+      const rawKey = order.payment_method || 'Unrecorded';
+      const key = String(rawKey).toUpperCase();
+      const label = PAYMENT_LABELS[key] || PAYMENT_LABELS[rawKey] || rawKey;
+
+      if (key === 'CASH') {
+        cashTotalRaw += amount;
+        if (order.amount_received !== null && order.amount_received !== undefined) {
+          cashChangeRaw += Math.max(0, Number(order.amount_received) - amount);
+        }
+      }
+
+      const bucket = grouped.get(label) || { key, label, count: 0, value: 0, sharePct: 0 };
+      bucket.count += 1;
+      bucket.value = roundMoney(bucket.value + amount);
+      grouped.set(label, bucket);
+    }
   }
 
   const totalCollected = roundMoney(totalRaw);

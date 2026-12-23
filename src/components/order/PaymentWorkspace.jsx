@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ArrowLeft, Percent, User, Wallet, ChefHat, ReceiptText, Phone, ChevronDown } from 'lucide-react';
 import TabHighlight from '@/components/ui/tab-highlight';
 import { Button } from '@/components/ui/button';
@@ -35,20 +35,8 @@ const PaymentWorkspace = ({
   secondaryLabel,
   onSecondary,
 }) => {
-  // The bill's item list folds away on a tap. It starts open where there is
-  // room for it (landscape tablet) and folded on phones and portrait
-  // tablets, where the totals are what matter at the till.
-  const [billOpen, setBillOpen] = useState(
-    () => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 1024px)').matches
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia?.('(min-width: 1024px)');
-    if (!mq) return undefined;
-    const onChange = (e) => { if (e.matches) setBillOpen(true); };
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
+  // Show the order items list expanded by default on all viewports.
+  const [billOpen, setBillOpen] = useState(true);
   const billCount = items.reduce((sum, line) => sum + line.quantity, 0);
 
   const discountTabId = `discount-type-${useId()}`;

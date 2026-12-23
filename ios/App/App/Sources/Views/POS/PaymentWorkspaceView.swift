@@ -21,7 +21,9 @@ struct PaymentWorkspaceView: View {
 
     @State private var selectedMethod: PaymentMethod = .cash
     @State private var cashReceivedText = ""
-    @State private var showItems = false
+    @State private var splitCashText = ""
+    @State private var splitUpiText = ""
+    @State private var showItems = true
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
@@ -48,6 +50,60 @@ struct PaymentWorkspaceView: View {
     private var cashDelta: Double? {
         guard selectedMethod == .cash, let tendered = parsedCashTendered else { return nil }
         return Formatters.roundMoney(tendered - totals.totalAmount)
+    }
+
+    private var splitValidation: (cash: Double, upi: Double, sum: Double, isValid: Bool, message: String?, isError: Bool) {
+        let total = Formatters.roundMoney(totals.totalAmount)
+        let cashTrim = splitCashText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upiTrim = splitUpiText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let rawCash = cashTrim.isEmpty ? 0 : Double(cashTrim)
+        let rawUpi = upiTrim.isEmpty ? 0 : Double(upiTrim)
+
+        guard let cashVal = rawCash, let upiVal = rawUpi, cashVal >= 0, upiVal >= 0 else {
+            return (0, 0, 0, false, "Enter valid positive numbers for Cash and UPI.", true)
+        }
+
+        let cash = Formatters.roundMoney(cashVal)
+        let upi = Formatters.roundMoney(upiVal)
+        let sum = Formatters.roundMoney(cash + upi)
+
+        if total <= 0 {
+            return (cash, upi, sum, false, "Order total must be greater than zero.", true)
+        }
+        if cash > total + 0.009 {
+            return (cash, upi, sum, false, "Cash exceeds bill total (\(Formatters.formatMoney(total, currency: currency))).", true)
+        }
+        if upi > total + 0.009 {
+            return (cash, upi, sum, false, "UPI exceeds bill total (\(Formatters.formatMoney(total, currency: currency))).", true)
+        }
+        if sum > total + 0.01 {
+            let excess = Formatters.roundMoney(sum - total)
+            return (cash, upi, sum, false, "Split total exceeds bill by \(Formatters.formatMoney(excess, currency: currency)).", true)
+        }
+        if cash <= 0 || upi <= 0 {
+            if cashTrim.isEmpty && upiTrim.isEmpty {
+                return (cash, upi, sum, false, "Enter Cash and UPI amounts totaling \(Formatters.formatMoney(total, currency: currency)).", false)
+            }
+            return (cash, upi, sum, false, "Both Cash and UPI must be greater than \(currency.symbol)0.", true)
+        }
+        if total - sum > 0.01 {
+            let remaining = Formatters.roundMoney(total - sum)
+            return (cash, upi, sum, false, "Remaining \(Formatters.formatMoney(remaining, currency: currency)) to match \(Formatters.formatMoney(total, currency: currency)).", true)
+        }
+        return (cash, upi, sum, true, "Matched: Cash \(Formatters.formatMoney(cash, currency: currency)) + UPI \(Formatters.formatMoney(upi, currency: currency))", false)
+    }
+
+    private var canConfirmPayment: Bool {
+        guard !isSubmitting, totals.totalAmount > 0 else { return false }
+        switch selectedMethod {
+        case .cash:
+            return (cashDelta ?? 0) >= 0
+        case .upi:
+            return true
+        case .split:
+            return splitValidation.isValid
+        }
     }
 
     var body: some View {
@@ -112,9 +168,6 @@ struct PaymentWorkspaceView: View {
         .onAppear {
             if !enabledMethods.contains(selectedMethod), let first = enabledMethods.first {
                 selectedMethod = first
-            }
-            if sizeClass == .regular {
-                showItems = true
             }
         }
     }
@@ -339,6 +392,104 @@ struct PaymentWorkspaceView: View {
                     }
                 }
 
+                if selectedMethod == .split {
+                    let v = splitValidation
+                    let total = Formatters.roundMoney(totals.totalAmount)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Split Cash + UPI")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("50 / 50") {
+                                let half = Formatters.roundMoney(total / 2.0)
+                                let rem = Formatters.roundMoney(max(0, total - half))
+                                splitCashText = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), half)
+                                splitUpiText = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), rem)
+                                HapticService.selection()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .background(accentColor.opacity(0.14))
+                            .foregroundStyle(accentColor)
+                            .clipShape(Capsule())
+                            .buttonStyle(.plain)
+
+                            if v.cash > 0 && v.cash < total && abs((v.cash + v.upi) - total) > 0.01 {
+                                let rem = Formatters.roundMoney(total - v.cash)
+                                Button("Fill UPI \(Formatters.formatMoney(rem, currency: currency))") {
+                                    splitUpiText = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), rem)
+                                    HapticService.selection()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 32)
+                                .background(DigiPalette.mutedSurface(colorScheme))
+                                .foregroundStyle(.primary)
+                                .clipShape(Capsule())
+                                .buttonStyle(.plain)
+                            } else if v.upi > 0 && v.upi < total && abs((v.cash + v.upi) - total) > 0.01 {
+                                let rem = Formatters.roundMoney(total - v.upi)
+                                Button("Fill Cash \(Formatters.formatMoney(rem, currency: currency))") {
+                                    splitCashText = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), rem)
+                                    HapticService.selection()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 32)
+                                .background(DigiPalette.mutedSurface(colorScheme))
+                                .foregroundStyle(.primary)
+                                .clipShape(Capsule())
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label("Cash (\(currency.symbol))", systemImage: "banknote")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                TextField("0.00", text: $splitCashText)
+                                    .keyboardType(.decimalPad)
+                                    .monospacedDigit()
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 46)
+                                    .background(DigiPalette.mutedSurface(colorScheme))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label("UPI (\(currency.symbol))", systemImage: "iphone.gen3")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                TextField("0.00", text: $splitUpiText)
+                                    .keyboardType(.decimalPad)
+                                    .monospacedDigit()
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 46)
+                                    .background(DigiPalette.mutedSurface(colorScheme))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                        }
+
+                        if let msg = v.message {
+                            HStack(spacing: 6) {
+                                Image(systemName: v.isValid ? "checkmark.circle.fill" : (v.isError ? "exclamationmark.triangle.fill" : "info.circle.fill"))
+                                    .font(.caption.bold())
+                                Text(msg)
+                                    .font(.caption.weight(.medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(v.isValid ? Color.green : (v.isError ? Color.red : Color.secondary))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background((v.isValid ? Color.green : (v.isError ? Color.red : Color.secondary)).opacity(0.10))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                }
+
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
@@ -364,12 +515,12 @@ struct PaymentWorkspaceView: View {
                         .font(.headline)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(accentColor)
+                    .background(canConfirmPayment ? accentColor : Color.secondary.opacity(0.35))
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: accentColor.opacity(0.30), radius: 10, y: 4)
+                    .shadow(color: canConfirmPayment ? accentColor.opacity(0.30) : .clear, radius: 10, y: 4)
                 }
-                .disabled(isSubmitting || (cashDelta ?? 0) < 0)
+                .disabled(!canConfirmPayment)
             }
 
             Button {
@@ -392,13 +543,29 @@ struct PaymentWorkspaceView: View {
     }
 
     private func submitOrder(settleNow: Bool) async {
+        if settleNow && selectedMethod == .split && !splitValidation.isValid {
+            errorMessage = splitValidation.message ?? "Check Cash and UPI split amounts."
+            HapticService.notification(.error)
+            return
+        }
+
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
 
         let discVal = Double(discountValueString) ?? 0
         let methodToSend: PaymentMethod? = settleNow ? selectedMethod : nil
-        let receivedToSend: Double? = settleNow && selectedMethod == .cash ? (parsedCashTendered ?? totals.totalAmount) : nil
+        let splitVals = splitValidation
+        let receivedToSend: Double? = {
+            guard settleNow else { return nil }
+            switch selectedMethod {
+            case .cash: return parsedCashTendered ?? totals.totalAmount
+            case .split: return splitVals.cash
+            case .upi: return nil
+            }
+        }()
+        let splitCashToSend: Double? = (settleNow && selectedMethod == .split) ? splitVals.cash : nil
+        let splitUpiToSend: Double? = (settleNow && selectedMethod == .split) ? splitVals.upi : nil
 
         do {
             let result: Order
@@ -412,7 +579,9 @@ struct PaymentWorkspaceView: View {
                     discountValue: discVal,
                     taxRate: taxRate,
                     paymentMethod: methodToSend,
-                    amountReceived: receivedToSend
+                    amountReceived: receivedToSend,
+                    splitCashAmount: splitCashToSend,
+                    splitUpiAmount: splitUpiToSend
                 )
             } else {
                 result = try await posStore.createCounterOrder(
@@ -424,7 +593,9 @@ struct PaymentWorkspaceView: View {
                     discountValue: discVal,
                     taxRate: taxRate,
                     paymentMethod: methodToSend,
-                    amountReceived: receivedToSend
+                    amountReceived: receivedToSend,
+                    splitCashAmount: splitCashToSend,
+                    splitUpiAmount: splitUpiToSend
                 )
             }
             HapticService.notification(.success)

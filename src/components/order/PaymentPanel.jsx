@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import TabHighlight from '@/components/ui/tab-highlight';
 import CountUp from '@/components/ui/count-up';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
-import { cashQuickFills, getEnabledPaymentMethods } from '@/lib/paymentMethods';
+import { cashQuickFills, formatSplitPaymentMethod, getEnabledPaymentMethods } from '@/lib/paymentMethods';
 
 /**
  * Taking payment: amount payable, method, cash tendered and change, and the
@@ -41,19 +41,48 @@ const PaymentPanel = ({
 
   const [method, setMethod] = useState(enabledMethods[0].value);
   const [received, setReceived] = useState('');
+  const [splitCash, setSplitCash] = useState('');
+  const [splitUpi, setSplitUpi] = useState('');
 
   const isCash = method === 'CASH';
+  const isSplit = method === 'SPLIT';
   const receivedAmount = received === '' ? total : Number(received);
-  // Card and UPI are always tendered for the exact amount.
-  const effectiveReceived = isCash ? receivedAmount : total;
+
+  const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+  const roundedTotal = round2(total);
+  const splitCashNum = splitCash === '' ? 0 : round2(Number(splitCash));
+  const splitUpiNum = splitUpi === '' ? 0 : round2(Number(splitUpi));
+  const splitSum = round2(splitCashNum + splitUpiNum);
+
+  let splitError = '';
+  if (isSplit) {
+    if (Number.isNaN(splitCashNum) || Number.isNaN(splitUpiNum) || splitCashNum < 0 || splitUpiNum < 0) {
+      splitError = `Enter valid non-negative numbers for Cash and UPI.`;
+    } else if (splitCashNum > roundedTotal + 0.009 || splitUpiNum > roundedTotal + 0.009) {
+      splitError = `Single tender cannot exceed bill total (${symbol}${roundedTotal.toFixed(2)}).`;
+    } else if (splitSum > roundedTotal + 0.01) {
+      splitError = `Split total exceeds bill by ${symbol}${(splitSum - roundedTotal).toFixed(2)}.`;
+    } else if (splitCashNum <= 0 || splitUpiNum <= 0) {
+      splitError = splitCash === '' && splitUpi === ''
+        ? `Enter Cash and UPI amounts totaling ${symbol}${roundedTotal.toFixed(2)}.`
+        : `Both Cash and UPI must be greater than ${symbol}0.`;
+    } else if (roundedTotal - splitSum > 0.01) {
+      splitError = `Remaining ${symbol}${(roundedTotal - splitSum).toFixed(2)} to reach ${symbol}${roundedTotal.toFixed(2)}.`;
+    }
+  }
+  const splitValid = isSplit && roundedTotal > 0 && splitCashNum > 0 && splitUpiNum > 0 && Math.abs(splitSum - roundedTotal) <= 0.01;
+
+  // UPI is tendered for the exact amount; Split tenders Cash amount as amount_received.
+  const effectiveReceived = isCash ? receivedAmount : (isSplit ? splitCashNum : total);
   const change = effectiveReceived - total;
   const short = isCash && received !== '' && receivedAmount < total;
-  const canConfirm = !busy && total > 0 && !short;
+  const canConfirm = !busy && total > 0 && (isCash ? !short : (isSplit ? splitValid : true));
 
   const confirm = (event) => {
     event?.preventDefault();
     if (!canConfirm) return;
-    onConfirm({ paymentMethod: method, amountReceived: effectiveReceived, change: Math.max(change, 0) });
+    const paymentMethod = isSplit ? formatSplitPaymentMethod(splitCashNum, splitUpiNum) : method;
+    onConfirm({ paymentMethod, amountReceived: effectiveReceived, change: isCash ? Math.max(change, 0) : 0 });
   };
 
   return (
@@ -99,7 +128,7 @@ const PaymentPanel = ({
         })}
       </div>
 
-      {!isCash && (() => {
+      {!isCash && !isSplit && (() => {
         const current = enabledMethods.find((m) => m.value === method);
         const MethodIcon = current?.icon;
         // Fills the space the cash fields leave, so the actions stay put and
@@ -113,6 +142,81 @@ const PaymentPanel = ({
           </div>
         );
       })()}
+
+      {isSplit && (
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Split Cash + UPI</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const half = round2(roundedTotal / 2);
+                  const rem = round2(Math.max(0, roundedTotal - half));
+                  setSplitCash(half.toFixed(2));
+                  setSplitUpi(rem.toFixed(2));
+                }}
+                className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20"
+              >
+                50 / 50
+              </button>
+              {splitCashNum > 0 && splitCashNum < roundedTotal && Math.abs(splitSum - roundedTotal) > 0.01 && (
+                <button
+                  type="button"
+                  onClick={() => setSplitUpi(round2(roundedTotal - splitCashNum).toFixed(2))}
+                  className="px-2.5 py-1 rounded-full text-xs font-semibold border border-border hover:border-primary/40"
+                >
+                  Fill UPI {symbol}{round2(roundedTotal - splitCashNum).toFixed(2)}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <Label htmlFor="splitCash" className="text-xs">Cash ({symbol})</Label>
+              <Input
+                id="splitCash"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={splitCash}
+                onChange={(e) => setSplitCash(e.target.value)}
+                placeholder="0.00"
+                className="mt-1 h-11 rounded-xl tabular-nums"
+              />
+            </div>
+            <div>
+              <Label htmlFor="splitUpi" className="text-xs">UPI ({symbol})</Label>
+              <Input
+                id="splitUpi"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={splitUpi}
+                onChange={(e) => setSplitUpi(e.target.value)}
+                placeholder="0.00"
+                className="mt-1 h-11 rounded-xl tabular-nums"
+              />
+            </div>
+          </div>
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+              splitValid
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : splitCash === '' && splitUpi === ''
+                  ? 'bg-muted/60 text-muted-foreground'
+                  : 'bg-destructive/10 text-destructive'
+            }`}
+            aria-live="polite"
+          >
+            {splitValid
+              ? `Matched: Cash ${symbol}${splitCashNum.toFixed(2)} + UPI ${symbol}${splitUpiNum.toFixed(2)}`
+              : splitError}
+          </div>
+        </div>
+      )}
 
       <AnimatePresence initial={false}>
         {isCash && (

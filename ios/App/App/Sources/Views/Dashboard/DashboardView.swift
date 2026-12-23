@@ -25,6 +25,14 @@ struct DashboardView: View {
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
+    private var todayPaymentSummary: PaymentSummary {
+        ReportAnalytics.computePaymentSummary(orders: posStore.todayPaidOrders)
+    }
+
+    private var todayUpiTotal: Double {
+        todayPaymentSummary.rows.first(where: { $0.method == "UPI" })?.value ?? 0
+    }
+
     private var hourlyRevenue: [SalesBucket] {
         ReportAnalytics.buildSalesSeries(
             orders: posStore.todayPaidOrders,
@@ -315,6 +323,26 @@ struct DashboardView: View {
             }
             .chartXSelection(value: $selectedHour)
             .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 170 : 124), maxHeight: expandChart ? .infinity : nil)
+
+            HStack(spacing: 8) {
+                Label("Cash \(Formatters.formatMoney(todayPaymentSummary.cashTotal, currency: currency))", systemImage: "banknote")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.green.opacity(0.12))
+                    .clipShape(Capsule())
+
+                Label("UPI \(Formatters.formatMoney(todayUpiTotal, currency: currency))", systemImage: "iphone.gen3")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.purple)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.purple.opacity(0.12))
+                    .clipShape(Capsule())
+
+                Spacer()
+            }
         }
         .frame(maxHeight: expandChart ? .infinity : nil, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
@@ -417,14 +445,15 @@ struct DashboardView: View {
                                 navPath.append(DashboardDestination.invoice(inv))
                             }
                         } label: {
-                            let pm = PaymentMethod(rawValue: (order.paymentMethod ?? "CASH").uppercased()) ?? .cash
-                            let tone: Color = pm == .cash ? .green : (pm == .card ? .blue : .purple)
+                            let breakdown = order.paymentBreakdown
+                            let iconName: String = breakdown.isSplit ? "square.split.2x1" : (breakdown.primaryMethod == "CASH" ? "banknote" : (breakdown.primaryMethod == "UPI" ? "iphone.gen3" : "creditcard"))
+                            let tone: Color = breakdown.isSplit ? .teal : (breakdown.primaryMethod == "CASH" ? .green : (breakdown.primaryMethod == "UPI" ? .purple : .blue))
                             HStack(spacing: 12) {
                                 Circle()
                                     .fill(tone.opacity(0.14))
                                     .frame(width: 40, height: 40)
                                     .overlay(
-                                        Image(systemName: pm.iconName)
+                                        Image(systemName: iconName)
                                             .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(tone)
                                     )
@@ -434,7 +463,8 @@ struct DashboardView: View {
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
-                                    Text("\(order.resolvedOrderType.displayName) · \(order.itemsCount) item\(order.itemsCount == 1 ? "" : "s")")
+                                    let splitNote = breakdown.isSplit ? " · Cash \(Formatters.formatMoney(breakdown.cashAmount, currency: currency)) + UPI \(Formatters.formatMoney(breakdown.upiAmount, currency: currency))" : ""
+                                    Text("\(order.resolvedOrderType.displayName) · \(order.itemsCount) item\(order.itemsCount == 1 ? "" : "s")\(splitNote)")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)

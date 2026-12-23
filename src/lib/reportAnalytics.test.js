@@ -106,6 +106,20 @@ describe('computePaymentSummary & rankSellingItems', () => {
     expect(res.payments.reduce((s, p) => s + p.value, 0)).toBe(1500);
   });
 
+  it('allocates split Cash + UPI orders accurately to Cash and UPI buckets', () => {
+    const res = computePaymentSummary([
+      { payment_method: 'SPLIT (CASH 100.00 + UPI 100.00)', total_amount: 200, amount_received: 100 },
+      { payment_method: 'CASH', total_amount: 50, amount_received: 100 },
+    ]);
+
+    expect(res.totalCollected).toBe(250);
+    expect(res.cashTotal).toBe(150);
+    expect(res.digitalTotal).toBe(100);
+    expect(res.cashChangeReturned).toBe(50);
+    expect(res.payments.find((p) => p.label === 'Cash')?.value).toBe(150);
+    expect(res.payments.find((p) => p.label === 'UPI')?.value).toBe(100);
+  });
+
   it('separates top item by unit quantity vs top item by revenue', () => {
     const res = rankSellingItems([
       { item_name: 'Masala Chai', variant_name: null, quantity: 12, total_price: 360 },

@@ -110,9 +110,17 @@ struct SettledBillView: View {
                 CountingMoneyText(target: order.totalAmount, currency: currency, appearDuration: 0.70)
                     .font(.system(size: 36, weight: .bold))
                     .foregroundStyle(.white)
-                Text("Paid by \((order.paymentMethod ?? "CASH").uppercased()) · \(order.resolvedOrderType.displayName)")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.82))
+                let breakdown = order.paymentBreakdown
+                if breakdown.isSplit {
+                    Text("Paid by Split (Cash \(Formatters.formatMoney(breakdown.cashAmount, currency: currency)) + UPI \(Formatters.formatMoney(breakdown.upiAmount, currency: currency))) · \(order.resolvedOrderType.displayName)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Paid by \(breakdown.displayTitle.uppercased()) · \(order.resolvedOrderType.displayName)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                }
             }
             .padding(20)
         }
@@ -306,6 +314,11 @@ struct ReceiptPreviewCard: View {
                 LabeledContent("Tax", value: Formatters.formatMoney(order.taxAmount ?? 0, currency: shop.currency))
                 LabeledContent("GRAND TOTAL", value: Formatters.formatMoney(order.totalAmount, currency: shop.currency))
                     .font(.subheadline.monospaced().bold())
+                let pb = order.paymentBreakdown
+                if pb.isSplit {
+                    LabeledContent("Paid via Split (Cash)", value: Formatters.formatMoney(pb.cashAmount, currency: shop.currency))
+                    LabeledContent("Paid via Split (UPI)", value: Formatters.formatMoney(pb.upiAmount, currency: shop.currency))
+                }
             }
             .font(.caption.monospaced())
 

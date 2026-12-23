@@ -126,7 +126,8 @@ final class ShopSettingsStore {
         try await updateSetting(dbKey: "payment_methods", value: [
             "cash": config.cash,
             "upi": config.upi,
-            "card": config.card
+            "split": config.split,
+            "card": config.split
         ])
     }
 

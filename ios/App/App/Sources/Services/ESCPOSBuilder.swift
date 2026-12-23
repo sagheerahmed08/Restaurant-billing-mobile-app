@@ -94,9 +94,13 @@ enum ESCPOSBuilder {
         single.append(contentsOf: [0x1B, 0x45, 0x00])
 
         appendLine(&single, dash)
+        let pb = order.paymentBreakdown
         let method = Formatters.sanitizeAscii((order.paymentMethod ?? "CASH").uppercased())
-        appendPair(&single, left: "Paid via", right: method, cols: cols)
-        if let rec = order.amountReceived, rec > 0 {
+        appendPair(&single, left: "Paid via", right: pb.isSplit ? "SPLIT" : method, cols: cols)
+        if pb.isSplit {
+            appendPair(&single, left: "  Cash", right: asciiMoney(pb.cashAmount, currency: shop.currency), cols: cols)
+            appendPair(&single, left: "  UPI", right: asciiMoney(pb.upiAmount, currency: shop.currency), cols: cols)
+        } else if let rec = order.amountReceived, rec > 0 {
             appendPair(&single, left: "Tendered", right: asciiMoney(rec, currency: shop.currency), cols: cols)
             if rec > order.totalAmount {
                 appendPair(&single, left: "Change", right: asciiMoney(rec - order.totalAmount, currency: shop.currency), cols: cols)
@@ -241,6 +245,10 @@ enum ReceiptHTMLBuilder {
         let tax = Formatters.formatMoney(order.taxAmount ?? 0, currency: shop.currency)
         let total = Formatters.formatMoney(order.totalAmount, currency: shop.currency)
         let copies = max(1, min(3, printer.copies))
+        let htmlPb = order.paymentBreakdown
+        let splitHTML = htmlPb.isSplit
+            ? "<div style='display:flex;justify-content:space-between;font-size:0.9em;'><span>Cash</span><span>\(escapeHTML(Formatters.formatMoney(htmlPb.cashAmount, currency: shop.currency)))</span></div><div style='display:flex;justify-content:space-between;font-size:0.9em;'><span>UPI</span><span>\(escapeHTML(Formatters.formatMoney(htmlPb.upiAmount, currency: shop.currency)))</span></div>"
+            : ""
 
         let singleCopy = """
         <div class="receipt" style="width:\(widthMM)mm;margin:0 auto;padding:8px 4px;font-family:'SF Mono',ui-monospace,Menlo,monospace;font-size:\(baseFontPt)pt;color:#111;">
@@ -274,8 +282,11 @@ enum ReceiptHTMLBuilder {
             <tr><td colspan="3">Tax (\(pct)%)</td><td style="text-align:right;">\(escapeHTML(tax))</td></tr>
             <tr style="font-size:1.15em;font-weight:800;"><td colspan="3" style="padding-top:4px;">GRAND TOTAL</td><td style="text-align:right;padding-top:4px;">\(escapeHTML(total))</td></tr>
           </table>
-          <div style="border-top:1px dashed #444;margin-top:8px;padding-top:6px;display:flex;justify-content:space-between;">
-            <span>Paid via</span><strong>\(escapeHTML((order.paymentMethod ?? "CASH").uppercased()))</strong>
+          <div style="border-top:1px dashed #444;margin-top:8px;padding-top:6px;">
+            <div style="display:flex;justify-content:space-between;">
+              <span>Paid via</span><strong>\(escapeHTML(htmlPb.isSplit ? "SPLIT" : (order.paymentMethod ?? "CASH").uppercased()))</strong>
+            </div>
+            \(splitHTML)
           </div>
           <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px dashed #444;">
             <div>Thank you for dining with us!</div>

@@ -282,24 +282,38 @@ enum ReportAnalytics {
         var totalCollected = 0.0
 
         for o in orders {
-            let raw = (o.paymentMethod ?? "CASH").uppercased()
-            let label: String
-            switch raw {
-            case "UPI": label = "UPI"
-            case "CARD": label = "Card"
-            case "CASH": label = "Cash"
-            default: label = raw.capitalized
-            }
-
             let val = o.totalAmount
             totalCollected += val
-            let prev = groups[label] ?? (0, 0)
-            groups[label] = (prev.count + 1, prev.value + val)
+            let breakdown = o.paymentBreakdown
 
-            if raw == "CASH" {
-                cashTotal += val
-                if let rec = o.amountReceived, rec > val {
-                    changeReturned += (rec - val)
+            if breakdown.isSplit {
+                if breakdown.cashAmount > 0 {
+                    let prevCash = groups["Cash"] ?? (0, 0)
+                    groups["Cash"] = (prevCash.count + 1, prevCash.value + breakdown.cashAmount)
+                    cashTotal += breakdown.cashAmount
+                }
+                if breakdown.upiAmount > 0 {
+                    let prevUpi = groups["UPI"] ?? (0, 0)
+                    groups["UPI"] = (prevUpi.count + 1, prevUpi.value + breakdown.upiAmount)
+                }
+            } else {
+                let raw = (o.paymentMethod ?? "CASH").uppercased()
+                let label: String
+                switch raw {
+                case "UPI": label = "UPI"
+                case "CARD": label = "Card"
+                case "CASH": label = "Cash"
+                default: label = raw.capitalized
+                }
+
+                let prev = groups[label] ?? (0, 0)
+                groups[label] = (prev.count + 1, prev.value + val)
+
+                if raw == "CASH" {
+                    cashTotal += val
+                    if let rec = o.amountReceived, rec > val {
+                        changeReturned += (rec - val)
+                    }
                 }
             }
         }

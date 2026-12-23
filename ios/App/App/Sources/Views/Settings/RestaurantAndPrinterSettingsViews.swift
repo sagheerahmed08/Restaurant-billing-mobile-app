@@ -354,8 +354,8 @@ struct PaymentMethodSettingsView: View {
 
                         Divider()
 
-                        Toggle(isOn: binding(for: \.card)) {
-                            Label("Card", systemImage: "creditcard")
+                        Toggle(isOn: binding(for: \.split)) {
+                            Label("Split (Cash + UPI)", systemImage: "square.split.2x1")
                                 .font(.subheadline.weight(.semibold))
                         }
                         .tint(accentColor)
@@ -401,7 +401,7 @@ struct PaymentMethodSettingsView: View {
             set: { next in
                 var updated = config
                 updated[keyPath: keyPath] = next
-                let activeCount = [updated.cash, updated.upi, updated.card].filter { $0 }.count
+                let activeCount = [updated.cash, updated.upi, updated.split].filter { $0 }.count
                 guard activeCount >= 1 else {
                     errorMessage = "Keep at least one payment method enabled."
                     HapticService.notification(.warning)

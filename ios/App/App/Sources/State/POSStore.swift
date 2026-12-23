@@ -107,7 +107,7 @@ final class POSStore {
             async let paidTodayReq: [Order] = SupabaseClient.shared.get(
                 table: "orders",
                 query: [
-                    URLQueryItem(name: "select", value: "id,invoice_number,table_name,order_type,customer_name,payment_method,total_amount,closed_at,created_at,status,order_items(count)"),
+                    URLQueryItem(name: "select", value: "id,invoice_number,table_name,order_type,customer_name,payment_method,amount_received,total_amount,closed_at,created_at,status,order_items(count)"),
                     URLQueryItem(name: "status", value: "eq.paid"),
                     URLQueryItem(name: "closed_at", value: "gte.\(Formatters.isoString(from: today.start))"),
                     URLQueryItem(name: "closed_at", value: "lte.\(Formatters.isoString(from: today.end))"),
@@ -277,7 +277,9 @@ final class POSStore {
         discountValue: Double,
         taxRate: Double,
         paymentMethod: PaymentMethod?,
-        amountReceived: Double?
+        amountReceived: Double?,
+        splitCashAmount: Double? = nil,
+        splitUpiAmount: Double? = nil
     ) async throws -> Order {
         let totals = Formatters.computeOrderTotals(
             itemTotals: cart.map(\.totalPrice),
@@ -335,11 +337,18 @@ final class POSStore {
             var settlePayload: [String: Any] = [
                 "status": "paid",
                 "fulfillment_status": "completed",
-                "payment_method": paymentMethod.rawValue,
                 "closed_at": settledAt
             ]
-            if paymentMethod == .cash {
-                settlePayload["amount_received"] = amountReceived ?? totals.totalAmount
+            if paymentMethod == .split {
+                let cashPart = Formatters.roundMoney(splitCashAmount ?? 0)
+                let upiPart = Formatters.roundMoney(splitUpiAmount ?? max(0, totals.totalAmount - cashPart))
+                settlePayload["payment_method"] = PaymentMethod.formatSplit(cash: cashPart, upi: upiPart)
+                settlePayload["amount_received"] = cashPart
+            } else {
+                settlePayload["payment_method"] = paymentMethod.rawValue
+                if paymentMethod == .cash {
+                    settlePayload["amount_received"] = amountReceived ?? totals.totalAmount
+                }
             }
             do {
                 let updated: [Order] = try await SupabaseClient.shared.patch(
@@ -372,7 +381,9 @@ final class POSStore {
         discountValue: Double,
         taxRate: Double,
         paymentMethod: PaymentMethod?,
-        amountReceived: Double?
+        amountReceived: Double?,
+        splitCashAmount: Double? = nil,
+        splitUpiAmount: Double? = nil
     ) async throws -> Order {
         let existing: [Order] = try await SupabaseClient.shared.get(
             table: "orders",
@@ -421,10 +432,17 @@ final class POSStore {
         if let paymentMethod {
             patch["status"] = "paid"
             patch["fulfillment_status"] = "completed"
-            patch["payment_method"] = paymentMethod.rawValue
             patch["closed_at"] = Formatters.isoString(from: Date())
-            if paymentMethod == .cash {
-                patch["amount_received"] = amountReceived ?? totals.totalAmount
+            if paymentMethod == .split {
+                let cashPart = Formatters.roundMoney(splitCashAmount ?? 0)
+                let upiPart = Formatters.roundMoney(splitUpiAmount ?? max(0, totals.totalAmount - cashPart))
+                patch["payment_method"] = PaymentMethod.formatSplit(cash: cashPart, upi: upiPart)
+                patch["amount_received"] = cashPart
+            } else {
+                patch["payment_method"] = paymentMethod.rawValue
+                if paymentMethod == .cash {
+                    patch["amount_received"] = amountReceived ?? totals.totalAmount
+                }
             }
         }
         let _: [Order] = try await SupabaseClient.shared.patch(

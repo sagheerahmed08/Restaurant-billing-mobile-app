@@ -37,13 +37,14 @@ enum ReportExporter {
         addRow(["SECTION", "PAID ORDERS"])
         addRow([
             "Invoice Number", "Order Type", "Status", "Fulfillment", "Customer Name", "Customer Phone",
-            "Payment Method", "Subtotal", "Discount Type", "Discount Value", "Discount Amount", "Tax Amount",
+            "Payment Method", "Cash Amount", "UPI Amount", "Subtotal", "Discount Type", "Discount Value", "Discount Amount", "Tax Amount",
             "Total Amount", "Amount Received", "Change Returned", "WhatsApp Status", "Created At", "Closed At",
             "Updated At", "Edited After Close"
         ])
         for o in paidOrders {
+            let pb = o.paymentBreakdown
             let change: Double = {
-                guard let rec = o.amountReceived, rec > o.totalAmount else { return 0 }
+                guard !pb.isSplit, pb.cashAmount > 0, let rec = o.amountReceived, rec > o.totalAmount else { return 0 }
                 return Formatters.roundMoney(rec - o.totalAmount)
             }()
             addRow([
@@ -54,6 +55,8 @@ enum ReportExporter {
                 o.displayGuestName,
                 o.customerPhone ?? "",
                 o.paymentMethod ?? "",
+                String(format: "%.2f", pb.cashAmount),
+                String(format: "%.2f", pb.upiAmount),
                 String(format: "%.2f", o.subtotal ?? 0),
                 o.discountType ?? "",
                 String(format: "%.2f", o.discountValue ?? 0),

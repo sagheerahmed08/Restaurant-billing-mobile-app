@@ -35,7 +35,7 @@ describe('PaymentModal', () => {
     expect(html).toContain('Settle order');
     expect(html).toContain('Cash');
     expect(html).toContain('UPI');
-    expect(html).toContain('Card');
+    expect(html).toContain('Split');
     expect(html).toContain('Confirm payment');
     expect(html).toContain('₹250.00');
   });

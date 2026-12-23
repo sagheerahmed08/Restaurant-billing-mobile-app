@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { DollarSign, IndianRupee } from 'lucide-react';
-import { currencyIcon, cashQuickFills, getEnabledPaymentMethods } from './paymentMethods';
+import {
+  currencyIcon,
+  cashQuickFills,
+  getEnabledPaymentMethods,
+  formatSplitPaymentMethod,
+  parsePaymentBreakdown,
+} from './paymentMethods';
 
 describe('currencyIcon', () => {
   it('matches configured currency symbols', () => {
@@ -22,16 +28,28 @@ describe('cashQuickFills', () => {
 describe('getEnabledPaymentMethods', () => {
   it('hides disabled methods', () => {
     const methods = getEnabledPaymentMethods({ name: 'INR' }, { cash: true, upi: false, card: true });
-    expect(methods.map((m) => m.value)).toEqual(['CASH', 'CARD']);
+    expect(methods.map((m) => m.value)).toEqual(['CASH', 'SPLIT']);
   });
 
   it('keeps an existing invoice method selectable even if later disabled', () => {
     const methods = getEnabledPaymentMethods({ name: 'INR' }, { cash: true, upi: false, card: true }, 'UPI');
-    expect(methods.map((m) => m.value)).toEqual(['CASH', 'UPI', 'CARD']);
+    expect(methods.map((m) => m.value)).toEqual(['CASH', 'UPI', 'SPLIT']);
   });
 
   it('falls back to all methods if all are disabled', () => {
     const methods = getEnabledPaymentMethods({ name: 'INR' }, { cash: false, upi: false, card: false });
-    expect(methods.map((m) => m.value)).toEqual(['CASH', 'UPI', 'CARD']);
+    expect(methods.map((m) => m.value)).toEqual(['CASH', 'UPI', 'SPLIT']);
+  });
+
+  it('formats and parses split Cash + UPI records accurately', () => {
+    const formatted = formatSplitPaymentMethod(100, 100);
+    expect(formatted).toBe('SPLIT (CASH 100.00 + UPI 100.00)');
+    expect(parsePaymentBreakdown(formatted, 200, 100)).toEqual({
+      primaryMethod: 'SPLIT',
+      isSplit: true,
+      cashAmount: 100,
+      upiAmount: 100,
+      cardAmount: 0,
+    });
   });
 });

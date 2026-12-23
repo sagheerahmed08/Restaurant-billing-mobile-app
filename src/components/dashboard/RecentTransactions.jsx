@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, CreditCard, Smartphone, Receipt } from 'lucide-react';
+import { ShoppingBag, CreditCard, Smartphone, Columns2, Receipt } from 'lucide-react';
+import { parsePaymentBreakdown } from '@/lib/paymentMethods';
 
 const METHOD_STYLES = {
   CASH: { icon: ShoppingBag, className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
   CARD: { icon: CreditCard, className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
   UPI: { icon: Smartphone, className: 'bg-violet-500/10 text-violet-600 dark:text-violet-400' },
+  SPLIT: { icon: Columns2, className: 'bg-teal-500/10 text-teal-600 dark:text-teal-400' },
 };
 
 const timeAgo = (isoDate) => {
@@ -33,10 +35,14 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
       ) : (
         <div className="divide-y divide-border/70">
           {recent.map((order) => {
-            const style = METHOD_STYLES[order.payment_method] || { icon: Receipt, className: 'bg-muted text-muted-foreground' };
+            const pb = parsePaymentBreakdown(order.payment_method, order.total_amount, order.amount_received);
+            const style = METHOD_STYLES[pb.isSplit ? 'SPLIT' : pb.primaryMethod] || { icon: Receipt, className: 'bg-muted text-muted-foreground' };
             const Icon = style.icon;
             const itemCount = order.order_items?.[0]?.count || 0;
             const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
+            const splitLabel = pb.isSplit
+              ? ` · Cash ${currencySymbol}${pb.cashAmount.toFixed(2)} + UPI ${currencySymbol}${pb.upiAmount.toFixed(2)}`
+              : '';
             return (
               <Link
                 key={order.id}
@@ -53,7 +59,7 @@ const RecentTransactions = ({ orders, currencySymbol }) => {
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {isTakeaway ? 'Take Away' : 'Dine In'}
-                      {' · '}{itemCount} item{itemCount !== 1 ? 's' : ''}
+                      {' · '}{itemCount} item{itemCount !== 1 ? 's' : ''}{splitLabel}
                     </p>
                   </div>
                 </div>
