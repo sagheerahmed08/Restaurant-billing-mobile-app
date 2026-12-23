@@ -72,8 +72,9 @@ struct MenuListView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
                     // Header matching Menu.jsx
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -171,12 +172,16 @@ struct MenuListView: View {
                         .padding(.horizontal, AppSpacing.md)
                     }
 
+                    Spacer(minLength: 0)
+
                     PoweredByWatermark()
                         .padding(.bottom, AppSpacing.sm)
                 }
                 .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            }
             .digiScreenBackground(accent: accentColor)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {

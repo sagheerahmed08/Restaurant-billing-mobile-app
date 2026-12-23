@@ -42,8 +42,9 @@ struct OrdersListView: View {
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
                 DigiFilterPills(
                     options: OrderListFilter.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
                     selection: $selectedFilter
@@ -114,12 +115,16 @@ struct OrdersListView: View {
                     }
                 }
 
+                Spacer(minLength: 0)
+
                 PoweredByWatermark()
                     .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 8)
+            .frame(minHeight: geo.size.height)
         }
         .scrollIndicators(.hidden)
+        }
         .digiScreenBackground(accent: accentColor)
         .navigationTitle("Orders & Invoices")
         .navigationBarTitleDisplayMode(.large)

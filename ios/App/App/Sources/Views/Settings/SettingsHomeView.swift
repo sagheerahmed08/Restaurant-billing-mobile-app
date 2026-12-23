@@ -13,33 +13,38 @@ struct SettingsHomeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Settings")
-                        .font(.system(size: 28, weight: .bold))
-                        .tracking(-0.4)
-                        .padding(.horizontal, AppSpacing.md)
-
-                    if authStore.staff != nil {
-                        profileCard
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("Settings")
+                            .font(.system(size: 28, weight: .bold))
+                            .tracking(-0.4)
                             .padding(.horizontal, AppSpacing.md)
+
+                        if authStore.staff != nil {
+                            profileCard
+                                .padding(.horizontal, AppSpacing.md)
+                        }
+
+                        manageSection(expandRows: false, minRowHeight: 56)
+                            .padding(.horizontal, AppSpacing.md)
+
+                        configureSection(expandRows: false, minRowHeight: 56)
+                            .padding(.horizontal, AppSpacing.md)
+
+                        supportAndSignOutSection(expandRows: false, minRowHeight: 56)
+                            .padding(.horizontal, AppSpacing.md)
+
+                        Spacer(minLength: 0)
+
+                        PoweredByWatermark(versionText: AppConfig.shared.appVersion)
+                            .padding(.bottom, AppSpacing.sm)
                     }
-
-                    manageSection(expandRows: false, minRowHeight: 56)
-                        .padding(.horizontal, AppSpacing.md)
-
-                    configureSection(expandRows: false, minRowHeight: 56)
-                        .padding(.horizontal, AppSpacing.md)
-
-                    supportAndSignOutSection(expandRows: false, minRowHeight: 56)
-                        .padding(.horizontal, AppSpacing.md)
-
-                    PoweredByWatermark(versionText: AppConfig.shared.appVersion)
-                        .padding(.bottom, AppSpacing.sm)
+                    .padding(.top, 12)
+                    .frame(minHeight: geo.size.height)
                 }
-                .padding(.top, 12)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             .digiScreenBackground(accent: accentColor)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSupportSheet) {

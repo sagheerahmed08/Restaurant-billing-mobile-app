@@ -290,27 +290,40 @@ struct CounterOrderView: View {
             )
 
             if filteredItems.isEmpty {
-                ContentUnavailableView.search(text: searchQuery)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack {
+                    Spacer(minLength: 0)
+                    ContentUnavailableView.search(text: searchQuery)
+                    Spacer(minLength: 0)
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let columns = sizeClass == .regular
                     ? [GridItem(.adaptive(minimum: 155), spacing: 12)]
                     : [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(filteredItems) { item in
-                            menuItemCard(item)
-                        }
-                    }
-                    .padding(AppSpacing.md)
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(filteredItems) { item in
+                                    menuItemCard(item)
+                                }
+                            }
+                            .padding(AppSpacing.md)
 
-                    PoweredByWatermark()
-                        .padding(.bottom, AppSpacing.sm)
-                }
-                .scrollIndicators(.hidden)
-                .refreshable {
-                    await posStore.fetchMenu()
+                            Spacer(minLength: 0)
+
+                            PoweredByWatermark()
+                                .padding(.bottom, AppSpacing.sm)
+                        }
+                        .frame(minHeight: geo.size.height)
+                    }
+                    .scrollIndicators(.hidden)
+                    .refreshable {
+                        await posStore.fetchMenu()
+                    }
                 }
             }
         }

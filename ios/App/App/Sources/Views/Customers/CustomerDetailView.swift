@@ -5,6 +5,7 @@ struct CustomerDetailView: View {
 
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var customer: Customer?
     @State private var orders: [Order] = []
@@ -14,87 +15,122 @@ struct CustomerDetailView: View {
 
     private var currency: CurrencyConfig { settingsStore.settings.currency }
     private var canEdit: Bool { !authStore.isLimited(.customersManage) && authStore.can(.customersManage) }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var totalSpent: Double {
         Formatters.roundMoney(orders.reduce(0) { $0 + $1.totalAmount })
     }
 
     var body: some View {
-        List {
-            if let customer {
-                Section("Profile") {
-                    HStack(spacing: 14) {
-                        InitialsAvatar(name: customer.name, size: 52)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(customer.name)
-                                .font(.title3.bold())
-                            Text(customer.phone)
-                                .font(.subheadline)
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let customer {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("PROFILE")
+                                .font(.caption.weight(.bold))
+                                .tracking(0.8)
                                 .foregroundStyle(.secondary)
-                            if let em = customer.email?.nilIfEmpty {
-                                Text(em)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
 
-                    LabeledContent("Paid Orders", value: "\(orders.count)")
-                    LabeledContent("Total Spent", value: Formatters.formatMoney(totalSpent, currency: currency))
-                    if let created = customer.createdAt {
-                        LabeledContent("Customer Since", value: Formatters.shortDateTime(from: created))
-                    }
-                }
-
-                Section("Purchase History (\(orders.count))") {
-                    if orders.isEmpty {
-                        Text("No settled invoices yet.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(orders) { order in
-                            HStack {
-                                NavigationLink {
-                                    if let inv = order.invoiceNumber {
-                                        OrderDetailView(invoiceNumber: inv)
-                                    }
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(order.invoiceNumber ?? "Order")
-                                            .font(.headline)
-                                        Text("\(order.resolvedOrderType.displayName) · \(Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))")
+                            HStack(spacing: 14) {
+                                InitialsAvatar(name: customer.name, color: accentColor, size: 52)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(customer.name)
+                                        .font(.title3.bold())
+                                    Text(customer.phone)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    if let em = customer.email?.nilIfEmpty {
+                                        Text(em)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
-
                                 Spacer()
+                            }
 
-                                Text(Formatters.formatMoney(order.totalAmount, currency: currency))
-                                    .font(.subheadline.bold())
-
-                                Button {
-                                    Task { await quickPrint(order) }
-                                } label: {
-                                    Image(systemName: "printer")
-                                        .frame(minWidth: 44, minHeight: 44)
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Print receipt \(order.invoiceNumber ?? "")")
+                            Divider()
+                            LabeledContent("Paid Orders", value: "\(orders.count)").font(.subheadline)
+                            Divider()
+                            LabeledContent("Total Spent", value: Formatters.formatMoney(totalSpent, currency: currency)).font(.subheadline)
+                            if let created = customer.createdAt {
+                                Divider()
+                                LabeledContent("Customer Since", value: Formatters.shortDateTime(from: created)).font(.subheadline)
                             }
                         }
-                    }
-                }
-            } else if !isLoading {
-                ContentUnavailableView("Customer Not Found", systemImage: "person.slash")
-            }
+                        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
 
-            Section {
-                PoweredByWatermark()
-                    .listRowBackground(Color.clear)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("PURCHASE HISTORY (\(orders.count))")
+                                .font(.caption.weight(.bold))
+                                .tracking(0.8)
+                                .foregroundStyle(.secondary)
+
+                            if orders.isEmpty {
+                                Text("No settled invoices yet.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 16)
+                            } else {
+                                ForEach(Array(orders.enumerated()), id: \.element.id) { idx, order in
+                                    HStack(spacing: 10) {
+                                        NavigationLink {
+                                            if let inv = order.invoiceNumber {
+                                                OrderDetailView(invoiceNumber: inv)
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(order.invoiceNumber ?? "Order")
+                                                    .font(.headline)
+                                                    .foregroundStyle(.primary)
+                                                Text("\(order.resolvedOrderType.displayName) · \(Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        Spacer()
+
+                                        Text(Formatters.formatMoney(order.totalAmount, currency: currency))
+                                            .font(.subheadline.bold())
+                                            .monospacedDigit()
+
+                                        Button {
+                                            Task { await quickPrint(order) }
+                                        } label: {
+                                            Image(systemName: "printer")
+                                                .frame(minWidth: 44, minHeight: 44)
+                                                .foregroundStyle(accentColor)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Print receipt \(order.invoiceNumber ?? "")")
+                                    }
+                                    if idx < orders.count - 1 { Divider() }
+                                }
+                            }
+                        }
+                        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+                    } else if !isLoading {
+                        ContentUnavailableView("Customer Not Found", systemImage: "person.slash")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
+                            .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
+                }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
+            .scrollIndicators(.hidden)
         }
-        .listStyle(.insetGrouped)
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle(customer?.name ?? "Customer")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

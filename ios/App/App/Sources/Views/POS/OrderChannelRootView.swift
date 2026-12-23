@@ -103,8 +103,9 @@ struct OrderChannelRootView: View {
     }
 
     private var queueContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
                 // PageHeader matching PageHeader.jsx + OrderQueueView.jsx
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -191,12 +192,16 @@ struct OrderChannelRootView: View {
                     .padding(.horizontal, AppSpacing.md)
                 }
 
+                Spacer(minLength: 0)
+
                 PoweredByWatermark()
                     .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 12)
+            .frame(minHeight: geo.size.height)
         }
         .scrollIndicators(.hidden)
+        }
         .digiScreenBackground(accent: accentColor)
         .toolbar(.hidden, for: .navigationBar)
         .refreshable {

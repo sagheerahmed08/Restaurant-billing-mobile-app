@@ -30,8 +30,9 @@ struct CustomersListView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 12) {
                 if canEdit {
                     HStack(spacing: 8) {
                         TextField("Jump to invoice # (e.g. INV-1001)", text: $invoiceJumpText)
@@ -120,12 +121,16 @@ struct CustomersListView: View {
                     .padding(.horizontal, AppSpacing.md)
                 }
 
+                Spacer(minLength: 0)
+
                 PoweredByWatermark()
                     .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 8)
+            .frame(minHeight: geo.size.height)
         }
         .scrollIndicators(.hidden)
+        }
         .digiScreenBackground(accent: accentColor)
         .navigationTitle("Customers")
         .navigationBarTitleDisplayMode(.large)

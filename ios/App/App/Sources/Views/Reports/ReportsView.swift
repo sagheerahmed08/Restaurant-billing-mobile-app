@@ -64,8 +64,9 @@ struct ReportsView: View {
     private var series: [SalesBucket] { ReportAnalytics.buildSalesSeries(orders: paidOrders, startDate: bounds.start, endDate: bounds.end) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.md) {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.md) {
                 DigiFilterPills(
                     options: ReportRangePreset.allCases.map { DigiPillOption(value: $0, label: $0.rawValue) },
                     selection: $preset
@@ -148,12 +149,16 @@ struct ReportsView: View {
                     registerAuditCard.padding(.horizontal, AppSpacing.md)
                 }
 
+                Spacer(minLength: 0)
+
                 PoweredByWatermark()
                     .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 8)
+            .frame(minHeight: geo.size.height)
         }
         .scrollIndicators(.hidden)
+        }
         .digiScreenBackground(accent: accentColor)
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.large)
