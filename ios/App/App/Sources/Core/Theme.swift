@@ -329,19 +329,82 @@ struct InitialsAvatar: View {
     }
 }
 
-struct AnimatedMoneyText: View, Animatable {
-    var value: Double
-    let currency: CurrencyConfig
-    var prefix: String = ""
+struct TimelineCountingText: View {
+    let target: Double
+    var countFromZeroOnAppear: Bool = true
+    var appearDuration: Double = 0.90
+    var changeDuration: Double = 0.45
+    let format: (Double) -> String
 
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var startValue: Double = 0
+    @State private var endValue: Double = 0
+    @State private var activeDuration: Double = 0.90
+    @State private var animationStart: Date?
+    @State private var isAnimating = false
+
+    private func easedValue(at date: Date) -> Double {
+        guard isAnimating, let start = animationStart, !reduceMotion, activeDuration > 0 else {
+            return endValue
+        }
+        let elapsed = max(0, date.timeIntervalSince(start))
+        let progress = min(1.0, elapsed / activeDuration)
+        let eased = 1.0 - pow(1.0 - progress, 4)
+        return progress >= 1.0 ? endValue : startValue + (endValue - startValue) * eased
     }
 
     var body: some View {
-        Text(prefix + Formatters.formatMoney(value, currency: currency))
-            .monospacedDigit()
+        TimelineView(.animation(paused: !isAnimating || reduceMotion)) { timeline in
+            Text(format(reduceMotion ? target : easedValue(at: timeline.date)))
+                .monospacedDigit()
+        }
+        .onAppear {
+            if reduceMotion {
+                startValue = target
+                endValue = target
+                isAnimating = false
+                return
+            }
+            if countFromZeroOnAppear && target != 0 {
+                startValue = 0
+                endValue = target
+                activeDuration = appearDuration
+                animationStart = Date()
+                isAnimating = true
+            } else {
+                startValue = target
+                endValue = target
+                isAnimating = false
+            }
+        }
+        .onChange(of: target) { _, newValue in
+            if reduceMotion {
+                startValue = newValue
+                endValue = newValue
+                isAnimating = false
+                return
+            }
+            let current = easedValue(at: Date())
+            guard abs(current - newValue) > 0.0001 else {
+                startValue = newValue
+                endValue = newValue
+                isAnimating = false
+                return
+            }
+            startValue = current
+            endValue = newValue
+            activeDuration = changeDuration
+            animationStart = Date()
+            isAnimating = true
+        }
+        .task(id: animationStart) {
+            guard isAnimating, activeDuration > 0 else { return }
+            try? await Task.sleep(nanoseconds: UInt64((activeDuration + 0.06) * 1_000_000_000))
+            if !Task.isCancelled {
+                startValue = endValue
+                isAnimating = false
+            }
+        }
     }
 }
 
@@ -350,64 +413,18 @@ struct CountingMoneyText: View {
     let currency: CurrencyConfig
     var prefix: String = ""
     var countFromZeroOnAppear: Bool = true
-    var appearDuration: Double = 0.65
+    var appearDuration: Double = 0.90
     var changeDuration: Double = 0.40
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var animatedValue: Double = 0
-    @State private var hasAppeared = false
-
     var body: some View {
-        AnimatedMoneyText(
-            value: reduceMotion ? target : animatedValue,
-            currency: currency,
-            prefix: prefix
-        )
-        .onAppear {
-            if reduceMotion {
-                animatedValue = target
-                hasAppeared = true
-                return
-            }
-            if !hasAppeared {
-                hasAppeared = true
-                if countFromZeroOnAppear {
-                    animatedValue = 0
-                    if target != 0 {
-                        withAnimation(.easeOut(duration: appearDuration)) {
-                            animatedValue = target
-                        }
-                    }
-                } else {
-                    animatedValue = target
-                }
-            }
+        TimelineCountingText(
+            target: target,
+            countFromZeroOnAppear: countFromZeroOnAppear,
+            appearDuration: appearDuration,
+            changeDuration: changeDuration
+        ) { value in
+            prefix + Formatters.formatMoney(value, currency: currency)
         }
-        .onChange(of: target) { _, newValue in
-            if reduceMotion {
-                animatedValue = newValue
-            } else {
-                withAnimation(.easeOut(duration: changeDuration)) {
-                    animatedValue = newValue
-                }
-            }
-        }
-    }
-}
-
-struct AnimatedIntText: View, Animatable {
-    var value: Double
-    var prefix: String = ""
-    var suffix: String = ""
-
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
-    }
-
-    var body: some View {
-        Text("\(prefix)\(Int(value.rounded()))\(suffix)")
-            .monospacedDigit()
     }
 }
 
@@ -416,48 +433,17 @@ struct CountingIntText: View {
     var prefix: String = ""
     var suffix: String = ""
     var countFromZeroOnAppear: Bool = true
-    var appearDuration: Double = 0.55
+    var appearDuration: Double = 0.75
     var changeDuration: Double = 0.35
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var animatedValue: Double = 0
-    @State private var hasAppeared = false
-
     var body: some View {
-        AnimatedIntText(
-            value: reduceMotion ? Double(target) : animatedValue,
-            prefix: prefix,
-            suffix: suffix
-        )
-        .onAppear {
-            let targetDouble = Double(target)
-            if reduceMotion {
-                animatedValue = targetDouble
-                hasAppeared = true
-                return
-            }
-            if !hasAppeared {
-                hasAppeared = true
-                if countFromZeroOnAppear {
-                    animatedValue = 0
-                    if target != 0 {
-                        withAnimation(.easeOut(duration: appearDuration)) {
-                            animatedValue = targetDouble
-                        }
-                    }
-                } else {
-                    animatedValue = targetDouble
-                }
-            }
-        }
-        .onChange(of: target) { _, newValue in
-            if reduceMotion {
-                animatedValue = Double(newValue)
-            } else {
-                withAnimation(.easeOut(duration: changeDuration)) {
-                    animatedValue = Double(newValue)
-                }
-            }
+        TimelineCountingText(
+            target: Double(target),
+            countFromZeroOnAppear: countFromZeroOnAppear,
+            appearDuration: appearDuration,
+            changeDuration: changeDuration
+        ) { value in
+            "\(prefix)\(Int(value.rounded()))\(suffix)"
         }
     }
 }

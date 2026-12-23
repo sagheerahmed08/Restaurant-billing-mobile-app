@@ -325,21 +325,29 @@ struct DashboardView: View {
             .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 170 : 124), maxHeight: expandChart ? .infinity : nil)
 
             HStack(spacing: 8) {
-                Label("Cash \(Formatters.formatMoney(todayPaymentSummary.cashTotal, currency: currency))", systemImage: "banknote")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.green)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.green.opacity(0.12))
-                    .clipShape(Capsule())
+                HStack(spacing: 5) {
+                    Image(systemName: "banknote")
+                    Text("Cash")
+                    CountingMoneyText(target: todayPaymentSummary.cashTotal, currency: currency)
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.green)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.green.opacity(0.12))
+                .clipShape(Capsule())
 
-                Label("UPI \(Formatters.formatMoney(todayUpiTotal, currency: currency))", systemImage: "iphone.gen3")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.purple)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.purple.opacity(0.12))
-                    .clipShape(Capsule())
+                HStack(spacing: 5) {
+                    Image(systemName: "iphone.gen3")
+                    Text("UPI")
+                    CountingMoneyText(target: todayUpiTotal, currency: currency)
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.purple)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.purple.opacity(0.12))
+                .clipShape(Capsule())
 
                 Spacer()
             }
