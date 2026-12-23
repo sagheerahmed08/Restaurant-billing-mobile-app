@@ -13,62 +13,33 @@ struct SettingsHomeView: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { geo in
-                let isRegular = sizeClass == .regular
-                let isRegularLandscape = isRegular && geo.size.width > geo.size.height
-                let rowHeight: CGFloat = isRegular ? (isRegularLandscape ? 60 : 76) : 56
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Settings")
+                        .font(.system(size: 28, weight: .bold))
+                        .tracking(-0.4)
+                        .padding(.horizontal, AppSpacing.md)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: isRegular ? 16 : 18) {
-                        Text("Settings")
-                            .font(.system(size: 28, weight: .bold))
-                            .tracking(-0.4)
+                    if authStore.staff != nil {
+                        profileCard
                             .padding(.horizontal, AppSpacing.md)
-
-                        if isRegular {
-                            HStack(alignment: .top, spacing: 16) {
-                                profileCard
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                terminalStatusCard
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }
-                            .padding(.horizontal, AppSpacing.md)
-
-                            HStack(alignment: .top, spacing: 16) {
-                                VStack(spacing: 16) {
-                                    manageSection(expandRows: true, minRowHeight: rowHeight)
-                                        .frame(maxHeight: .infinity, alignment: .top)
-                                    supportAndSignOutSection(expandRows: true, minRowHeight: rowHeight)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-                                configureSection(expandRows: true, minRowHeight: rowHeight)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                            }
-                            .frame(maxHeight: .infinity)
-                            .padding(.horizontal, AppSpacing.md)
-                        } else {
-                            if authStore.staff != nil {
-                                profileCard
-                                    .padding(.horizontal, AppSpacing.md)
-                            }
-
-                            manageSection(expandRows: false, minRowHeight: rowHeight)
-                                .padding(.horizontal, AppSpacing.md)
-                            configureSection(expandRows: false, minRowHeight: rowHeight)
-                                .padding(.horizontal, AppSpacing.md)
-                            supportAndSignOutSection(expandRows: false, minRowHeight: rowHeight)
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-
-                        PoweredByWatermark(versionText: AppConfig.shared.appVersion)
-                            .padding(.bottom, AppSpacing.sm)
                     }
-                    .padding(.top, 12)
-                    .frame(minHeight: geo.size.height)
+
+                    manageSection(expandRows: false, minRowHeight: 56)
+                        .padding(.horizontal, AppSpacing.md)
+
+                    configureSection(expandRows: false, minRowHeight: 56)
+                        .padding(.horizontal, AppSpacing.md)
+
+                    supportAndSignOutSection(expandRows: false, minRowHeight: 56)
+                        .padding(.horizontal, AppSpacing.md)
+
+                    PoweredByWatermark(versionText: AppConfig.shared.appVersion)
+                        .padding(.bottom, AppSpacing.sm)
                 }
-                .scrollIndicators(.hidden)
+                .padding(.top, 12)
             }
+            .scrollIndicators(.hidden)
             .digiScreenBackground(accent: accentColor)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSupportSheet) {
@@ -98,52 +69,9 @@ struct SettingsHomeView: View {
                         .truncationMode(.middle)
                 }
                 Spacer()
-                Text(staff.role?.displayName ?? "Staff")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(accentColor.opacity(0.14))
-                    .foregroundStyle(accentColor)
-                    .clipShape(Capsule())
             }
-            .frame(maxHeight: .infinity)
             .cardSurface(padding: 14, cornerRadius: 20)
         }
-    }
-
-    private var terminalStatusCard: some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(accentColor.opacity(0.14))
-                .frame(width: 44, height: 44)
-                .overlay(
-                    Image(systemName: "storefront.fill")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                )
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(settingsStore.settings.shopName.nilIfEmpty ?? "digidine POS")
-                    .font(.headline)
-                    .lineLimit(1)
-                Text("\(settingsStore.printerSettings.printMethod.displayName) · \(settingsStore.printerSettings.paperSize.displayName) · \(settingsStore.isDarkMode ? "Dark" : "Light") Mode")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            Label(authStore.hasPosPin ? "PIN Ready" : "No PIN", systemImage: authStore.hasPosPin ? "lock.shield.fill" : "lock.open")
-                .font(.caption2.bold())
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background((authStore.hasPosPin ? Color.green : Color.orange).opacity(0.16))
-                .foregroundStyle(authStore.hasPosPin ? .green : .orange)
-                .clipShape(Capsule())
-        }
-        .frame(maxHeight: .infinity)
-        .cardSurface(padding: 14, cornerRadius: 20)
     }
 
     private func supportAndSignOutSection(expandRows: Bool, minRowHeight: CGFloat) -> some View {
