@@ -288,11 +288,11 @@ const PaymentPanel = ({
       </AnimatePresence>
 
       {/* mt-auto: when the panel is stretched, the actions sit on its bottom edge. */}
-      <div className="space-y-2 pt-1 mt-auto">
+      <div className={footer ? 'grid grid-cols-2 gap-2.5 pt-1 mt-auto' : 'space-y-2 pt-1 mt-auto'}>
+        {footer}
         <Button type="submit" className="w-full h-12 rounded-xl text-base" disabled={!canConfirm}>
           {busy ? 'Processing…' : confirmLabel}
         </Button>
-        {footer}
       </div>
     </form>
   );

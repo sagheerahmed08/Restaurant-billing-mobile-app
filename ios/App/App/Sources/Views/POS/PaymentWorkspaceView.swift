@@ -501,34 +501,16 @@ struct PaymentWorkspaceView: View {
     }
 
     private var actionButtons: some View {
-        VStack(spacing: 10) {
-            if authStore.can(.ordersSettle) {
-                Button {
-                    Task { await submitOrder(settleNow: true) }
-                } label: {
-                    HStack {
-                        if isSubmitting { ProgressView().tint(.white) }
-                        HStack(spacing: 4) {
-                            Text("Confirm Payment ·")
-                            CountingMoneyText(target: totals.totalAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
-                        }
-                        .font(.headline)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(canConfirmPayment ? accentColor : Color.secondary.opacity(0.35))
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: canConfirmPayment ? accentColor.opacity(0.30) : .clear, radius: 10, y: 4)
-                }
-                .disabled(!canConfirmPayment)
-            }
-
+        HStack(spacing: 10) {
             Button {
                 Task { await submitOrder(settleNow: false) }
             } label: {
-                Label(queuedOrderId == nil ? "Send to Kitchen (Pay Later)" : "Save Changes & Keep Open", systemImage: "flame")
+                Label(queuedOrderId == nil ? "Send to Kitchen" : "Save & Keep Open", systemImage: "flame")
                     .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 52)
                     .background(DigiPalette.card(colorScheme))
                     .foregroundStyle(.primary)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -537,8 +519,36 @@ struct PaymentWorkspaceView: View {
                             .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
                             .allowsHitTesting(false)
                     )
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+            .buttonStyle(.plain)
             .disabled(isSubmitting)
+
+            if authStore.can(.ordersSettle) {
+                Button {
+                    Task { await submitOrder(settleNow: true) }
+                } label: {
+                    HStack(spacing: 5) {
+                        if isSubmitting { ProgressView().tint(.white) }
+                        HStack(spacing: 4) {
+                            Text("Confirm ·")
+                            CountingMoneyText(target: totals.totalAmount, currency: currency, countFromZeroOnAppear: false, changeDuration: 0.30)
+                        }
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(canConfirmPayment ? accentColor : Color.secondary.opacity(0.35))
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: canConfirmPayment ? accentColor.opacity(0.30) : .clear, radius: 10, y: 4)
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canConfirmPayment)
+            }
         }
     }
 

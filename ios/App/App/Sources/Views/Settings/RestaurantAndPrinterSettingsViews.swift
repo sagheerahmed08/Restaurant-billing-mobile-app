@@ -657,15 +657,35 @@ struct PrinterSettingsView: View {
     }
 
     private var printerActionsCard: some View {
-        VStack(spacing: 10) {
+        HStack(spacing: 10) {
+            Button(role: .destructive) {
+                settingsStore.resetPrinterDefaults()
+                statusMessage = "Printer settings reset to defaults."
+            } label: {
+                Text("Reset to Defaults")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Color.red.opacity(0.12))
+                    .foregroundStyle(.red)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
             Button {
                 Task { await printTestReceipt() }
             } label: {
                 HStack(spacing: 8) {
                     if isTesting { ProgressView().tint(.white) }
-                    Label(isTesting ? "Printing..." : "Print Test Receipt", systemImage: "printer.fill")
-                        .font(.headline)
+                    Label(isTesting ? "Printing..." : "Print Test", systemImage: "printer.fill")
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
+                .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(accentColor)
                 .foregroundStyle(.white)
@@ -675,20 +695,6 @@ struct PrinterSettingsView: View {
             }
             .buttonStyle(.plain)
             .disabled(isTesting)
-
-            Button(role: .destructive) {
-                settingsStore.resetPrinterDefaults()
-                statusMessage = "Printer settings reset to defaults."
-            } label: {
-                Text("Reset to Defaults")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(Color.red.opacity(0.12))
-                    .foregroundStyle(.red)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
         }
         .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
     }
