@@ -13,107 +13,62 @@ struct SettingsHomeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("Settings")
-                        .font(.system(size: 28, weight: .bold))
-                        .tracking(-0.4)
-                        .padding(.horizontal, AppSpacing.md)
+            GeometryReader { geo in
+                let isRegular = sizeClass == .regular
+                let isRegularLandscape = isRegular && geo.size.width > geo.size.height
+                let rowHeight: CGFloat = isRegular ? (isRegularLandscape ? 60 : 76) : 56
 
-                    if let staff = authStore.staff {
-                        HStack(spacing: 12) {
-                            InitialsAvatar(name: staff.displayName, color: accentColor, size: 48)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(staff.displayName)
-                                    .font(.headline)
-                                Text("\(staff.email) · \(staff.role?.displayName ?? "Staff")")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: isRegular ? 16 : 18) {
+                        Text("Settings")
+                            .font(.system(size: 28, weight: .bold))
+                            .tracking(-0.4)
+                            .padding(.horizontal, AppSpacing.md)
+
+                        if isRegular {
+                            HStack(alignment: .top, spacing: 16) {
+                                profileCard
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                terminalStatusCard
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
-                            Spacer()
-                        }
-                        .cardSurface(padding: 14, cornerRadius: 20)
-                        .padding(.horizontal, AppSpacing.md)
-                    }
-
-                    if sizeClass == .regular {
-                        HStack(alignment: .top, spacing: 16) {
-                            manageSection.frame(maxWidth: .infinity)
-                            configureSection.frame(maxWidth: .infinity)
-                        }
-                        .padding(.horizontal, AppSpacing.md)
-                    } else {
-                        manageSection
                             .padding(.horizontal, AppSpacing.md)
-                        configureSection
-                            .padding(.horizontal, AppSpacing.md)
-                    }
 
-                    // Support & Sign Out
-                    VStack(spacing: 0) {
-                        Button {
-                            showSupportSheet = true
-                        } label: {
-                            HStack(spacing: 12) {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(accentColor.opacity(0.12))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Image(systemName: "lifepreserver")
-                                            .font(.body.weight(.semibold))
-                                            .foregroundStyle(accentColor)
-                                    )
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Help & Support")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text(AppConfig.shared.supportEmail)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(spacing: 16) {
+                                    manageSection(expandRows: true, minRowHeight: rowHeight)
+                                        .frame(maxHeight: .infinity, alignment: .top)
+                                    supportAndSignOutSection(expandRows: true, minRowHeight: rowHeight)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(14)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                        Divider()
-
-                        Button {
-                            showLogoutConfirm = true
-                        } label: {
-                            HStack(spacing: 12) {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(Color.red.opacity(0.12))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Image(systemName: "rectangle.portrait.and.arrow.right")
-                                            .font(.body.weight(.semibold))
-                                            .foregroundStyle(.red)
-                                    )
-                                Text("Sign Out")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.red)
-                                Spacer()
+                                configureSection(expandRows: true, minRowHeight: rowHeight)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                             }
-                            .padding(14)
-                            .contentShape(Rectangle())
+                            .frame(maxHeight: .infinity)
+                            .padding(.horizontal, AppSpacing.md)
+                        } else {
+                            if authStore.staff != nil {
+                                profileCard
+                                    .padding(.horizontal, AppSpacing.md)
+                            }
+
+                            manageSection(expandRows: false, minRowHeight: rowHeight)
+                                .padding(.horizontal, AppSpacing.md)
+                            configureSection(expandRows: false, minRowHeight: rowHeight)
+                                .padding(.horizontal, AppSpacing.md)
+                            supportAndSignOutSection(expandRows: false, minRowHeight: rowHeight)
+                                .padding(.horizontal, AppSpacing.md)
                         }
-                        .buttonStyle(.plain)
+
+                        PoweredByWatermark(versionText: AppConfig.shared.appVersion)
+                            .padding(.bottom, AppSpacing.sm)
                     }
-                    .cardSurface(padding: 0, cornerRadius: 20)
-                    .padding(.horizontal, AppSpacing.md)
-
-                    PoweredByWatermark(versionText: AppConfig.shared.appVersion)
-                        .padding(.bottom, AppSpacing.sm)
+                    .padding(.top, 12)
+                    .frame(minHeight: geo.size.height)
                 }
-                .padding(.top, 12)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             .digiScreenBackground(accent: accentColor)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSupportSheet) {
@@ -128,7 +83,144 @@ struct SettingsHomeView: View {
         }
     }
 
-    private var manageSection: some View {
+    @ViewBuilder
+    private var profileCard: some View {
+        if let staff = authStore.staff {
+            HStack(spacing: 12) {
+                InitialsAvatar(name: staff.displayName, color: accentColor, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(staff.displayName)
+                        .font(.headline)
+                    Text("\(staff.email) · \(staff.role?.displayName ?? "Staff")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+                Text(staff.role?.displayName ?? "Staff")
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(accentColor.opacity(0.14))
+                    .foregroundStyle(accentColor)
+                    .clipShape(Capsule())
+            }
+            .frame(maxHeight: .infinity)
+            .cardSurface(padding: 14, cornerRadius: 20)
+        }
+    }
+
+    private var terminalStatusCard: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(accentColor.opacity(0.14))
+                .frame(width: 44, height: 44)
+                .overlay(
+                    Image(systemName: "storefront.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                )
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(settingsStore.settings.shopName.nilIfEmpty ?? "digidine POS")
+                    .font(.headline)
+                    .lineLimit(1)
+                Text("\(settingsStore.printerSettings.printMethod.displayName) · \(settingsStore.printerSettings.paperSize.displayName) · \(settingsStore.isDarkMode ? "Dark" : "Light") Mode")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Label(authStore.hasPosPin ? "PIN Ready" : "No PIN", systemImage: authStore.hasPosPin ? "lock.shield.fill" : "lock.open")
+                .font(.caption2.bold())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background((authStore.hasPosPin ? Color.green : Color.orange).opacity(0.16))
+                .foregroundStyle(authStore.hasPosPin ? .green : .orange)
+                .clipShape(Capsule())
+        }
+        .frame(maxHeight: .infinity)
+        .cardSurface(padding: 14, cornerRadius: 20)
+    }
+
+    private func supportAndSignOutSection(expandRows: Bool, minRowHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if expandRows {
+                Text("SUPPORT & SESSION")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+            }
+
+            VStack(spacing: 0) {
+                Button {
+                    showSupportSheet = true
+                } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(accentColor.opacity(0.12))
+                            .frame(width: 40, height: 40)
+                            .overlay(
+                                Image(systemName: "lifepreserver")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(accentColor)
+                            )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Help & Support")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text(AppConfig.shared.supportEmail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: minRowHeight, maxHeight: expandRows ? .infinity : nil)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Divider()
+
+                Button {
+                    showLogoutConfirm = true
+                } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.red.opacity(0.12))
+                            .frame(width: 40, height: 40)
+                            .overlay(
+                                Image(systemName: "rectangle.portrait.and.arrow.right")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.red)
+                            )
+                        Text("Sign Out")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.red)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: minRowHeight, maxHeight: expandRows ? .infinity : nil)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(maxHeight: expandRows ? .infinity : nil)
+            .cardSurface(padding: 0, cornerRadius: 20)
+        }
+    }
+
+    private func manageSection(expandRows: Bool, minRowHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("MANAGE")
                 .font(.caption.weight(.bold))
@@ -140,7 +232,9 @@ struct SettingsHomeView: View {
                 settingsLinkRow(
                     icon: "list.clipboard",
                     title: "Orders & Invoices",
-                    subtitle: "Every order, searchable and filterable"
+                    subtitle: "Every order, searchable and filterable",
+                    expandRow: expandRows,
+                    minRowHeight: minRowHeight
                 ) {
                     OrdersListView()
                 }
@@ -150,7 +244,9 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "person",
                         title: "Customers",
-                        subtitle: "Contacts, spend and order history"
+                        subtitle: "Contacts, spend and order history",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         CustomersListView()
                     }
@@ -161,7 +257,9 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "chart.bar.xaxis",
                         title: "Reports",
-                        subtitle: "Sales, payments and top items"
+                        subtitle: "Sales, payments and top items",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         ReportsView()
                     }
@@ -172,17 +270,20 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "shield.checkered",
                         title: "Audit Logs",
-                        subtitle: "Sign-ins, PIN locks, and invoice edits"
+                        subtitle: "Sign-ins, PIN locks, and invoice edits",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         AuditLogsView()
                     }
                 }
             }
+            .frame(maxHeight: expandRows ? .infinity : nil)
             .cardSurface(padding: 0, cornerRadius: 20)
         }
     }
 
-    private var configureSection: some View {
+    private func configureSection(expandRows: Bool, minRowHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CONFIGURE")
                 .font(.caption.weight(.bold))
@@ -194,7 +295,9 @@ struct SettingsHomeView: View {
                 settingsLinkRow(
                     icon: "key",
                     title: "My Account",
-                    subtitle: "Sign-in account and shared-device POS PIN"
+                    subtitle: "Sign-in account and shared-device POS PIN",
+                    expandRow: expandRows,
+                    minRowHeight: minRowHeight
                 ) {
                     AccountSettingsView()
                 }
@@ -204,7 +307,9 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "storefront",
                         title: "Restaurant Details",
-                        subtitle: "Name, address, tax and invoice fields"
+                        subtitle: "Name, address, tax and invoice fields",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         RestaurantSettingsView()
                     }
@@ -213,7 +318,9 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "creditcard",
                         title: "Payment Methods",
-                        subtitle: "Choose what appears at settlement"
+                        subtitle: "Choose what appears at settlement",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         PaymentMethodSettingsView()
                     }
@@ -223,7 +330,9 @@ struct SettingsHomeView: View {
                 settingsLinkRow(
                     icon: "slider.horizontal.3",
                     title: "App Preferences",
-                    subtitle: "Dark mode and theme colour"
+                    subtitle: "Dark mode and theme colour",
+                    expandRow: expandRows,
+                    minRowHeight: minRowHeight
                 ) {
                     AppearanceSettingsView()
                 }
@@ -233,7 +342,9 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "person.2",
                         title: "Users & Staff",
-                        subtitle: "Roles and access for your team"
+                        subtitle: "Roles and access for your team",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         StaffSettingsView()
                     }
@@ -244,12 +355,15 @@ struct SettingsHomeView: View {
                     settingsLinkRow(
                         icon: "printer",
                         title: "Printer Settings",
-                        subtitle: "Paper size, copies and test print"
+                        subtitle: "Paper size, copies and test print",
+                        expandRow: expandRows,
+                        minRowHeight: minRowHeight
                     ) {
                         PrinterSettingsView()
                     }
                 }
             }
+            .frame(maxHeight: expandRows ? .infinity : nil)
             .cardSurface(padding: 0, cornerRadius: 20)
         }
     }
@@ -258,6 +372,8 @@ struct SettingsHomeView: View {
         icon: String,
         title: String,
         subtitle: String,
+        expandRow: Bool = false,
+        minRowHeight: CGFloat = 56,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink {
@@ -286,8 +402,9 @@ struct SettingsHomeView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(14)
-            .frame(minHeight: 56)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: minRowHeight, maxHeight: expandRow ? .infinity : nil)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
