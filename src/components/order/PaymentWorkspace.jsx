@@ -37,6 +37,8 @@ const PaymentWorkspace = ({
 }) => {
   // Show the order items list expanded by default on all viewports.
   const [billOpen, setBillOpen] = useState(true);
+  // Customer & phone start collapsed and expand on tap; discount stays visible.
+  const [customerOpen, setCustomerOpen] = useState(false);
   const billCount = items.reduce((sum, line) => sum + line.quantity, 0);
 
   const discountTabId = `discount-type-${useId()}`;
@@ -78,31 +80,49 @@ const PaymentWorkspace = ({
           {/* Customer and discount share one card: both are optional details
               about the bill, and one card saves height for the item list. */}
           <section className="shrink-0 rounded-2xl bg-card border border-border p-4 space-y-3" aria-label="Customer and discount">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="customerName" className="text-xs flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-primary" />Customer name <span className="text-muted-foreground font-normal">optional</span></Label>
-                <Input
-                  id="customerName"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Walk-in customer"
-                  className="mt-1.5 h-11 rounded-xl"
-                />
-              </div>
-              <div>
-                <Label htmlFor="customerPhone" className="text-xs flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-primary" />Phone <span className="text-muted-foreground font-normal">for WhatsApp bill</span></Label>
-                <Input
-                  id="customerPhone"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Optional"
-                  inputMode="tel"
-                  className="mt-1.5 h-11 rounded-xl"
-                />
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCustomerOpen((open) => !open)}
+              aria-expanded={customerOpen}
+              className="-m-2 p-2 mb-0.5 rounded-xl flex items-center gap-2 w-[calc(100%+1rem)] text-left hover:bg-muted/40 transition-colors"
+            >
+              <User className="w-4 h-4 text-primary shrink-0" />
+              <span className="text-sm font-bold">Customer &amp; Phone</span>
+              {!customerOpen && (
+                <span className="ml-auto text-xs text-muted-foreground truncate max-w-[10rem]">
+                  {[customerName?.trim(), customerPhone?.trim()].filter(Boolean).join(' · ') || 'Optional'}
+                </span>
+              )}
+              <ChevronDown className={`${!customerOpen ? '' : 'ml-auto'} w-4 h-4 text-muted-foreground transition-transform duration-200 shrink-0 ${customerOpen ? 'rotate-180' : ''}`} />
+            </button>
 
-            <div>
+            {customerOpen && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <Label htmlFor="customerName" className="text-xs flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-primary" />Customer name <span className="text-muted-foreground font-normal">optional</span></Label>
+                  <Input
+                    id="customerName"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Walk-in customer"
+                    className="mt-1.5 h-11 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="customerPhone" className="text-xs flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-primary" />Phone <span className="text-muted-foreground font-normal">for WhatsApp bill</span></Label>
+                  <Input
+                    id="customerPhone"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Optional"
+                    inputMode="tel"
+                    className="mt-1.5 h-11 rounded-xl"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-border">
             <Label className="text-xs flex items-center gap-1.5"><Percent className="w-3.5 h-3.5 text-primary" />Discount</Label>
             <div className="flex items-center gap-2 mt-1.5">
               {/* Two pills rather than a select: faster to hit on a touch screen

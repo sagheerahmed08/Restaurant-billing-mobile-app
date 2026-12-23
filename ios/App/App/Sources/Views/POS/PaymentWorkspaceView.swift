@@ -24,6 +24,7 @@ struct PaymentWorkspaceView: View {
     @State private var splitCashText = ""
     @State private var splitUpiText = ""
     @State private var showItems = true
+    @State private var showCustomerDetails = false
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
@@ -172,32 +173,74 @@ struct PaymentWorkspaceView: View {
         }
     }
 
+    private var customerSummaryText: String {
+        let name = customerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let phone = customerPhone.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty && !phone.isEmpty { return "\(name) · \(phone)" }
+        if !name.isEmpty { return name }
+        if !phone.isEmpty { return phone }
+        return "Optional"
+    }
+
     private var customerDiscountCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Customer name", systemImage: "person")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                TextField("Walk-in customer", text: $customerName)
-                    .textContentType(.name)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(DigiPalette.mutedSurface(colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showCustomerDetails.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Label("Customer & Phone", systemImage: "person.crop.circle")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if !showCustomerDetails {
+                        Text(customerSummaryText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Image(systemName: showCustomerDetails ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showCustomerDetails ? "Expanded" : "Collapsed")
+
+            if showCustomerDetails {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Customer name", systemImage: "person")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        TextField("Walk-in customer", text: $customerName)
+                            .textContentType(.name)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(DigiPalette.mutedSurface(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Phone (for WhatsApp bill)", systemImage: "phone")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        TextField("Optional", text: $customerPhone)
+                            .keyboardType(.phonePad)
+                            .textContentType(.telephoneNumber)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(DigiPalette.mutedSurface(colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Phone (for WhatsApp bill)", systemImage: "phone")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                TextField("Optional", text: $customerPhone)
-                    .keyboardType(.phonePad)
-                    .textContentType(.telephoneNumber)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(DigiPalette.mutedSurface(colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
+            Divider()
 
             VStack(alignment: .leading, spacing: 6) {
                 Label("Discount", systemImage: "percent")
