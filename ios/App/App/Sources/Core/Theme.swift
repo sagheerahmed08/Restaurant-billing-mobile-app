@@ -222,7 +222,7 @@ struct DigiFilterPills<Value: Hashable>: View {
                                 }
                             }
                             .padding(.horizontal, compact ? 12 : 14)
-                            .frame(minHeight: compact ? 36 : 40)
+                            .frame(minHeight: compact ? 40 : 44)
                             .foregroundStyle(isSelected ? Color.white : (option.tint ?? .primary.opacity(0.82)))
                             .background {
                                 if isSelected {
@@ -238,8 +238,10 @@ struct DigiFilterPills<Value: Hashable>: View {
                                         )
                                 }
                             }
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .id(option.value)
                     }
                 }

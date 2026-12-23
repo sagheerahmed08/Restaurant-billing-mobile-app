@@ -296,72 +296,179 @@ struct SettingsHomeView: View {
 
 struct AccountSettingsView: View {
     @Environment(AuthStore.self) private var authStore
+    @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
+
     @State private var newPin = ""
     @State private var confirmPin = ""
     @State private var isSaving = false
     @State private var statusMessage: String?
     @State private var errorMessage: String?
 
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
+
     var body: some View {
-        @Bindable var auth = authStore
-        Form {
-            Section("Profile") {
-                LabeledContent("Name", value: authStore.staff?.displayName ?? "—")
-                LabeledContent("Email", value: authStore.staff?.email ?? "—")
-                LabeledContent("Role", value: authStore.staff?.role?.displayName ?? "—")
-            }
-
-            Section {
-                SecureField("New POS PIN (4–6 digits)", text: $newPin)
-                    .keyboardType(.numberPad)
-                SecureField("Confirm PIN", text: $confirmPin)
-                    .keyboardType(.numberPad)
-
-                Button {
-                    Task { await savePin() }
-                } label: {
-                    if isSaving { ProgressView() } else { Text(authStore.hasPosPin ? "Update POS PIN" : "Set POS PIN") }
-                }
-                .disabled(isSaving)
-            } header: {
-                Text("Quick POS Lock PIN")
-            } footer: {
-                Text("Used to quickly lock and unlock this terminal without entering your full password.")
-            }
-
-            Section("Auto-Lock Inactivity") {
-                Picker("Lock after", selection: $auth.posIdleMinutes) {
-                    Text("Off").tag(0)
-                    Text("2 min").tag(2)
-                    Text("5 min").tag(5)
-                    Text("15 min").tag(15)
-                }
-                .pickerStyle(.segmented)
-
-                if authStore.hasPosPin {
-                    Button {
-                        authStore.lockPosNow()
-                    } label: {
-                        Label("Lock POS Now", systemImage: "lock.fill")
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let statusMessage {
+                        Label(statusMessage, systemImage: "checkmark.circle.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.green)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .cardSurface(padding: 14, cornerRadius: 16)
                     }
-                }
-            }
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .cardSurface(padding: 14, cornerRadius: 16)
+                    }
 
-            if let statusMessage {
-                Section {
-                    Label(statusMessage, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                    if sizeClass == .regular {
+                        HStack(alignment: .top, spacing: 14) {
+                            profileCard.frame(maxWidth: .infinity)
+                            VStack(spacing: 14) {
+                                pinCard
+                                autoLockCard
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        profileCard
+                        pinCard
+                        autoLockCard
+                    }
+
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
-            if let errorMessage {
-                Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                }
-            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("My Account & PIN")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var profileCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("PROFILE")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            if let staff = authStore.staff {
+                HStack(spacing: 12) {
+                    InitialsAvatar(name: staff.displayName, color: accentColor, size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(staff.displayName).font(.headline)
+                        Text(staff.email).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                Divider()
+            }
+
+            LabeledContent("Name", value: authStore.staff?.displayName ?? "—").font(.subheadline)
+            Divider()
+            LabeledContent("Email", value: authStore.staff?.email ?? "—").font(.subheadline)
+            Divider()
+            LabeledContent("Role", value: authStore.staff?.role?.displayName ?? "—").font(.subheadline)
+        }
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private var pinCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("QUICK POS LOCK PIN")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            SecureField("New POS PIN (4–6 digits)", text: $newPin)
+                .keyboardType(.numberPad)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(DigiPalette.mutedSurface(colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            SecureField("Confirm PIN", text: $confirmPin)
+                .keyboardType(.numberPad)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(DigiPalette.mutedSurface(colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            Button {
+                Task { await savePin() }
+            } label: {
+                HStack(spacing: 8) {
+                    if isSaving { ProgressView().tint(.white) }
+                    Text(authStore.hasPosPin ? "Update POS PIN" : "Set POS PIN")
+                        .font(.headline)
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(accentColor)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(isSaving)
+
+            Text("Used to quickly lock and unlock this terminal without entering your full password.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private var autoLockCard: some View {
+        @Bindable var auth = authStore
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("AUTO-LOCK INACTIVITY")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            Picker("Lock after", selection: $auth.posIdleMinutes) {
+                Text("Off").tag(0)
+                Text("2 min").tag(2)
+                Text("5 min").tag(5)
+                Text("15 min").tag(15)
+            }
+            .pickerStyle(.segmented)
+
+            if authStore.hasPosPin {
+                Button {
+                    authStore.lockPosNow()
+                } label: {
+                    Label("Lock POS Now", systemImage: "lock.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(DigiPalette.mutedSurface(colorScheme))
+                        .foregroundStyle(accentColor)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                                .allowsHitTesting(false)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
     }
 
     private func savePin() async {
@@ -401,50 +508,102 @@ struct AppearanceSettingsView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Dark Mode", isOn: Binding(
-                    get: { settingsStore.isDarkMode },
-                    set: { next in
-                        Task {
-                            await settingsStore.updateDarkMode(next, canSyncShop: authStore.can(.settingsShop))
-                        }
-                    }
-                ))
-            } header: {
-                Text("Display")
-            } footer: {
-                Text("Dark Mode preference saves per device.")
-            }
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
-            if authStore.can(.settingsShop) {
-                Section("Accent Theme") {
-                    ForEach(AppAccentTheme.allCases) { theme in
-                        Button {
-                            Task {
-                                try? await settingsStore.updateSetting(dbKey: "theme", value: theme.rawValue)
-                                HapticService.selection()
-                            }
-                        } label: {
-                            HStack {
-                                Circle()
-                                    .fill(theme.color(for: colorScheme))
-                                    .frame(width: 22, height: 22)
-                                Text(theme.displayName)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                if settingsStore.settings.theme == theme {
-                                    Image(systemName: "checkmark")
-                                        .foregroundStyle(theme.color(for: colorScheme))
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("DISPLAY")
+                            .font(.caption.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.secondary)
+
+                        Toggle(isOn: Binding(
+                            get: { settingsStore.isDarkMode },
+                            set: { next in
+                                Task {
+                                    await settingsStore.updateDarkMode(next, canSyncShop: authStore.can(.settingsShop))
                                 }
                             }
-                            .frame(minHeight: 40)
+                        )) {
+                            Label("Dark Mode", systemImage: settingsStore.isDarkMode ? "moon.stars.fill" : "sun.max.fill")
+                                .font(.subheadline.weight(.semibold))
                         }
+                        .tint(accentColor)
+                        .frame(minHeight: 44)
+
+                        Text("Dark Mode preference saves per device.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+
+                    if authStore.can(.settingsShop) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("ACCENT THEME")
+                                .font(.caption.weight(.bold))
+                                .tracking(0.8)
+                                .foregroundStyle(.secondary)
+
+                            let cols = sizeClass == .regular
+                                ? [GridItem(.adaptive(minimum: 180, maximum: 260), spacing: 10)]
+                                : [GridItem(.flexible(), spacing: 10)]
+                            LazyVGrid(columns: cols, spacing: 10) {
+                                ForEach(AppAccentTheme.allCases) { theme in
+                                    let active = settingsStore.settings.theme == theme
+                                    let swatch = theme.color(for: colorScheme)
+                                    Button {
+                                        Task {
+                                            try? await settingsStore.updateSetting(dbKey: "theme", value: theme.rawValue)
+                                            HapticService.selection()
+                                        }
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Circle()
+                                                .fill(swatch)
+                                                .frame(width: 24, height: 24)
+                                            Text(theme.displayName)
+                                                .font(.subheadline.weight(active ? .bold : .medium))
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            if active {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .foregroundStyle(swatch)
+                                            }
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 48)
+                                        .background(active ? swatch.opacity(0.14) : DigiPalette.mutedSurface(colorScheme))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(active ? swatch : DigiPalette.border(colorScheme), lineWidth: active ? 1.5 : 1)
+                                                .allowsHitTesting(false)
+                                        )
+                                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(active ? .isSelected : [])
+                                }
+                            }
+                        }
+                        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
+            .scrollIndicators(.hidden)
         }
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("App Preferences")
         .navigationBarTitleDisplayMode(.inline)
     }

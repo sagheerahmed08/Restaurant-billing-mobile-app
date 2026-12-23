@@ -3,6 +3,8 @@ import SwiftUI
 struct StaffSettingsView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var staffList: [StaffMember] = []
     @State private var isLoading = false
@@ -15,123 +17,83 @@ struct StaffSettingsView: View {
     @State private var statusMessage: String?
     @State private var errorMessage: String?
 
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
+
     var body: some View {
-        List {
-            if authStore.isOwner {
-                Section("Primary Owner") {
-                    LabeledContent("Owner Email", value: settingsStore.settings.ownerEmail.nilIfEmpty ?? authStore.staff?.email ?? "—")
-                    Button("Change Owner Email") {
-                        showChangeOwnerEmail = true
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let statusMessage {
+                        Label(statusMessage, systemImage: "checkmark.circle.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.green)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .cardSurface(padding: 14, cornerRadius: 16)
                     }
-                }
-            }
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .cardSurface(padding: 14, cornerRadius: 16)
+                    }
 
-            Section("Your Security") {
-                Button("Change Your Password") {
-                    showChangeOwnPassword = true
-                }
-            }
-
-            Section("Staff Accounts (\(staffList.count))") {
-                ForEach(staffList) { member in
-                    let isSelf = member.id == authStore.staff?.id
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(member.displayName)
-                                    .font(.headline)
-                                Text(member.email)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text((member.isActive ?? false) ? "Active" : "Inactive")
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background((member.isActive ?? false) ? Color.green.opacity(0.16) : Color.red.opacity(0.16))
-                                .foregroundStyle((member.isActive ?? false) ? .green : .red)
-                                .clipShape(Capsule())
+                    // Primary Owner + Your Security
+                    if sizeClass == .regular && authStore.isOwner {
+                        HStack(alignment: .top, spacing: 14) {
+                            primaryOwnerCard.frame(maxWidth: .infinity)
+                            securityCard.frame(maxWidth: .infinity)
                         }
-
-                        if authStore.can(.staffRoles) {
-                            HStack {
-                                Picker("Role", selection: Binding(
-                                    get: { member.role ?? .server },
-                                    set: { newRole in
-                                        Task { await updateRole(member, role: newRole) }
-                                    }
-                                )) {
-                                    ForEach(StaffRole.allCases) { r in
-                                        Text(r.displayName).tag(r)
-                                    }
-                                }
-                                .disabled(isSelf)
-
-                                Spacer()
-
-                                if !isSelf {
-                                    Toggle("Active", isOn: Binding(
-                                        get: { member.isActive ?? false },
-                                        set: { _ in Task { await toggleActive(member) } }
-                                    ))
-                                    .labelsHidden()
-                                }
-                            }
-                        } else {
-                            Text("Role: \(member.role?.displayName ?? "Staff")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    } else {
+                        if authStore.isOwner {
+                            primaryOwnerCard
                         }
+                        securityCard
+                    }
 
-                        if authStore.isOwner && member.role != .owner {
-                            Toggle("Can Edit Settled Invoices", isOn: Binding(
-                                get: { member.canEditInvoices ?? false },
-                                set: { next in Task { await toggleEditGrant(member, allow: next) } }
-                            ))
-                            .font(.subheadline)
-                        }
+                    // Staff Accounts Section Header
+                    HStack {
+                        Text("STAFF ACCOUNTS (\(staffList.count))")
+                            .font(.caption.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 4)
 
-                        if authStore.can(.staffManage) {
-                            HStack(spacing: 12) {
-                                Button("Rename") {
-                                    renameTarget = member
-                                    renameText = member.fullName ?? ""
-                                }
-                                .font(.caption.weight(.semibold))
-
-                                Button("Reset Email") {
-                                    Task { await sendResetCode(to: member.email) }
-                                }
-                                .font(.caption.weight(.semibold))
-
-                                if member.role != .owner && !isSelf {
-                                    Button("Set Password") {
-                                        passwordTarget = member
-                                    }
-                                    .font(.caption.weight(.semibold))
-                                }
+                    if isLoading && staffList.isEmpty {
+                        let skelCols = sizeClass == .regular
+                            ? [GridItem(.adaptive(minimum: 340, maximum: 540), spacing: 14)]
+                            : [GridItem(.flexible(), spacing: 12)]
+                        LazyVGrid(columns: skelCols, spacing: 12) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                DigiSkeletonBox(height: 180, cornerRadius: 20)
                             }
-                            .buttonStyle(.borderless)
-                            .padding(.top, 2)
+                        }
+                    } else {
+                        let cols = sizeClass == .regular
+                            ? [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 14)]
+                            : [GridItem(.flexible(), spacing: 12)]
+                        LazyVGrid(columns: cols, spacing: 12) {
+                            ForEach(staffList) { member in
+                                staffCard(member)
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                            }
                         }
                     }
-                    .padding(.vertical, 4)
-                }
-            }
 
-            if let statusMessage {
-                Section {
-                    Label(statusMessage, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.top, 12)
+                .frame(minHeight: geo.size.height)
             }
-            if let errorMessage {
-                Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-            }
+            .scrollIndicators(.hidden)
         }
-        .listStyle(.insetGrouped)
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("Users & Staff")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
@@ -143,9 +105,11 @@ struct StaffSettingsView: View {
                     Button {
                         showAddStaff = true
                     } label: {
-                        Image(systemName: "person.badge.plus")
+                        Label("Add Staff", systemImage: "person.badge.plus")
+                            .labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Add Staff Member")
                 }
             }
         }
@@ -176,6 +140,253 @@ struct StaffSettingsView: View {
         .task {
             await fetchStaff()
         }
+    }
+
+    private var primaryOwnerCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("PRIMARY OWNER")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(accentColor.opacity(0.14))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: "crown.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Owner Email")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(settingsStore.settings.ownerEmail.nilIfEmpty ?? authStore.staff?.email ?? "—")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+            }
+
+            Button {
+                showChangeOwnerEmail = true
+            } label: {
+                Label("Change Owner Email", systemImage: "envelope.badge.shield.half.filled")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(accentColor.opacity(0.12))
+                    .foregroundStyle(accentColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private var securityCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("YOUR SECURITY")
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.purple.opacity(0.14))
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: "lock.shield.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.purple)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Account Password")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(authStore.staff?.email ?? "Signed-in account")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+            }
+
+            Button {
+                showChangeOwnPassword = true
+            } label: {
+                Label("Change Your Password", systemImage: "key.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(DigiPalette.mutedSurface(colorScheme))
+                    .foregroundStyle(.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private func roleTone(_ role: StaffRole?) -> Color {
+        switch role {
+        case .owner: return .purple
+        case .manager: return accentColor
+        case .cashier: return .teal
+        case .server, .none: return .orange
+        }
+    }
+
+    private func staffCard(_ member: StaffMember) -> some View {
+        let isSelf = member.id == authStore.staff?.id
+        let isActive = member.isActive ?? false
+        let tone = roleTone(member.role)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                InitialsAvatar(name: member.displayName, color: tone, size: 44)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(member.displayName)
+                            .font(.headline)
+                            .lineLimit(1)
+                        if isSelf {
+                            Text("You")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(accentColor.opacity(0.14))
+                                .foregroundStyle(accentColor)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    Text(member.email)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+
+                Spacer(minLength: 8)
+
+                Label(isActive ? "Active" : "Inactive", systemImage: isActive ? "checkmark.circle.fill" : "pause.circle.fill")
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(isActive ? Color.green.opacity(0.16) : Color.red.opacity(0.16))
+                    .foregroundStyle(isActive ? .green : .red)
+                    .clipShape(Capsule())
+            }
+
+            Divider()
+
+            VStack(spacing: 10) {
+                HStack {
+                    Label("Role", systemImage: "person.badge.key")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if authStore.can(.staffRoles) && !isSelf {
+                        Picker("Role", selection: Binding(
+                            get: { member.role ?? .server },
+                            set: { newRole in
+                                Task { await updateRole(member, role: newRole) }
+                            }
+                        )) {
+                            ForEach(StaffRole.allCases) { r in
+                                Text(r.displayName).tag(r)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(accentColor)
+                        .frame(minHeight: 36)
+                        .padding(.horizontal, 10)
+                        .background(DigiPalette.mutedSurface(colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else {
+                        Text(member.role?.displayName ?? "Staff")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .frame(minHeight: 40)
+
+                if authStore.can(.staffRoles) && !isSelf {
+                    Divider()
+                    Toggle(isOn: Binding(
+                        get: { member.isActive ?? false },
+                        set: { _ in Task { await toggleActive(member) } }
+                    )) {
+                        Label("Account Active", systemImage: "power.circle")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .tint(Color.green)
+                    .frame(minHeight: 40)
+                }
+
+                if authStore.isOwner && member.role != .owner {
+                    Divider()
+                    Toggle(isOn: Binding(
+                        get: { member.canEditInvoices ?? false },
+                        set: { next in Task { await toggleEditGrant(member, allow: next) } }
+                    )) {
+                        Label("Can Edit Settled Invoices", systemImage: "doc.text.magnifyingglass")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .tint(accentColor)
+                    .frame(minHeight: 40)
+                }
+            }
+
+            if authStore.can(.staffManage) {
+                Divider()
+                HStack(spacing: 8) {
+                    staffActionButton(title: "Rename", systemImage: "pencil") {
+                        renameTarget = member
+                        renameText = member.fullName ?? ""
+                    }
+                    staffActionButton(title: "Reset Email", systemImage: "envelope") {
+                        Task { await sendResetCode(to: member.email) }
+                    }
+                    if member.role != .owner && !isSelf {
+                        staffActionButton(title: "Password", systemImage: "key.fill") {
+                            passwordTarget = member
+                        }
+                    }
+                }
+            }
+        }
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private func staffActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(DigiPalette.mutedSurface(colorScheme))
+                .foregroundStyle(accentColor)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+                        .allowsHitTesting(false)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private func fetchStaff() async {
@@ -457,6 +668,10 @@ private struct ChangeOwnPasswordSheet: View {
 }
 
 struct AuditLogsView: View {
+    @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
+
     @State private var logs: [AuditLogEntry] = []
     @State private var totalCount = 0
     @State private var currentPage = 0
@@ -465,82 +680,106 @@ struct AuditLogsView: View {
     @State private var exportURL: URL?
 
     private let pageSize = 25
+    private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(AuditCategory.allCases) { cat in
-                        Button(cat.displayName) {
-                            category = cat
-                            HapticService.selection()
-                        }
-                        .font(.caption.weight(category == cat ? .semibold : .regular))
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 34)
-                        .background(category == cat ? Color.accentColor : Color(.secondarySystemGroupedBackground))
-                        .foregroundStyle(category == cat ? .white : .primary)
-                        .clipShape(Capsule())
-                    }
-                }
-                .padding(.horizontal, AppSpacing.md)
-                .padding(.vertical, 8)
-            }
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    DigiFilterPills(
+                        options: AuditCategory.allCases.map {
+                            DigiPillOption(value: $0, label: $0.displayName, tint: accentColor)
+                        },
+                        selection: $category
+                    )
 
-            List {
-                if logs.isEmpty && !isLoading {
-                    ContentUnavailableView("No Security Events", systemImage: "shield")
-                } else {
-                    ForEach(logs) { log in
-                        DisclosureGroup {
-                            if let target = log.targetEmail?.nilIfEmpty {
-                                LabeledContent("Target", value: target).font(.caption)
-                            }
-                            if let meta = log.metadata, !meta.isEmpty {
-                                ForEach(meta.keys.sorted(), id: \.self) { k in
-                                    LabeledContent(k, value: meta[k]?.readableString ?? "")
-                                        .font(.caption2.monospaced())
+                    if logs.isEmpty && !isLoading {
+                        ContentUnavailableView("No Security Events", systemImage: "shield")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
+                            .cardSurface(padding: AppSpacing.lg, cornerRadius: 20)
+                            .padding(.horizontal, AppSpacing.md)
+                    } else {
+                        let cols = sizeClass == .regular
+                            ? [GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 12)]
+                            : [GridItem(.flexible(), spacing: 10)]
+                        LazyVGrid(columns: cols, spacing: 10) {
+                            ForEach(logs) { log in
+                                DisclosureGroup {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        if let target = log.targetEmail?.nilIfEmpty {
+                                            LabeledContent("Target", value: target).font(.caption)
+                                        }
+                                        if let meta = log.metadata, !meta.isEmpty {
+                                            ForEach(meta.keys.sorted(), id: \.self) { k in
+                                                LabeledContent(k, value: meta[k]?.readableString ?? "")
+                                                    .font(.caption2.monospaced())
+                                            }
+                                        }
+                                    }
+                                    .padding(.top, 6)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(log.eventType)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text("\(log.actorEmail ?? "System") · \(Formatters.shortDateTime(from: log.createdAt))")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
+                                .tint(accentColor)
+                                .cardSurface(padding: 14, cornerRadius: 18)
                             }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(log.eventType)
+                        }
+                        .padding(.horizontal, AppSpacing.md)
+
+                        if logs.count < totalCount {
+                            Button {
+                                Task { await loadLogs(page: currentPage + 1, append: true) }
+                            } label: {
+                                Text("Load More (\(logs.count) / \(totalCount))")
                                     .font(.subheadline.weight(.semibold))
-                                Text("\(log.actorEmail ?? "System") · \(Formatters.shortDateTime(from: log.createdAt))")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, minHeight: 46)
+                                    .cardSurface(padding: 10, cornerRadius: 14)
                             }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, AppSpacing.md)
                         }
                     }
 
-                    if logs.count < totalCount {
-                        Button("Load More (\(logs.count) / \(totalCount))") {
-                            Task { await loadLogs(page: currentPage + 1, append: true) }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    Spacer(minLength: 0)
+
+                    PoweredByWatermark()
+                        .padding(.bottom, AppSpacing.sm)
                 }
+                .padding(.top, 8)
+                .frame(minHeight: geo.size.height)
             }
-            .listStyle(.insetGrouped)
-            .refreshable {
-                await loadLogs(page: 0, append: false)
-            }
+            .scrollIndicators(.hidden)
         }
-        .background(Color(.systemGroupedBackground))
+        .digiScreenBackground(accent: accentColor)
         .navigationTitle("Audit Logs")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable {
+            await loadLogs(page: 0, append: false)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let exportURL {
                     ShareLink(item: exportURL) {
                         Image(systemName: "square.and.arrow.up")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Share audit log export")
                 } else {
                     Button {
                         Task { await prepareExport() }
                     } label: {
                         Image(systemName: "arrow.down.doc")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Export audit logs")
                 }
             }
         }
