@@ -19,6 +19,7 @@
 		E2F8C702E6334C978E44891A /* AnalyticsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4962D379D8241BB93FB19A0 /* AnalyticsModels.swift */; };
 		B06ECDD2FD1749E4B3AFBEC2 /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF3650733BC4B52B4E4015C /* DomainModels.swift */; };
 		9F78D4FD206849CC827A14B9 /* AirPrintService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C21EEB52684E06902E1B66 /* AirPrintService.swift */; };
+		AA44B10E88124D129A0B2211 /* AppCacheService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB44B10E88124D129A0B2212 /* AppCacheService.swift */; };
 		7B6A986ECB7349C5A5338DD9 /* BluetoothPrinterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480E27F2CA044AC29836109E /* BluetoothPrinterService.swift */; };
 		0C326EBB163842E2A42EE4A4 /* ESCPOSBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5938C652242E4C1EBAB36CBB /* ESCPOSBuilder.swift */; };
 		DB551C082A9447DA86F36677 /* RealtimeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A984C979617E41859A871AD1 /* RealtimeService.swift */; };
@@ -68,6 +69,7 @@
 		E4962D379D8241BB93FB19A0 /* AnalyticsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnalyticsModels.swift"; path = "Sources/Models/AnalyticsModels.swift"; sourceTree = "<group>"; };
 		DAF3650733BC4B52B4E4015C /* DomainModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DomainModels.swift"; path = "Sources/Models/DomainModels.swift"; sourceTree = "<group>"; };
 		94C21EEB52684E06902E1B66 /* AirPrintService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AirPrintService.swift"; path = "Sources/Services/AirPrintService.swift"; sourceTree = "<group>"; };
+		BB44B10E88124D129A0B2212 /* AppCacheService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppCacheService.swift"; path = "Sources/Services/AppCacheService.swift"; sourceTree = "<group>"; };
 		480E27F2CA044AC29836109E /* BluetoothPrinterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BluetoothPrinterService.swift"; path = "Sources/Services/BluetoothPrinterService.swift"; sourceTree = "<group>"; };
 		5938C652242E4C1EBAB36CBB /* ESCPOSBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ESCPOSBuilder.swift"; path = "Sources/Services/ESCPOSBuilder.swift"; sourceTree = "<group>"; };
 		A984C979617E41859A871AD1 /* RealtimeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RealtimeService.swift"; path = "Sources/Services/RealtimeService.swift"; sourceTree = "<group>"; };
@@ -145,6 +147,7 @@
 				E4962D379D8241BB93FB19A0 /* AnalyticsModels.swift */,
 				DAF3650733BC4B52B4E4015C /* DomainModels.swift */,
 				94C21EEB52684E06902E1B66 /* AirPrintService.swift */,
+				BB44B10E88124D129A0B2212 /* AppCacheService.swift */,
 				480E27F2CA044AC29836109E /* BluetoothPrinterService.swift */,
 				5938C652242E4C1EBAB36CBB /* ESCPOSBuilder.swift */,
 				A984C979617E41859A871AD1 /* RealtimeService.swift */,
@@ -265,6 +268,7 @@
 				E2F8C702E6334C978E44891A /* AnalyticsModels.swift in Sources */,
 				B06ECDD2FD1749E4B3AFBEC2 /* DomainModels.swift in Sources */,
 				9F78D4FD206849CC827A14B9 /* AirPrintService.swift in Sources */,
+				AA44B10E88124D129A0B2211 /* AppCacheService.swift in Sources */,
 				7B6A986ECB7349C5A5338DD9 /* BluetoothPrinterService.swift in Sources */,
 				0C326EBB163842E2A42EE4A4 /* ESCPOSBuilder.swift in Sources */,
 				DB551C082A9447DA86F36677 /* RealtimeService.swift in Sources */,

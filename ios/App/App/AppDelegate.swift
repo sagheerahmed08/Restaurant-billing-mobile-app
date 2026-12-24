@@ -8,7 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        true
+        AppCacheService.configureSharedURLCache()
+        AppCacheService.shared.prewarmBundledMedia()
+        return true
     }
 
     func application(

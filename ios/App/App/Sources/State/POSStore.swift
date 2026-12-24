@@ -58,6 +58,10 @@ final class POSStore {
         if let saved = UserDefaults.standard.array(forKey: dismissedKey) as? [String] {
             dismissedAlertIds = Set(saved)
         }
+        if let snapshot = AppCacheService.shared.loadMenuSnapshot() {
+            menuItems = snapshot.items
+            categories = snapshot.categories
+        }
     }
 
     func wireRealtime() {
@@ -573,6 +577,8 @@ final class POSStore {
             let (items, cats) = try await (itemsReq, catsReq)
             menuItems = items
             categories = cats
+            AppCacheService.shared.saveMenuSnapshot(items: items, categories: cats)
+            AppCacheService.shared.prefetchMenuImages(for: items)
         } catch {}
     }
 

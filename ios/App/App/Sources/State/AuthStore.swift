@@ -283,5 +283,8 @@ final class AuthStore {
         UserDefaults.standard.removeObject(forKey: "digibill.dismissedNotifications")
         UserDefaults.standard.removeObject(forKey: "digibill.muteAlerts")
         UserDefaults.standard.removeObject(forKey: "digibill_shop_settings")
+        Task { @MainActor in
+            await AppCacheService.shared.clearMenuAndImageCaches()
+        }
     }
 }

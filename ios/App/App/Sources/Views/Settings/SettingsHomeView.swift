@@ -555,8 +555,12 @@ struct AccountSettingsView: View {
 struct AppearanceSettingsView: View {
     @Environment(AuthStore.self) private var authStore
     @Environment(ShopSettingsStore.self) private var settingsStore
+    @Environment(POSStore.self) private var posStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
+
+    @State private var cacheBusy = false
+    @State private var cacheStatusMessage: String?
 
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
@@ -642,6 +646,8 @@ struct AppearanceSettingsView: View {
                         .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
                     }
 
+                    cacheManagementCard
+
                     Spacer(minLength: 0)
 
                     PoweredByWatermark()
@@ -656,6 +662,114 @@ struct AppearanceSettingsView: View {
         .digiScreenBackground(accent: accentColor)
         .navigationTitle("App Preferences")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            AppCacheService.shared.refreshStats()
+        }
+    }
+
+    private var cacheManagementCard: some View {
+        let cache = AppCacheService.shared
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("OFFLINE CACHE & MEDIA")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(cache.formattedCacheSize)
+                    .font(.caption.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(accentColor)
+            }
+
+            VStack(spacing: 8) {
+                LabeledContent("Cached Menu & Categories", value: "\(posStore.menuItems.count) items")
+                    .font(.subheadline)
+                LabeledContent("Cached Dish Photos", value: "\(cache.cachedImagesCount) images")
+                    .font(.subheadline)
+                LabeledContent("3D Logos & Banner Videos", value: cache.mediaPrewarmed ? "Preloaded" : "Ready")
+                    .font(.subheadline)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    Task { await refreshCacheNow() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if cacheBusy {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        Text("Refresh Data")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(accentColor.opacity(0.14))
+                    .foregroundStyle(accentColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(accentColor.opacity(0.32), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(cacheBusy)
+
+                Button {
+                    Task { await clearAndRebuildCache() }
+                } label: {
+                    Label("Clear Cache", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(Color.red.opacity(0.12))
+                        .foregroundStyle(.red)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(Color.red.opacity(0.28), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(cacheBusy)
+            }
+
+            if let cacheStatusMessage {
+                Text(cacheStatusMessage)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Menu items, dish images, settings, and bundled animations load instantly offline and sync silently in the background.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+    }
+
+    private func refreshCacheNow() async {
+        cacheBusy = true
+        defer { cacheBusy = false }
+        await settingsStore.fetchSettings(staff: authStore.staff)
+        await posStore.fetchMenu()
+        AppCacheService.shared.prewarmBundledMedia()
+        AppCacheService.shared.refreshStats()
+        cacheStatusMessage = "Synced \(posStore.menuItems.count) items (\(AppCacheService.shared.formattedCacheSize))."
+        HapticService.notification(.success)
+    }
+
+    private func clearAndRebuildCache() async {
+        cacheBusy = true
+        defer { cacheBusy = false }
+        await AppCacheService.shared.clearMenuAndImageCaches()
+        await settingsStore.fetchSettings(staff: authStore.staff)
+        await posStore.fetchMenu()
+        AppCacheService.shared.prewarmBundledMedia()
+        AppCacheService.shared.refreshStats()
+        cacheStatusMessage = "Cache cleared and synced (\(AppCacheService.shared.formattedCacheSize))."
+        HapticService.notification(.success)
     }
 }
 

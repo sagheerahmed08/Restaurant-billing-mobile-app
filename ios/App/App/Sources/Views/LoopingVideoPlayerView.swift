@@ -3,15 +3,29 @@ import AVFoundation
 import UIKit
 
 enum BundleMedia {
+    private static let imageCache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 40
+        return c
+    }()
+    private static let assetLock = NSLock()
+    nonisolated(unsafe) private static var cachedVideoAssets: [String: AVURLAsset] = [:]
+
     static func image(named name: String, ext: String) -> UIImage? {
+        let cacheKey = "\(name).\(ext)" as NSString
+        if let cached = imageCache.object(forKey: cacheKey) {
+            return cached
+        }
         if let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "Media"),
            let data = try? Data(contentsOf: url),
            let img = UIImage(data: data) {
+            imageCache.setObject(img, forKey: cacheKey)
             return img
         }
         if let url = Bundle.main.url(forResource: name, withExtension: ext),
            let data = try? Data(contentsOf: url),
            let img = UIImage(data: data) {
+            imageCache.setObject(img, forKey: cacheKey)
             return img
         }
         return nil
@@ -20,6 +34,23 @@ enum BundleMedia {
     static func videoURL(named name: String, ext: String = "mp4") -> URL? {
         Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "Media")
             ?? Bundle.main.url(forResource: name, withExtension: ext)
+    }
+
+    static func videoAsset(named name: String, ext: String = "mp4") -> AVURLAsset? {
+        let key = "\(name).\(ext)"
+        assetLock.lock()
+        if let existing = cachedVideoAssets[key] {
+            assetLock.unlock()
+            return existing
+        }
+        assetLock.unlock()
+
+        guard let url = videoURL(named: name, ext: ext) else { return nil }
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: false])
+        assetLock.lock()
+        cachedVideoAssets[key] = asset
+        assetLock.unlock()
+        return asset
     }
 }
 
@@ -74,14 +105,15 @@ final class PlayerContainerUIView: UIView {
         CATransaction.commit()
     }
 
-    func configure(url: URL?) {
-        guard let url, url != loadedURL else { return }
-        loadedURL = url
+    func configure(assetName: String) {
+        guard assetName != loadedURL?.lastPathComponent,
+              let asset = BundleMedia.videoAsset(named: assetName) else { return }
+        loadedURL = asset.url
 
         queuePlayer?.pause()
         looper = nil
 
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(asset: asset)
         let player = AVQueuePlayer(items: [item])
         player.isMuted = true
         player.actionAtItemEnd = .none
@@ -103,7 +135,7 @@ struct LoopingVideoPlayerView: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerContainerUIView {
         let view = PlayerContainerUIView()
         view.backgroundColor = .clear
-        view.configure(url: BundleMedia.videoURL(named: resourceName))
+        view.configure(assetName: resourceName)
         return view
     }
 
@@ -112,6 +144,6 @@ struct LoopingVideoPlayerView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PlayerContainerUIView, context: Context) {
-        uiView.configure(url: BundleMedia.videoURL(named: resourceName))
+        uiView.configure(assetName: resourceName)
     }
 }

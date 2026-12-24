@@ -339,23 +339,16 @@ struct CounterOrderView: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .topTrailing) {
-                    AsyncImage(url: URL(string: item.imageUrl ?? "")) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        default:
-                            ZStack {
-                                LinearGradient(
-                                    colors: [accentColor.opacity(0.18), accentColor.opacity(0.06)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                                Text(initial.isEmpty ? "?" : initial)
-                                    .font(.title.bold())
-                                    .foregroundStyle(accentColor.opacity(0.65))
-                            }
+                    CachedMenuImageView(urlString: item.imageUrl) {
+                        ZStack {
+                            LinearGradient(
+                                colors: [accentColor.opacity(0.18), accentColor.opacity(0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            Text(initial.isEmpty ? "?" : initial)
+                                .font(.title.bold())
+                                .foregroundStyle(accentColor.opacity(0.65))
                         }
                     }
                     .frame(height: 92)
