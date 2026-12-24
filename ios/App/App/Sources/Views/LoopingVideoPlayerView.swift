@@ -45,7 +45,9 @@ final class PlayerContainerUIView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        clipsToBounds = true
         playerLayer.videoGravity = .resizeAspectFill
+        playerLayer.masksToBounds = true
         layer.addSublayer(playerLayer)
         NotificationCenter.default.addObserver(
             self,
@@ -66,7 +68,10 @@ final class PlayerContainerUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         playerLayer.frame = bounds
+        CATransaction.commit()
     }
 
     func configure(url: URL?) {
@@ -100,6 +105,10 @@ struct LoopingVideoPlayerView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.configure(url: BundleMedia.videoURL(named: resourceName))
         return view
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: PlayerContainerUIView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
     }
 
     func updateUIView(_ uiView: PlayerContainerUIView, context: Context) {

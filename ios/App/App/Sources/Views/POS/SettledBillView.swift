@@ -22,8 +22,9 @@ struct SettledBillView: View {
     var body: some View {
         GeometryReader { geo in
             let isRegularLandscape = sizeClass == .regular && geo.size.width > geo.size.height
+            let stackSpacing: CGFloat = sizeClass == .regular ? AppSpacing.md : 12
             ScrollView {
-                VStack(spacing: AppSpacing.md) {
+                VStack(spacing: stackSpacing) {
                     if sizeClass == .regular {
                         Group {
                             if isRegularLandscape {
@@ -45,7 +46,9 @@ struct SettledBillView: View {
                         .frame(maxHeight: .infinity)
                     } else {
                         celebratoryBanner
+                            .frame(maxWidth: .infinity)
                         ReceiptPreviewCard(order: order, shop: settingsStore.settings)
+                            .frame(maxWidth: .infinity)
                     }
 
                     if let feedbackMessage {
@@ -57,11 +60,14 @@ struct SettledBillView: View {
 
                     actionBar
 
+                    Spacer(minLength: 0)
+
                     PoweredByWatermark()
-                        .padding(.bottom, AppSpacing.sm)
+                        .padding(.bottom, AppSpacing.xs)
                 }
                 .padding(.horizontal, AppSpacing.md)
                 .padding(.top, 8)
+                .frame(width: geo.size.width)
                 .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
@@ -76,55 +82,67 @@ struct SettledBillView: View {
     }
 
     private var celebratoryBanner: some View {
-        ZStack {
-            if reduceMotion {
-                BundleMediaImage(name: "settled-banner-poster", ext: "jpg", contentMode: .fill)
-            } else {
-                LoopingVideoPlayerView(resourceName: "settled-banner", posterName: "settled-banner-poster")
-            }
-            LinearGradient(
-                colors: [Color.black.opacity(0.30), Color.black.opacity(0.55)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            VStack(spacing: 8) {
-                Circle()
-                    .fill(Color.green.opacity(0.22))
-                    .frame(width: 56, height: 56)
-                    .overlay(
-                        Circle().stroke(Color.green.opacity(0.45), lineWidth: 1.5)
-                    )
-                    .overlay(
-                        Image(systemName: "checkmark")
-                            .font(.title2.bold())
-                            .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.65))
-                    )
-                    .shadow(color: Color.green.opacity(0.45), radius: 12)
+        let isCompact = sizeClass != .regular
+        let iconSize: CGFloat = isCompact ? 48 : 56
+        let amountSize: CGFloat = isCompact ? 32 : 36
+        let minCardHeight: CGFloat = isCompact ? 176 : 204
+        let innerPadding: CGFloat = isCompact ? 16 : 20
 
-                Text("Bill settled")
-                    .font(.title3.bold())
-                    .foregroundStyle(.white)
-                Text("Invoice \(order.invoiceNumber ?? "")")
-                    .font(.caption)
+        return VStack(spacing: isCompact ? 6 : 8) {
+            Circle()
+                .fill(Color.green.opacity(0.22))
+                .frame(width: iconSize, height: iconSize)
+                .overlay(
+                    Circle().stroke(Color.green.opacity(0.45), lineWidth: 1.5)
+                )
+                .overlay(
+                    Image(systemName: "checkmark")
+                        .font((isCompact ? Font.headline : Font.title2).bold())
+                        .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.65))
+                )
+                .shadow(color: Color.green.opacity(0.45), radius: 12)
+
+            Text("Bill settled")
+                .font(.title3.bold())
+                .foregroundStyle(.white)
+            Text("Invoice \(order.invoiceNumber ?? "")")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.82))
+            CountingMoneyText(target: order.totalAmount, currency: currency, appearDuration: 0.70)
+                .font(.system(size: amountSize, weight: .bold))
+                .foregroundStyle(.white)
+            let breakdown = order.paymentBreakdown
+            if breakdown.isSplit {
+                Text("Paid by Split (Cash \(Formatters.formatMoney(breakdown.cashAmount, currency: currency)) + UPI \(Formatters.formatMoney(breakdown.upiAmount, currency: currency))) · \(order.resolvedOrderType.displayName)")
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.82))
-                CountingMoneyText(target: order.totalAmount, currency: currency, appearDuration: 0.70)
-                    .font(.system(size: 36, weight: .bold))
-                    .foregroundStyle(.white)
-                let breakdown = order.paymentBreakdown
-                if breakdown.isSplit {
-                    Text("Paid by Split (Cash \(Formatters.formatMoney(breakdown.cashAmount, currency: currency)) + UPI \(Formatters.formatMoney(breakdown.upiAmount, currency: currency))) · \(order.resolvedOrderType.displayName)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .multilineTextAlignment(.center)
-                } else {
-                    Text("Paid by \(breakdown.displayTitle.uppercased()) · \(order.resolvedOrderType.displayName)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.82))
-                }
+                    .multilineTextAlignment(.center)
+            } else {
+                Text("Paid by \(breakdown.displayTitle.uppercased()) · \(order.resolvedOrderType.displayName)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
             }
-            .padding(20)
         }
-        .frame(minHeight: 204)
+        .multilineTextAlignment(.center)
+        .padding(innerPadding)
+        .frame(maxWidth: .infinity, minHeight: minCardHeight)
+        .background {
+            ZStack {
+                BundleMediaImage(name: "settled-banner-poster", ext: "jpg", contentMode: .fill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if !reduceMotion {
+                    LoopingVideoPlayerView(resourceName: "settled-banner", posterName: "settled-banner-poster")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                LinearGradient(
+                    colors: [Color.black.opacity(0.30), Color.black.opacity(0.55)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+            .allowsHitTesting(false)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -280,6 +298,7 @@ struct ReceiptPreviewCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
 
             Divider()
