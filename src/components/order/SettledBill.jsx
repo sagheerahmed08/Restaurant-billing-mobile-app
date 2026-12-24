@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import { useAppPrint } from '@/lib/print';
-import { sendWhatsAppBill } from '@/lib/whatsapp';
+import { shareWhatsAppBill } from '@/lib/whatsapp';
 import { supabase } from '@/lib/supabase';
 import { formatMoney } from '@/lib/format';
 import { notifySuccess } from '@/lib/haptics';
@@ -56,19 +56,19 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
   const sendWhatsApp = async () => {
     setSending(true);
     try {
-      await sendWhatsAppBill({ order: invoice, items: invoice.items, settings });
-      if (invoice.id) {
+      const result = await shareWhatsAppBill({ order: invoice, items: invoice.items, settings });
+      if (result.mode === 'cloud' && invoice.id) {
         await supabase.from('orders').update({ whatsapp_status: 'sent' }).eq('id', invoice.id);
+        toast({ title: 'Sent', description: 'Bill sent via WhatsApp.' });
       }
-      toast({ title: 'Sent', description: 'Bill sent via WhatsApp.' });
     } catch (error) {
-      if (invoice.id) {
+      if (invoice.id && settings.whatsappPhoneNumberId) {
         await supabase.from('orders').update({ whatsapp_status: 'failed' }).eq('id', invoice.id);
       }
       const msg = error?.message || '';
       const notDeployed = /404|not found|failed to send a request to the edge function/i.test(msg);
       toast({
-        title: 'WhatsApp Send Failed',
+        title: 'WhatsApp Share Failed',
         description: notDeployed
           ? 'The send-whatsapp-bill Supabase Edge Function is not deployed yet.'
           : msg,
@@ -192,27 +192,22 @@ const SettledBill = ({ invoice, onDone, doneLabel = 'Done' }) => {
         the main action, widest and on the right where the thumb rests.
         Phone: Back and Print share a row; WhatsApp gets its own row above.
       */}
-      <div
-        className={`grid gap-2 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:col-span-2 lg:row-start-2 ${
-          invoice.customer_phone ? 'lg:grid-cols-[1fr_1fr_2fr]' : 'lg:grid-cols-[1fr_2fr]'
-        }`}
-      >
+      <div className="grid gap-2 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:col-span-2 lg:row-start-2 lg:grid-cols-[1fr_1fr_2fr]">
         <Button className="h-12 rounded-xl whitespace-nowrap" variant="outline" onClick={onDone} aria-label={doneLabel}>
           <ArrowLeft className="w-4 h-4 mr-2" />
           {/* "Back to Take Away" doesn't fit half a phone width; "Back" does. */}
           <span className="sm:hidden">Back</span>
           <span className="hidden sm:inline">{doneLabel}</span>
         </Button>
-        {invoice.customer_phone && (
-          <Button
-            className="h-12 rounded-xl col-span-2 -order-1 lg:order-none lg:col-span-1"
-            variant="outline"
-            onClick={sendWhatsApp}
-            disabled={sending}
-          >
-            <MessageCircle className="w-4 h-4 mr-2" /> {sending ? 'Sending…' : 'Send via WhatsApp'}
-          </Button>
-        )}
+        <Button
+          className="h-12 rounded-xl col-span-2 -order-1 lg:order-none lg:col-span-1 border-emerald-500/30 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+          variant="outline"
+          onClick={sendWhatsApp}
+          disabled={sending}
+        >
+          <MessageCircle className="w-4 h-4 mr-2" />
+          {sending ? 'Sharing…' : (invoice.customer_phone && settings.whatsappPhoneNumberId ? 'Send via WhatsApp' : 'Share via WhatsApp')}
+        </Button>
         <Button className="h-12 rounded-xl text-base" onClick={handlePrint}>
           <Printer className="w-4 h-4 mr-2" /> Print bill
         </Button>

@@ -630,6 +630,92 @@ final class POSStore {
         }
     }
 
+    enum WhatsAppShareOutcome {
+        case sentCloudAPI
+        case openedWhatsApp
+        case needsSystemShare(String)
+    }
+
+    func formatWhatsAppReceiptText(order: Order, shop: ShopSettings) -> String {
+        var lines: [String] = [
+            "*\(shop.shopName)*",
+            "Bill No: \(order.invoiceNumber ?? "-")",
+            "Date: \(Formatters.shortDateTime(from: order.closedAt ?? order.createdAt))",
+            "Order: \(order.tableName?.nilIfEmpty ?? order.resolvedOrderType.displayName)",
+            "Guest: \(order.displayGuestName)",
+            ""
+        ]
+
+        let items = order.orderItems ?? []
+        if !items.isEmpty {
+            lines.append("Items:")
+            for item in items {
+                lines.append("• \(item.displayTitle) × \(item.quantity) — \(Formatters.formatMoney(item.totalPrice, currency: shop.currency))")
+            }
+            lines.append("")
+        }
+
+        lines.append("Subtotal: \(Formatters.formatMoney(order.subtotal ?? order.totalAmount, currency: shop.currency))")
+        if let disc = order.discountAmount, disc > 0 {
+            lines.append("Discount: -\(Formatters.formatMoney(disc, currency: shop.currency))")
+        }
+        lines.append("Tax: \(Formatters.formatMoney(order.taxAmount ?? 0, currency: shop.currency))")
+        lines.append("*Grand Total: \(Formatters.formatMoney(order.totalAmount, currency: shop.currency))*")
+
+        let pb = order.paymentBreakdown
+        if pb.isSplit {
+            lines.append("Payment: Split (Cash \(Formatters.formatMoney(pb.cashAmount, currency: shop.currency)) + UPI \(Formatters.formatMoney(pb.upiAmount, currency: shop.currency)))")
+        } else if let pm = order.paymentMethod?.nilIfEmpty {
+            lines.append("Payment: \(pm.uppercased())")
+        }
+
+        lines.append("")
+        lines.append("_Powered by Digitize_")
+        return lines.joined(separator: "\n")
+    }
+
+    func normalizedWhatsAppDigits(from phone: String?) -> String? {
+        guard let raw = phone?.nilIfEmpty else { return nil }
+        let digits = raw.filter(\.isNumber)
+        guard !digits.isEmpty else { return nil }
+        if digits.count == 10 {
+            return "91" + digits
+        }
+        return digits
+    }
+
+    func shareBillOnWhatsApp(order: Order, shop: ShopSettings) async throws -> WhatsAppShareOutcome {
+        if let phone = order.customerPhone?.nilIfEmpty,
+           !shop.whatsappPhoneNumberId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            try await sendWhatsAppBill(order: order, shop: shop)
+            return .sentCloudAPI
+        }
+
+        let text = formatWhatsAppReceiptText(order: order, shop: shop)
+        var components = URLComponents(string: "whatsapp://send")!
+        var items: [URLQueryItem] = []
+        if let digits = normalizedWhatsAppDigits(from: order.customerPhone) {
+            items.append(URLQueryItem(name: "phone", value: digits))
+        }
+        items.append(URLQueryItem(name: "text", value: text))
+        components.queryItems = items
+
+        if let waURL = components.url, UIApplication.shared.canOpenURL(waURL) {
+            await UIApplication.shared.open(waURL)
+            if order.customerPhone?.nilIfEmpty != nil {
+                let _: EmptyJSON? = try? await SupabaseClient.shared.patch(
+                    table: "orders",
+                    query: [URLQueryItem(name: "id", value: "eq.\(order.id)")],
+                    body: ["whatsapp_status": "sent"],
+                    returning: false
+                )
+            }
+            return .openedWhatsApp
+        }
+
+        return .needsSystemShare(text)
+    }
+
     func sendWhatsAppBill(order: Order, shop: ShopSettings) async throws {
         guard let phone = order.customerPhone?.nilIfEmpty else {
             throw PrinterError.message("Customer phone number is missing.")

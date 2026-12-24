@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { motion } from 'motion/react';
-import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2 } from 'lucide-react';
+import { Printer, User, Phone, ShoppingCart, Hash, Pencil, Trash2, MessageCircle } from 'lucide-react';
+import { shareWhatsAppBill } from '@/lib/whatsapp';
 import PrintableInvoiceCopies from '@/components/order/PrintableInvoiceCopies';
 import { useAppPrint } from '@/lib/print';
 import { usePrinterSettings } from '@/hooks/usePrinterSettings';
@@ -23,6 +24,7 @@ const OrderDetail = () => {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { can, isOwner } = useAuth();
@@ -140,6 +142,21 @@ const OrderDetail = () => {
     navigate('/orders');
   };
 
+  const handleShareWhatsApp = async () => {
+    if (!order || sharingWhatsApp) return;
+    setSharingWhatsApp(true);
+    try {
+      const result = await shareWhatsAppBill({ order, items: order.order_items || [], settings });
+      if (result.mode === 'cloud') {
+        toast({ title: 'Sent', description: 'Invoice sent via WhatsApp.' });
+      }
+    } catch (error) {
+      toast({ title: 'WhatsApp Share Failed', description: error.message, variant: 'destructive' });
+    } finally {
+      setSharingWhatsApp(false);
+    }
+  };
+
   const isTakeaway = (order.order_type || (order.table_name ? 'dine_in' : 'takeaway')) === 'takeaway';
   const isCancelled = order.status === 'cancelled';
 
@@ -174,6 +191,14 @@ const OrderDetail = () => {
           {/* Icon-only at rest, so the invoice number -- the identity of the
               page -- keeps the room; the label slides out on hover, focus or
               press. */}
+          {!isCancelled && (
+            <ExpandingButton
+              icon={MessageCircle}
+              label={sharingWhatsApp ? 'Sharing…' : 'WhatsApp'}
+              onClick={handleShareWhatsApp}
+              disabled={sharingWhatsApp}
+            />
+          )}
           <ExpandingButton icon={Printer} label="Print" tone="primary" onClick={handlePrint} />
         </div>
       </div>

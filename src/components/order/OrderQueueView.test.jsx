@@ -75,6 +75,7 @@ vi.mock('@/lib/print', () => ({
 
 vi.mock('@/lib/whatsapp', () => ({
   sendWhatsAppBill: vi.fn(),
+  shareWhatsAppBill: vi.fn(),
 }));
 
 vi.mock('@/lib/haptics', () => ({

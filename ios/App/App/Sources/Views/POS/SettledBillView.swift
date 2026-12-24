@@ -13,6 +13,7 @@ struct SettledBillView: View {
     @State private var isPrinting = false
     @State private var isSendingWhatsApp = false
     @State private var whatsAppSent = false
+    @State private var shareSheetText: String?
     @State private var feedbackMessage: String?
     @State private var didAutoPrint = false
 
@@ -74,6 +75,11 @@ struct SettledBillView: View {
             .scrollIndicators(.hidden)
         }
         .digiScreenBackground(accent: accentColor)
+        .sheet(isPresented: Binding(get: { shareSheetText != nil }, set: { if !$0 { shareSheetText = nil } })) {
+            if let text = shareSheetText {
+                ActivityShareSheet(items: [text])
+            }
+        }
         .task {
             if settingsStore.printerSettings.autoPrint && !didAutoPrint {
                 didAutoPrint = true
@@ -153,28 +159,26 @@ struct SettledBillView: View {
 
     private var actionBar: some View {
         VStack(spacing: 10) {
-            if let phone = order.customerPhone?.nilIfEmpty {
-                Button {
-                    Task { await sendWhatsApp(phone: phone) }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isSendingWhatsApp { ProgressView().tint(.green) }
-                        Label(whatsAppSent ? "Sent on WhatsApp" : "Send via WhatsApp", systemImage: "message.fill")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Color.green.opacity(0.16))
-                    .foregroundStyle(Color.green)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Color.green.opacity(0.3), lineWidth: 1)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Button {
+                Task { await sendWhatsApp() }
+            } label: {
+                HStack(spacing: 8) {
+                    if isSendingWhatsApp { ProgressView().tint(.green) }
+                    Label(whatsAppButtonTitle, systemImage: "message.fill")
+                        .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.plain)
-                .disabled(isSendingWhatsApp || whatsAppSent)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(Color.green.opacity(0.16))
+                .foregroundStyle(Color.green)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.green.opacity(0.3), lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+            .buttonStyle(.plain)
+            .disabled(isSendingWhatsApp)
 
             HStack(spacing: 10) {
                 Button(action: onDone) {
@@ -235,20 +239,48 @@ struct SettledBillView: View {
         }
     }
 
-    private func sendWhatsApp(phone: String) async {
+    private var whatsAppButtonTitle: String {
+        if whatsAppSent { return "Shared on WhatsApp" }
+        let hasCloudApi = !settingsStore.settings.whatsappPhoneNumberId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if hasCloudApi, order.customerPhone?.nilIfEmpty != nil {
+            return "Send via WhatsApp"
+        }
+        return "Share via WhatsApp"
+    }
+
+    private func sendWhatsApp() async {
         isSendingWhatsApp = true
         feedbackMessage = nil
         defer { isSendingWhatsApp = false }
         do {
-            try await posStore.sendWhatsAppBill(order: order, shop: settingsStore.settings)
-            whatsAppSent = true
-            feedbackMessage = "Bill sent to \(phone) via WhatsApp."
-            HapticService.notification(.success)
+            let outcome = try await posStore.shareBillOnWhatsApp(order: order, shop: settingsStore.settings)
+            switch outcome {
+            case .sentCloudAPI:
+                whatsAppSent = true
+                feedbackMessage = "Bill sent to \(order.customerPhone ?? "customer") via WhatsApp."
+                HapticService.notification(.success)
+            case .openedWhatsApp:
+                whatsAppSent = true
+                HapticService.notification(.success)
+            case .needsSystemShare(let text):
+                shareSheetText = text
+                HapticService.selection()
+            }
         } catch {
             feedbackMessage = "WhatsApp failed: \(error.localizedDescription)"
             HapticService.notification(.error)
         }
     }
+}
+
+struct ActivityShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 struct ReceiptPreviewCard: View {

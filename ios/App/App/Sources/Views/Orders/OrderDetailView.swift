@@ -15,6 +15,9 @@ struct OrderDetailView: View {
     @State private var errorMessage: String?
     @State private var showEditSheet = false
     @State private var isPrinting = false
+    @State private var isSharingWhatsApp = false
+    @State private var whatsAppSuccessMessage: String?
+    @State private var shareSheetText: String?
     @State private var showDeleteConfirm = false
     @State private var holdProgress: CGFloat = 0
     @State private var holdTimer: Timer?
@@ -43,6 +46,9 @@ struct OrderDetailView: View {
                                         summaryCard(order)
                                         customerCard(order)
                                         totalsCard(order)
+                                        if order.status != "cancelled" {
+                                            whatsAppShareButton(order)
+                                        }
                                     }
                                     .frame(maxWidth: .infinity)
 
@@ -59,6 +65,9 @@ struct OrderDetailView: View {
                                 customerCard(order)
                                 itemsCard(order, twoColumns: false)
                                 totalsCard(order)
+                                if order.status != "cancelled" {
+                                    whatsAppShareButton(order)
+                                }
                                 if authStore.can(.invoiceDelete) && authStore.isOwner {
                                     deleteCard(order)
                                 }
@@ -100,6 +109,20 @@ struct OrderDetailView: View {
                         .accessibilityLabel("Edit invoice")
                     }
                     Button {
+                        Task { await shareWhatsApp(order) }
+                    } label: {
+                        if isSharingWhatsApp {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "message.fill")
+                                .foregroundStyle(Color.green)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                    }
+                    .disabled(isSharingWhatsApp)
+                    .accessibilityLabel("Share invoice on WhatsApp")
+
+                    Button {
                         Task { await printOrder(order) }
                     } label: {
                         if isPrinting {
@@ -120,6 +143,16 @@ struct OrderDetailView: View {
                     Task { await fetchOrder() }
                 }
             }
+        }
+        .sheet(isPresented: Binding(get: { shareSheetText != nil }, set: { if !$0 { shareSheetText = nil } })) {
+            if let text = shareSheetText {
+                ActivityShareSheet(items: [text])
+            }
+        }
+        .alert("WhatsApp", isPresented: Binding(get: { whatsAppSuccessMessage != nil }, set: { if !$0 { whatsAppSuccessMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(whatsAppSuccessMessage ?? "")
         }
         .confirmationDialog("Delete Invoice Permanently?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("Delete Invoice", role: .destructive) {
@@ -275,6 +308,30 @@ struct OrderDetailView: View {
         .cardSurface(padding: 16, cornerRadius: 20)
     }
 
+    private func whatsAppShareButton(_ order: Order) -> some View {
+        Button {
+            Task { await shareWhatsApp(order) }
+        } label: {
+            HStack(spacing: 8) {
+                if isSharingWhatsApp { ProgressView().tint(.green) }
+                Label("Share via WhatsApp", systemImage: "message.fill")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(Color.green.opacity(0.16))
+            .foregroundStyle(Color.green)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.green.opacity(0.30), lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(isSharingWhatsApp)
+    }
+
     private func deleteCard(_ order: Order) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -342,6 +399,27 @@ struct OrderDetailView: View {
             order = rows.first
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func shareWhatsApp(_ order: Order) async {
+        isSharingWhatsApp = true
+        defer { isSharingWhatsApp = false }
+        do {
+            let outcome = try await posStore.shareBillOnWhatsApp(order: order, shop: settingsStore.settings)
+            switch outcome {
+            case .sentCloudAPI:
+                whatsAppSuccessMessage = "Bill sent to \(order.customerPhone ?? "customer") via WhatsApp."
+                HapticService.notification(.success)
+            case .openedWhatsApp:
+                HapticService.notification(.success)
+            case .needsSystemShare(let text):
+                shareSheetText = text
+                HapticService.selection()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+            HapticService.notification(.error)
         }
     }
 
