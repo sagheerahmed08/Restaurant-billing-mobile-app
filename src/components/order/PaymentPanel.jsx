@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import TabHighlight from '@/components/ui/tab-highlight';
 import CountUp from '@/components/ui/count-up';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
-import { cashQuickFills, formatSplitPaymentMethod, getEnabledPaymentMethods } from '@/lib/paymentMethods';
+import { cashQuickFills, formatSplitPaymentMethod, getDefaultPaymentMethod, getEnabledPaymentMethods } from '@/lib/paymentMethods';
 
 /**
  * Taking payment: amount payable, method, cash tendered and change, and the
@@ -39,7 +39,7 @@ const PaymentPanel = ({
     [settings.currency, settings.paymentMethods],
   );
 
-  const [method, setMethod] = useState(enabledMethods[0].value);
+  const [method, setMethod] = useState(() => getDefaultPaymentMethod(enabledMethods));
   const [received, setReceived] = useState('');
   const [splitCash, setSplitCash] = useState('');
   const [splitUpi, setSplitUpi] = useState('');

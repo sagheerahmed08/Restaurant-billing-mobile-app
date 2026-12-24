@@ -94,3 +94,9 @@ export const getEnabledPaymentMethods = (currency, enabledMap, includeValue = nu
   });
   return filtered.length > 0 ? filtered : all;
 };
+
+/** Returns the default payment method value, preferring UPI when enabled. */
+export const getDefaultPaymentMethod = (enabledMethods = []) => {
+  const upi = enabledMethods.find((m) => m.value === 'UPI');
+  return upi ? upi.value : (enabledMethods[0]?.value || 'UPI');
+};

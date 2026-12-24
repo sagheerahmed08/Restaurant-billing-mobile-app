@@ -40,10 +40,11 @@ describe('PaymentModal', () => {
     expect(html).toContain('₹250.00');
   });
 
-  it('lets cash be confirmed with the amount left blank (taken as exact)', () => {
+  it('selects UPI as the default payment mode and enables confirmation', () => {
     const html = renderToStaticMarkup(
       <PaymentModal open onOpenChange={() => {}} total={250} onConfirm={() => {}} busy={false} />,
     );
+    expect(html).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*>.*?UPI<\/span>/);
     const submit = html.match(/<button[^>]*type="submit"[^>]*>/)[0];
     expect(submit).not.toMatch(/\sdisabled(=""|\s|>)/);
   });

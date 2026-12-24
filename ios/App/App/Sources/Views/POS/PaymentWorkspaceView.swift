@@ -19,7 +19,7 @@ struct PaymentWorkspaceView: View {
     @Namespace private var discNamespace
     @Namespace private var pmNamespace
 
-    @State private var selectedMethod: PaymentMethod = .cash
+    @State private var selectedMethod: PaymentMethod = .upi
     @State private var cashReceivedText = ""
     @State private var splitCashText = ""
     @State private var splitUpiText = ""
@@ -167,8 +167,8 @@ struct PaymentWorkspaceView: View {
         }
         .digiScreenBackground(accent: accentColor)
         .onAppear {
-            if !enabledMethods.contains(selectedMethod), let first = enabledMethods.first {
-                selectedMethod = first
+            if !enabledMethods.contains(selectedMethod) {
+                selectedMethod = settingsStore.settings.paymentMethods.defaultMethod
             }
         }
     }

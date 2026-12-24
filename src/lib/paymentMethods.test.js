@@ -3,6 +3,7 @@ import { DollarSign, IndianRupee } from 'lucide-react';
 import {
   currencyIcon,
   cashQuickFills,
+  getDefaultPaymentMethod,
   getEnabledPaymentMethods,
   formatSplitPaymentMethod,
   parsePaymentBreakdown,
@@ -51,5 +52,13 @@ describe('getEnabledPaymentMethods', () => {
       upiAmount: 100,
       cardAmount: 0,
     });
+  });
+
+  it('defaults to UPI when enabled and falls back cleanly when disabled', () => {
+    const all = getEnabledPaymentMethods({ name: 'INR' }, { cash: true, upi: true, card: true });
+    expect(getDefaultPaymentMethod(all)).toBe('UPI');
+
+    const withoutUpi = getEnabledPaymentMethods({ name: 'INR' }, { cash: true, upi: false, card: true });
+    expect(getDefaultPaymentMethod(withoutUpi)).toBe('CASH');
   });
 });

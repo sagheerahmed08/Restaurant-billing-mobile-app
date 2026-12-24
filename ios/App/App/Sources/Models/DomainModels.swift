@@ -246,6 +246,10 @@ struct PaymentMethodsConfig: Codable, Hashable {
         if split { list.append(.split) }
         return list.isEmpty ? [.cash] : list
     }
+
+    var defaultMethod: PaymentMethod {
+        enabledMethods.contains(.upi) ? .upi : (enabledMethods.first ?? .upi)
+    }
 }
 
 struct ShopSettingsRow: Codable {
