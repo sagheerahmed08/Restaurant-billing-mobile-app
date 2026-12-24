@@ -47,7 +47,7 @@ struct OrderDetailView: View {
                                     .frame(maxWidth: .infinity)
 
                                     VStack(spacing: 14) {
-                                        itemsCard(order, twoColumns: true)
+                                        itemsCard(order, twoColumns: (order.orderItems?.count ?? 0) > 1)
                                         if authStore.can(.invoiceDelete) && authStore.isOwner {
                                             deleteCard(order)
                                         }
@@ -71,6 +71,7 @@ struct OrderDetailView: View {
                         }
                         .padding(.horizontal, AppSpacing.md)
                         .padding(.top, 8)
+                        .frame(width: geo.size.width)
                         .frame(minHeight: geo.size.height)
                     }
                     .scrollIndicators(.hidden)
@@ -276,31 +277,33 @@ struct OrderDetailView: View {
 
     private func deleteCard(_ order: Order) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .leading) {
-                GeometryReader { geo in
-                    Rectangle()
-                        .fill(Color.red.opacity(0.28))
-                        .frame(width: geo.size.width * holdProgress)
+            HStack {
+                Spacer()
+                Label(holdProgress > 0 ? "Keep Holding to Delete..." : "Hold 1.5s to Delete Invoice", systemImage: "trash")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background {
+                ZStack(alignment: .leading) {
+                    Color.red.opacity(0.10)
+                    GeometryReader { geo in
+                        Rectangle()
+                            .fill(Color.red.opacity(0.28))
+                            .frame(width: geo.size.width * holdProgress)
+                    }
                 }
                 .allowsHitTesting(false)
-
-                HStack {
-                    Spacer()
-                    Label(holdProgress > 0 ? "Keep Holding to Delete..." : "Hold 1.5s to Delete Invoice", systemImage: "trash")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.red)
-                    Spacer()
-                }
-                .padding(.vertical, 14)
             }
-            .background(Color.red.opacity(0.10))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.red.opacity(0.32), lineWidth: 1)
                     .allowsHitTesting(false)
             )
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .onLongPressGesture(minimumDuration: 1.5, pressing: { pressing in
                 if pressing {
                     startHoldTimer()
