@@ -8,7 +8,10 @@ const ShopSettingsContext = createContext();
 export const useShopSettings = () => useContext(ShopSettingsContext);
 
 const LOCAL_DARK_KEY = 'digibill.darkMode';
+const LOCAL_THEME_KEY = 'digibill.theme';
 const CACHED_SETTINGS_KEY = 'digibill_shop_settings';
+
+const scopedKey = (base, userId) => (userId ? `${base}.${userId}` : base);
 
 const readCachedSettings = () => {
   try {
@@ -29,8 +32,13 @@ const writeCachedSettings = (next) => {
   }
 };
 
-const readLocalDarkMode = () => {
+const readLocalDarkMode = (userId = null) => {
   try {
+    if (userId) {
+      const scoped = localStorage.getItem(scopedKey(LOCAL_DARK_KEY, userId));
+      if (scoped === 'true') return true;
+      if (scoped === 'false') return false;
+    }
     const raw = localStorage.getItem(LOCAL_DARK_KEY);
     if (raw === 'true') return true;
     if (raw === 'false') return false;
@@ -40,9 +48,29 @@ const readLocalDarkMode = () => {
   return null;
 };
 
-const writeLocalDarkMode = (value) => {
+const writeLocalDarkMode = (value, userId = null) => {
   try {
-    localStorage.setItem(LOCAL_DARK_KEY, String(Boolean(value)));
+    localStorage.setItem(scopedKey(LOCAL_DARK_KEY, userId), String(Boolean(value)));
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+const readLocalTheme = (userId = null) => {
+  try {
+    if (userId) {
+      const scoped = localStorage.getItem(scopedKey(LOCAL_THEME_KEY, userId));
+      if (scoped) return scoped;
+    }
+    return localStorage.getItem(LOCAL_THEME_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writeLocalTheme = (value, userId = null) => {
+  try {
+    localStorage.setItem(scopedKey(LOCAL_THEME_KEY, userId), String(value || 'default'));
   } catch {
     // Ignore storage errors.
   }
@@ -83,11 +111,17 @@ export const ShopSettingsProvider = ({ children }) => {
 
   useEffect(() => {
     if (authLoading) return;
-    const localDark = readLocalDarkMode();
+    const uid = user?.id || null;
+    const localDark = readLocalDarkMode(uid);
+    const localTheme = readLocalTheme(uid);
     if (!canSeedDefaults) {
       // RLS blocks anonymous shop_settings reads anyway, so skip the wasted
       // network round trip while logged out and hydrate as soon as user signs in.
-      setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
+      setSettings({
+        ...defaultSettings,
+        ...(localDark !== null ? { darkMode: localDark } : {}),
+        ...(localTheme ? { theme: localTheme } : {}),
+      });
       setLoading(false);
       return;
     }
@@ -102,7 +136,11 @@ export const ShopSettingsProvider = ({ children }) => {
 
         if (error) { 
           console.error('Error fetching settings:', error);
-          setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
+          setSettings({
+            ...defaultSettings,
+            ...(localDark !== null ? { darkMode: localDark } : {}),
+            ...(localTheme ? { theme: localTheme } : {}),
+          });
         } else if (data) {
           const next = {
             shopName: data.shopname || defaultSettings.shopName,
@@ -115,7 +153,7 @@ export const ShopSettingsProvider = ({ children }) => {
             taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
             darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
             customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
-            theme: data.theme || defaultSettings.theme,
+            theme: localTheme || data.theme || defaultSettings.theme,
             whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
             whatsappTemplateName: data.whatsapp_template_name || defaultSettings.whatsappTemplateName,
             // Column arrives only after supabase_pos_migration.sql; fall back so
@@ -127,7 +165,11 @@ export const ShopSettingsProvider = ({ children }) => {
           setSettings(next);
           writeCachedSettings(next);
         } else if (!canSeedDefaults) {
-          setSettings(localDark !== null ? { ...defaultSettings, darkMode: localDark } : defaultSettings);
+          setSettings({
+            ...defaultSettings,
+            ...(localDark !== null ? { darkMode: localDark } : {}),
+            ...(localTheme ? { theme: localTheme } : {}),
+          });
         } else {
           const { error: insertError } = await supabase
             .from('shop_settings')
@@ -171,14 +213,18 @@ export const ShopSettingsProvider = ({ children }) => {
     const newSettings = { ...prevSettings, [key]: value };
     setSettings(newSettings);
 
-    // Dark mode is always persisted per device so cashiers and servers can
-    // switch it without needing permission to edit shared shop_settings.
+    // Dark mode and theme are persisted per user account so every staff
+    // member keeps their own preferences without touching shared shop_settings.
+    const uid = user?.id || null;
     if (key === 'darkMode') {
-      writeLocalDarkMode(value);
-      if (can && !can('settings.shop')) {
-        writeCachedSettings(newSettings);
+      writeLocalDarkMode(value, uid);
+      writeCachedSettings(newSettings);
       return { ok: true };
-      }
+    }
+    if (key === 'theme') {
+      writeLocalTheme(value, uid);
+      writeCachedSettings(newSettings);
+      return { ok: true };
     }
 
     const dbKeyMap = {
@@ -239,12 +285,12 @@ export const ShopSettingsProvider = ({ children }) => {
       return { ok: true };
     } catch (error) {
       console.error(`Error updating setting ${key}:`, error);
-      if (key !== 'darkMode') {
+      if (key !== 'darkMode' && key !== 'theme') {
         setSettings(prevSettings);
       }
       return { ok: false, error };
     }
-  }, [can]);
+  }, [can, user?.id]);
   
   useEffect(() => {
     const root = window.document.documentElement;

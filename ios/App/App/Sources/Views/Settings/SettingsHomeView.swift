@@ -577,9 +577,8 @@ struct AppearanceSettingsView: View {
                         Toggle(isOn: Binding(
                             get: { settingsStore.isDarkMode },
                             set: { next in
-                                Task {
-                                    await settingsStore.updateDarkMode(next, canSyncShop: authStore.can(.settingsShop))
-                                }
+                                settingsStore.updateDarkMode(next, userId: authStore.staff?.id ?? authStore.session?.user.id)
+                                HapticService.selection()
                             }
                         )) {
                             Label("Dark Mode", systemImage: settingsStore.isDarkMode ? "moon.stars.fill" : "sun.max.fill")
@@ -588,63 +587,69 @@ struct AppearanceSettingsView: View {
                         .tint(accentColor)
                         .frame(minHeight: 44)
 
-                        Text("Dark Mode preference saves per device.")
+                        Text("Saved only for your account on this device.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
 
-                    if authStore.can(.settingsShop) {
-                        VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
                             Text("ACCENT THEME")
                                 .font(.caption.weight(.bold))
                                 .tracking(0.8)
                                 .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("Personal")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
 
-                            let cols = sizeClass == .regular
-                                ? [GridItem(.adaptive(minimum: 180, maximum: 260), spacing: 10)]
-                                : [GridItem(.flexible(), spacing: 10)]
-                            LazyVGrid(columns: cols, spacing: 10) {
-                                ForEach(AppAccentTheme.allCases) { theme in
-                                    let active = settingsStore.settings.theme == theme
-                                    let swatch = theme.color(for: colorScheme)
-                                    Button {
-                                        Task {
-                                            try? await settingsStore.updateSetting(dbKey: "theme", value: theme.rawValue)
-                                            HapticService.selection()
+                        let cols = sizeClass == .regular
+                            ? [GridItem(.adaptive(minimum: 180, maximum: 260), spacing: 10)]
+                            : [GridItem(.flexible(), spacing: 10)]
+                        LazyVGrid(columns: cols, spacing: 10) {
+                            ForEach(AppAccentTheme.allCases) { theme in
+                                let active = settingsStore.userTheme == theme
+                                let swatch = theme.color(for: colorScheme)
+                                Button {
+                                    settingsStore.updateUserTheme(theme, userId: authStore.staff?.id ?? authStore.session?.user.id)
+                                    HapticService.selection()
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Circle()
+                                            .fill(swatch)
+                                            .frame(width: 24, height: 24)
+                                        Text(theme.displayName)
+                                            .font(.subheadline.weight(active ? .bold : .medium))
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if active {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .foregroundStyle(swatch)
                                         }
-                                    } label: {
-                                        HStack(spacing: 10) {
-                                            Circle()
-                                                .fill(swatch)
-                                                .frame(width: 24, height: 24)
-                                            Text(theme.displayName)
-                                                .font(.subheadline.weight(active ? .bold : .medium))
-                                                .foregroundStyle(.primary)
-                                            Spacer()
-                                            if active {
-                                                Image(systemName: "checkmark.circle.fill")
-                                                    .foregroundStyle(swatch)
-                                            }
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .frame(minHeight: 48)
-                                        .background(active ? swatch.opacity(0.14) : DigiPalette.mutedSurface(colorScheme))
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .stroke(active ? swatch : DigiPalette.border(colorScheme), lineWidth: active ? 1.5 : 1)
-                                                .allowsHitTesting(false)
-                                        )
-                                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(active ? .isSelected : [])
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 48)
+                                    .background(active ? swatch.opacity(0.14) : DigiPalette.mutedSurface(colorScheme))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .stroke(active ? swatch : DigiPalette.border(colorScheme), lineWidth: active ? 1.5 : 1)
+                                            .allowsHitTesting(false)
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(active ? .isSelected : [])
                             }
                         }
-                        .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
+
+                        Text("Each staff member has their own dark mode and theme preference.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
 
                     cacheManagementCard
 

@@ -9,19 +9,66 @@ final class ShopSettingsStore {
     var isLoaded = false
 
     private let shopCacheKey = "digibill_shop_settings"
-    private let darkModeKey = "digibill.darkMode"
+    private let legacyDarkModeKey = "digibill.darkMode"
+    private let darkModePrefix = "digibill.darkMode"
+    private let themePrefix = "digibill.theme"
     private let printerKey = "digibill.printerSettings"
+    private var activeUserId: String?
+
+    private func darkModeKey(for userId: String?) -> String {
+        if let userId, !userId.isEmpty {
+            return "\(darkModePrefix).\(userId)"
+        }
+        return legacyDarkModeKey
+    }
+
+    private func themeKey(for userId: String?) -> String {
+        if let userId, !userId.isEmpty {
+            return "\(themePrefix).\(userId)"
+        }
+        return themePrefix
+    }
+
+    private func readUserDarkMode(for userId: String?) -> Bool? {
+        let key = darkModeKey(for: userId)
+        if UserDefaults.standard.object(forKey: key) != nil {
+            return UserDefaults.standard.bool(forKey: key)
+        }
+        if UserDefaults.standard.object(forKey: legacyDarkModeKey) != nil {
+            return UserDefaults.standard.bool(forKey: legacyDarkModeKey)
+        }
+        return nil
+    }
+
+    private func readUserTheme(for userId: String?) -> AppAccentTheme? {
+        let key = themeKey(for: userId)
+        if let raw = UserDefaults.standard.string(forKey: key),
+           let parsed = AppAccentTheme(rawValue: raw) {
+            return parsed
+        }
+        return nil
+    }
 
     var isDarkMode: Bool {
         get {
-            if UserDefaults.standard.object(forKey: darkModeKey) != nil {
-                return UserDefaults.standard.bool(forKey: darkModeKey)
+            if let userDark = readUserDarkMode(for: activeUserId) {
+                return userDark
             }
             return settings.darkMode
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: darkModeKey)
+            UserDefaults.standard.set(newValue, forKey: darkModeKey(for: activeUserId))
             settings.darkMode = newValue
+        }
+    }
+
+    var userTheme: AppAccentTheme {
+        get {
+            readUserTheme(for: activeUserId) ?? settings.theme
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: themeKey(for: activeUserId))
+            settings.theme = newValue
         }
     }
 
@@ -31,9 +78,27 @@ final class ShopSettingsStore {
            let row = try? JSONDecoder().decode(ShopSettingsRow.self, from: cached) {
             settings = ShopSettings(from: row)
         }
+        applyStoredUserPreferences()
+    }
+
+    func bindUser(_ userId: String?) {
+        activeUserId = userId
+        applyStoredUserPreferences()
+    }
+
+    private func applyStoredUserPreferences() {
+        if let userDark = readUserDarkMode(for: activeUserId) {
+            settings.darkMode = userDark
+        }
+        if let storedTheme = readUserTheme(for: activeUserId) {
+            settings.theme = storedTheme
+        }
     }
 
     func fetchSettings(staff: StaffMember?) async {
+        if let staffId = staff?.id {
+            activeUserId = staffId
+        }
         do {
             let rows: [ShopSettingsRow] = try await SupabaseClient.shared.get(
                 table: "shop_settings",
@@ -50,20 +115,26 @@ final class ShopSettingsStore {
             } else if staff?.isActive == true {
                 try await seedDefaultSettings()
             }
-            if UserDefaults.standard.object(forKey: darkModeKey) != nil {
-                settings.darkMode = UserDefaults.standard.bool(forKey: darkModeKey)
-            }
+            applyStoredUserPreferences()
             isLoaded = true
         } catch {
+            applyStoredUserPreferences()
             isLoaded = true
         }
     }
 
-    func updateDarkMode(_ enabled: Bool, canSyncShop: Bool) async {
-        isDarkMode = enabled
-        if canSyncShop {
-            try? await updateSetting(dbKey: "dark_mode", value: enabled)
+    func updateDarkMode(_ enabled: Bool, userId: String? = nil) {
+        if let userId, !userId.isEmpty {
+            activeUserId = userId
         }
+        isDarkMode = enabled
+    }
+
+    func updateUserTheme(_ theme: AppAccentTheme, userId: String? = nil) {
+        if let userId, !userId.isEmpty {
+            activeUserId = userId
+        }
+        userTheme = theme
     }
 
     func updateSetting(dbKey: String, value: Any) async throws {
@@ -92,6 +163,7 @@ final class ShopSettingsStore {
             if let data = try? JSONEncoder().encode(first) {
                 UserDefaults.standard.set(data, forKey: shopCacheKey)
             }
+            applyStoredUserPreferences()
         }
     }
 
@@ -176,6 +248,7 @@ final class ShopSettingsStore {
             if let data = try? JSONEncoder().encode(first) {
                 UserDefaults.standard.set(data, forKey: shopCacheKey)
             }
+            applyStoredUserPreferences()
         }
     }
 

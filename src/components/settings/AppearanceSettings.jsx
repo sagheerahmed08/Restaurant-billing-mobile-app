@@ -5,7 +5,6 @@ import { Label } from '@/components/ui/label';
 import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
-import { useAuth } from '@/contexts/AuthContext';
 import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
 
@@ -18,36 +17,27 @@ const THEMES = [
 
 const AppearanceSettings = () => {
   const { settings, updateSetting } = useShopSettings();
-  const { can } = useAuth();
-  const canEditShopTheme = can('settings.shop');
   const { toast } = useToast();
 
   const toggleDarkMode = () => {
     tapLight();
     const next = !settings.darkMode;
     updateSetting('darkMode', next);
-    toast({ title: 'Appearance Updated', description: `Switched to ${next ? 'Dark' : 'Light'} Mode on this device.` });
+    toast({ title: 'Appearance Updated', description: `Switched to ${next ? 'Dark' : 'Light'} Mode for your account.` });
   };
 
   const chooseTheme = async (value) => {
-    if (!canEditShopTheme) {
-      toast({
-        title: 'Manager or Owner only',
-        description: 'Theme Color is shared across all terminals.',
-        variant: 'destructive',
-      });
-      return;
-    }
+    tapLight();
     const res = await updateSetting('theme', value);
     if (res && !res.ok) {
       toast({
         title: 'Couldn’t save theme',
-        description: res.error?.message || 'Permission denied.',
+        description: res.error?.message || 'Unable to save theme preference.',
         variant: 'destructive',
       });
       return;
     }
-    toast({ title: 'Theme Changed', description: `${THEMES.find((t) => t.value === value)?.name} applied.` });
+    toast({ title: 'Theme Changed', description: `${THEMES.find((t) => t.value === value)?.name} applied for your account.` });
   };
 
   return (
@@ -107,9 +97,7 @@ const AppearanceSettings = () => {
         <div className="flex items-center gap-2">
           <Palette className="w-5 h-5 text-primary" />
           <Label className="text-base font-semibold">Theme Color</Label>
-          {!canEditShopTheme && (
-            <span className="ml-auto text-[11px] font-medium text-muted-foreground">Owner / Manager only</span>
-          )}
+          <span className="ml-auto text-[11px] font-medium text-muted-foreground">Personal</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {THEMES.map((theme) => {
@@ -119,8 +107,7 @@ const AppearanceSettings = () => {
                 key={theme.value}
                 onClick={() => chooseTheme(theme.value)}
                 aria-pressed={active}
-                disabled={!canEditShopTheme}
-                className={`flex items-center gap-2 px-3 min-h-[44px] rounded-xl border transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
+                className={`flex items-center gap-2 px-3 min-h-[44px] rounded-xl border transition-colors ${
                   active ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border'
                 }`}
               >
