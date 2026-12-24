@@ -22,15 +22,17 @@ struct SettledBillView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let isRegularLandscape = sizeClass == .regular && geo.size.width > geo.size.height
+            let safeHeight = geo.size.height.isFinite ? geo.size.height : 720
+            let safeWidth = geo.size.width.isFinite ? geo.size.width : 400
+            let isRegularLandscape = sizeClass == .regular && safeWidth > safeHeight
             let stackSpacing: CGFloat = sizeClass == .regular ? AppSpacing.md : 12
             ScrollView {
                 VStack(spacing: stackSpacing) {
                     if sizeClass == .regular {
                         if isRegularLandscape {
-                            let landscapeHeight = max(340, geo.size.height - 130)
+                            let landscapeHeight = max(340, safeHeight - 125)
                             HStack(alignment: .top, spacing: 16) {
-                                celebratoryBanner
+                                celebratoryBanner(fillHeight: true)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: landscapeHeight)
                                 ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
@@ -40,14 +42,14 @@ struct SettledBillView: View {
                             .frame(height: landscapeHeight)
                         } else {
                             VStack(spacing: AppSpacing.md) {
-                                celebratoryBanner
+                                celebratoryBanner(fillHeight: false)
                                     .frame(maxWidth: .infinity, minHeight: 240)
                                 ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: false)
                                     .frame(maxWidth: .infinity)
                             }
                         }
                     } else {
-                        celebratoryBanner
+                        celebratoryBanner(fillHeight: false)
                             .frame(maxWidth: .infinity)
                         ReceiptPreviewCard(order: order, shop: settingsStore.settings)
                             .frame(maxWidth: .infinity)
@@ -69,8 +71,8 @@ struct SettledBillView: View {
                 }
                 .padding(.horizontal, AppSpacing.md)
                 .padding(.top, 8)
-                .frame(width: geo.size.width)
-                .frame(minHeight: geo.size.height)
+                .frame(width: safeWidth)
+                .frame(minHeight: max(0, safeHeight))
             }
             .scrollIndicators(.hidden)
         }
@@ -88,7 +90,7 @@ struct SettledBillView: View {
         }
     }
 
-    private var celebratoryBanner: some View {
+    private func celebratoryBanner(fillHeight: Bool) -> some View {
         let isCompact = sizeClass != .regular
         let iconSize: CGFloat = isCompact ? 48 : 56
         let amountSize: CGFloat = isCompact ? 32 : 36
@@ -132,7 +134,7 @@ struct SettledBillView: View {
         }
         .multilineTextAlignment(.center)
         .padding(innerPadding)
-        .frame(maxWidth: .infinity, minHeight: minCardHeight)
+        .frame(maxWidth: .infinity, minHeight: minCardHeight, maxHeight: fillHeight ? .infinity : nil)
         .background {
             ZStack {
                 BundleMediaImage(name: "settled-banner-poster", ext: "jpg", contentMode: .fill)
@@ -158,68 +160,92 @@ struct SettledBillView: View {
     }
 
     private var actionBar: some View {
-        VStack(spacing: 10) {
-            Button {
-                Task { await sendWhatsApp() }
-            } label: {
-                HStack(spacing: 8) {
-                    if isSendingWhatsApp { ProgressView().tint(.green) }
-                    Label(whatsAppButtonTitle, systemImage: "message.fill")
-                        .font(.subheadline.weight(.semibold))
+        Group {
+            if sizeClass == .regular {
+                // Single horizontal row on iPad so banner/receipt fill height cleanly and watermark stays visible.
+                HStack(spacing: 12) {
+                    backActionButton(width: 150)
+                    whatsAppActionButton(height: 50)
+                        .frame(maxWidth: .infinity)
+                    printActionButton
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Color.green.opacity(0.16))
-                .foregroundStyle(Color.green)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.green.opacity(0.3), lineWidth: 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(isSendingWhatsApp)
-
-            HStack(spacing: 10) {
-                Button(action: onDone) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.left")
-                        Text("Back")
+            } else {
+                VStack(spacing: 10) {
+                    whatsAppActionButton(height: 48)
+                    HStack(spacing: 10) {
+                        backActionButton(width: 128)
+                        printActionButton
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .frame(width: sizeClass == .regular ? 180 : 128, height: 50)
-                    .background(DigiPalette.card(colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .buttonStyle(.plain)
-
-                Button {
-                    Task { await printNow() }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isPrinting { ProgressView().tint(.white) }
-                        Label(isPrinting ? "Printing..." : "Print bill", systemImage: "printer.fill")
-                            .font(.headline)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(accentColor)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: accentColor.opacity(0.3), radius: 10, y: 4)
-                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(isPrinting)
             }
         }
+    }
+
+    private func backActionButton(width: CGFloat) -> some View {
+        Button(action: onDone) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.left")
+                Text("Back")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .frame(width: width, height: 50)
+            .background(DigiPalette.card(colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func whatsAppActionButton(height: CGFloat) -> some View {
+        Button {
+            Task { await sendWhatsApp() }
+        } label: {
+            HStack(spacing: 8) {
+                if isSendingWhatsApp { ProgressView().tint(.green) }
+                Label(whatsAppButtonTitle, systemImage: "message.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .background(Color.green.opacity(0.16))
+            .foregroundStyle(Color.green)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.green.opacity(0.3), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(isSendingWhatsApp)
+    }
+
+    private var printActionButton: some View {
+        Button {
+            Task { await printNow() }
+        } label: {
+            HStack(spacing: 8) {
+                if isPrinting { ProgressView().tint(.white) }
+                Label(isPrinting ? "Printing..." : "Print bill", systemImage: "printer.fill")
+                    .font(.headline)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .background(accentColor)
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: accentColor.opacity(0.3), radius: 10, y: 4)
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(isPrinting)
     }
 
     private func printNow() async {
