@@ -11,6 +11,8 @@ final class RealtimeService {
 
     private var socketTask: URLSessionWebSocketTask?
     private var heartbeatTimer: Timer?
+    private var heartbeatWatchdogTask: Task<Void, Never>?
+    private var pendingHeartbeatRef: String?
     private var reconnectTask: Task<Void, Never>?
     private var debounceOrdersWorkItem: DispatchWorkItem?
     private var currentUserId: String?
@@ -98,6 +100,9 @@ final class RealtimeService {
     private func teardownSocket() {
         heartbeatTimer?.invalidate()
         heartbeatTimer = nil
+        heartbeatWatchdogTask?.cancel()
+        heartbeatWatchdogTask = nil
+        pendingHeartbeatRef = nil
         debounceOrdersWorkItem?.cancel()
         debounceOrdersWorkItem = nil
         socketTask?.cancel(with: .goingAway, reason: nil)
@@ -134,11 +139,25 @@ final class RealtimeService {
     }
 
     private func sendHeartbeat() {
+        guard let activeTask = socketTask else { return }
+        let ref = nextRef()
+        pendingHeartbeatRef = ref
+        heartbeatWatchdogTask?.cancel()
+        heartbeatWatchdogTask = Task { [weak self] in
+            // Force reconnect promptly (~10s) if Phoenix fails to ack heartbeat,
+            // instead of waiting ~3 minutes for a silent TCP socket timeout.
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self, self.pendingHeartbeatRef == ref else { return }
+                self.scheduleReconnectIfNeeded(failedTask: activeTask)
+            }
+        }
         sendJSON([
             "topic": "phoenix",
             "event": "heartbeat",
             "payload": [:],
-            "ref": nextRef()
+            "ref": ref
         ])
     }
 
@@ -199,6 +218,11 @@ final class RealtimeService {
     }
 
     private func handleIncoming(_ text: String) {
+        // Any inbound frame proves the socket is alive; cancel pending heartbeat watchdog.
+        pendingHeartbeatRef = nil
+        heartbeatWatchdogTask?.cancel()
+        heartbeatWatchdogTask = nil
+
         guard let data = text.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let event = json["event"] as? String,

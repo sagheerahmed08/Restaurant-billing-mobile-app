@@ -35,7 +35,7 @@ const PinLockScreen = () => {
     setBusy(true);
     setError('');
     const { data, error: fnError } = await supabase.functions.invoke('verify-pin', {
-      body: { staffId: staff?.id, pin },
+      body: { pin },
     });
     const { payload, errorMessage } = await readEdgeFunctionResult(data, fnError);
     setBusy(false);

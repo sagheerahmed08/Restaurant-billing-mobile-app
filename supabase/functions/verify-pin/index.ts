@@ -60,7 +60,11 @@ serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const staffId = String(body?.staffId || callerAuth.user.id).trim();
+    const requestedStaffId = body?.staffId ? String(body.staffId).trim() : '';
+    if (requestedStaffId && requestedStaffId !== callerAuth.user.id) {
+      return jsonResponse({ ok: false, reason: 'forbidden', error: 'Cannot verify PIN for another staff account.' }, 403);
+    }
+    const staffId = callerAuth.user.id;
     const pin = String(body?.pin || '').trim();
 
     if (!/^\d{4,6}$/.test(pin)) {

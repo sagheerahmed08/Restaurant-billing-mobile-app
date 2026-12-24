@@ -393,13 +393,23 @@ struct StaffSettingsView: View {
         isLoading = staffList.isEmpty
         defer { isLoading = false }
         do {
-            staffList = try await SupabaseClient.shared.get(
-                table: "staff",
-                query: [
-                    URLQueryItem(name: "select", value: "*"),
-                    URLQueryItem(name: "order", value: "created_at.asc")
-                ]
-            )
+            do {
+                staffList = try await SupabaseClient.shared.get(
+                    table: "staff",
+                    query: [
+                        URLQueryItem(name: "select", value: StaffMember.safeSelectColumns),
+                        URLQueryItem(name: "order", value: "created_at.asc")
+                    ]
+                )
+            } catch let SupabaseError.postgrest(code, _, message) where code == "42703" || code == "PGRST204" || message.localizedCaseInsensitiveContains("has_pin") {
+                staffList = try await SupabaseClient.shared.get(
+                    table: "staff",
+                    query: [
+                        URLQueryItem(name: "select", value: StaffMember.safeLegacySelectColumns),
+                        URLQueryItem(name: "order", value: "created_at.asc")
+                    ]
+                )
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -407,10 +417,11 @@ struct StaffSettingsView: View {
 
     private func updateRole(_ member: StaffMember, role: StaffRole) async {
         do {
-            let _: [StaffMember] = try await SupabaseClient.shared.patch(
+            let _: EmptyJSON = try await SupabaseClient.shared.patch(
                 table: "staff",
                 query: [URLQueryItem(name: "id", value: "eq.\(member.id)")],
-                body: ["role": role.rawValue]
+                body: ["role": role.rawValue],
+                returning: false
             )
             await fetchStaff()
         } catch {
@@ -420,10 +431,11 @@ struct StaffSettingsView: View {
 
     private func toggleActive(_ member: StaffMember) async {
         do {
-            let _: [StaffMember] = try await SupabaseClient.shared.patch(
+            let _: EmptyJSON = try await SupabaseClient.shared.patch(
                 table: "staff",
                 query: [URLQueryItem(name: "id", value: "eq.\(member.id)")],
-                body: ["is_active": !(member.isActive ?? false)]
+                body: ["is_active": !(member.isActive ?? false)],
+                returning: false
             )
             await fetchStaff()
         } catch {
@@ -433,10 +445,11 @@ struct StaffSettingsView: View {
 
     private func toggleEditGrant(_ member: StaffMember, allow: Bool) async {
         do {
-            let _: [StaffMember] = try await SupabaseClient.shared.patch(
+            let _: EmptyJSON = try await SupabaseClient.shared.patch(
                 table: "staff",
                 query: [URLQueryItem(name: "id", value: "eq.\(member.id)")],
-                body: ["can_edit_invoices": allow]
+                body: ["can_edit_invoices": allow],
+                returning: false
             )
             await fetchStaff()
         } catch {
@@ -446,10 +459,11 @@ struct StaffSettingsView: View {
 
     private func rename(_ member: StaffMember) async {
         do {
-            let _: [StaffMember] = try await SupabaseClient.shared.patch(
+            let _: EmptyJSON = try await SupabaseClient.shared.patch(
                 table: "staff",
                 query: [URLQueryItem(name: "id", value: "eq.\(member.id)")],
-                body: ["full_name": renameText.nilIfEmpty as Any? ?? NSNull()]
+                body: ["full_name": renameText.nilIfEmpty as Any? ?? NSNull()],
+                returning: false
             )
             renameTarget = nil
             await fetchStaff()
@@ -815,13 +829,24 @@ struct AuditLogsView: View {
 
     private func prepareExport() async {
         do {
-            let staff: [StaffMember] = (try? await SupabaseClient.shared.get(
+            let staff: [StaffMember]
+            if let rows: [StaffMember] = try? await SupabaseClient.shared.get(
                 table: "staff",
                 query: [
-                    URLQueryItem(name: "select", value: "id,email,full_name,role,is_active,must_change_password,pin_hash,pin_failed_attempts,pin_locked_until,can_edit_invoices,created_at"),
+                    URLQueryItem(name: "select", value: StaffMember.safeSelectColumns),
                     URLQueryItem(name: "order", value: "created_at.asc")
                 ]
-            )) ?? []
+            ) {
+                staff = rows
+            } else {
+                staff = (try? await SupabaseClient.shared.get(
+                    table: "staff",
+                    query: [
+                        URLQueryItem(name: "select", value: StaffMember.safeLegacySelectColumns),
+                        URLQueryItem(name: "order", value: "created_at.asc")
+                    ]
+                )) ?? []
+            }
             exportURL = try ReportExporter.exportAuditCSV(logs: logs, staff: staff)
         } catch {}
     }

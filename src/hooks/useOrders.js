@@ -9,6 +9,13 @@ import { computeOrderTotals as computeTotals } from '@/lib/orderTotals';
 const isMissingColumn = (error) =>
   error?.code === '42703' || error?.code === 'PGRST204' || /does not exist/i.test(error?.message || '');
 
+const isMissingRpc = (error) =>
+  Boolean(error && (
+    error.code === 'PGRST202'
+    || error.code === '42883'
+    || /Could not find the function/i.test(error.message || '')
+  ));
+
 // Sequential, never-reused invoice numbers come from a Postgres sequence so the
 // allocation stays atomic under concurrent settlement. Databases that haven't
 // had supabase_pos_migration.sql applied yet fall back to the old timestamp
@@ -52,11 +59,59 @@ export const useCounterOrder = (orderType = 'takeaway') => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const saveOrderViaRpc = async ({
+    orderId = null,
+    items,
+    customerName,
+    customerPhone,
+    discountType,
+    discountValue,
+    payment,
+  }) => {
+    const rpcItems = items.map((item) => ({
+      menu_item_id: item.menu_item_id || null,
+      item_name: item.item_name,
+      variant_name: item.variant_name || null,
+      quantity: item.quantity,
+    }));
+
+    const { data, error } = await supabase.rpc('save_pos_order', {
+      p_order_id: orderId,
+      p_order_type: orderType,
+      p_customer_name: customerName || null,
+      p_customer_phone: customerPhone || null,
+      p_discount_type: discountType || 'flat',
+      p_discount_value: Number(discountValue) || 0,
+      p_payment_method: payment?.paymentMethod || null,
+      p_amount_received: payment?.amountReceived ?? null,
+      p_items: rpcItems,
+    });
+
+    if (isMissingRpc(error)) return null;
+    if (error) throw error;
+
+    queryClient.invalidateQueries({ queryKey: ['orderQueue'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+    queryClient.invalidateQueries({ queryKey: ['reports'] });
+    return { ...data, items: data?.order_items || items };
+  };
+
   const createOrder = async ({
     items, customerName, customerPhone, discountType, discountValue, taxRate, payment,
   }) => {
     if (!items.length) return null;
     try {
+      const atomicOrder = await saveOrderViaRpc({
+        orderId: null,
+        items,
+        customerName,
+        customerPhone,
+        discountType,
+        discountValue,
+        payment,
+      });
+      if (atomicOrder) return atomicOrder;
+
       const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, {
         discountType, discountValue, taxRate,
       });
@@ -162,6 +217,17 @@ export const useCounterOrder = (orderType = 'takeaway') => {
   }) => {
     if (!orderId || !items.length) return null;
     try {
+      const atomicOrder = await saveOrderViaRpc({
+        orderId,
+        items,
+        customerName,
+        customerPhone,
+        discountType,
+        discountValue,
+        payment,
+      });
+      if (atomicOrder) return atomicOrder;
+
       const { subtotal, discountAmount, taxAmount, totalAmount } = computeTotals(items, {
         discountType, discountValue, taxRate,
       });
@@ -361,11 +427,7 @@ export const useOrderEdit = () => {
         p_items: serializedItems,
       });
 
-      const rpcMissing = rpcError && (
-        rpcError.code === 'PGRST202'
-        || rpcError.code === '42883'
-        || /Could not find the function/i.test(rpcError.message || '')
-      );
+      const rpcMissing = isMissingRpc(rpcError);
 
       if (rpcError && !rpcMissing) {
         throw rpcError;
@@ -408,14 +470,8 @@ export const useOrderEdit = () => {
           ({ error: updateError } = await supabase.from('orders').update(legacy).eq('id', orderId));
         }
         if (updateError) throw updateError;
-
-        Promise.resolve(
-          supabase.rpc('log_audit_event', {
-            p_event_type: 'invoice.edited',
-            p_target_id: orderId,
-            p_metadata: { new_total: totalAmount, payment_method: paymentMethod },
-          })
-        ).catch(() => {});
+      } else if (rpcError) {
+        throw rpcError;
       }
 
       const { data: updated, error: fetchError } = await supabase

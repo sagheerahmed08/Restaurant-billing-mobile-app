@@ -40,7 +40,12 @@ export const fetchAllAuditLogs = async ({
  * access snapshot (excluding secret PIN hashes).
  */
 export const fetchAuditExceptionsAndStaff = async () => {
-  const [editedRes, cancelledRes, staffRes] = await Promise.all([
+  const SAFE_STAFF_COLS =
+    'id, email, full_name, role, is_active, must_change_password, has_pin, pin_failed_attempts, pin_locked_until, created_at';
+  const SAFE_LEGACY_STAFF_COLS =
+    'id, email, full_name, role, is_active, must_change_password, pin_failed_attempts, pin_locked_until, created_at';
+
+  let [editedRes, cancelledRes, staffRes] = await Promise.all([
     supabase
       .from('orders')
       .select('id, invoice_number, order_type, table_name, customer_name, customer_phone, status, subtotal, discount_amount, tax_amount, total_amount, created_at, closed_at, updated_at')
@@ -56,9 +61,16 @@ export const fetchAuditExceptionsAndStaff = async () => {
       .limit(1000),
     supabase
       .from('staff')
-      .select('id, email, full_name, role, is_active, must_change_password, pin_hash, pin_failed_attempts, pin_locked_until, created_at')
+      .select(SAFE_STAFF_COLS)
       .order('created_at', { ascending: true }),
   ]);
+
+  if (staffRes.error && (staffRes.error.code === '42703' || staffRes.error.code === 'PGRST204' || /has_pin/i.test(staffRes.error.message || ''))) {
+    staffRes = await supabase
+      .from('staff')
+      .select(SAFE_LEGACY_STAFF_COLS)
+      .order('created_at', { ascending: true });
+  }
 
   const failure = editedRes.error || cancelledRes.error || staffRes.error;
   if (failure) throw failure;
@@ -69,7 +81,7 @@ export const fetchAuditExceptionsAndStaff = async () => {
     role: row.role,
     is_active: row.is_active,
     must_change_password: row.must_change_password,
-    has_pin: Boolean(row.pin_hash),
+    has_pin: Boolean(row.has_pin),
     pin_failed_attempts: row.pin_failed_attempts,
     pin_locked_until: row.pin_locked_until,
     created_at: row.created_at,

@@ -280,6 +280,88 @@ final class POSStore {
 
     // MARK: - Counter Order Creation / Settlement
 
+    private func isMissingRPCError(_ error: Error) -> Bool {
+        if case let SupabaseError.postgrest(code, statusCode, message) = error {
+            return code == "PGRST202"
+                || code == "42883"
+                || statusCode == 404
+                || message.localizedCaseInsensitiveContains("Could not find the function")
+        }
+        return false
+    }
+
+    private func resolvePaymentRPCParams(
+        paymentMethod: PaymentMethod?,
+        amountReceived: Double?,
+        totalAmount: Double,
+        splitCashAmount: Double?,
+        splitUpiAmount: Double?
+    ) -> (method: String?, received: Double?) {
+        guard let paymentMethod else { return (nil, nil) }
+        switch paymentMethod {
+        case .split:
+            let cashPart = Formatters.roundMoney(splitCashAmount ?? 0)
+            let upiPart = Formatters.roundMoney(splitUpiAmount ?? max(0, totalAmount - cashPart))
+            return (PaymentMethod.formatSplit(cash: cashPart, upi: upiPart), cashPart)
+        case .cash:
+            return (paymentMethod.rawValue, amountReceived ?? totalAmount)
+        case .upi:
+            return (paymentMethod.rawValue, nil)
+        }
+    }
+
+    private func saveOrderViaRPC(
+        orderId: String?,
+        orderType: OrderType,
+        cart: [CartItem],
+        customerName: String,
+        customerPhone: String,
+        discountType: DiscountType,
+        discountValue: Double,
+        estimatedTotal: Double,
+        paymentMethod: PaymentMethod?,
+        amountReceived: Double?,
+        splitCashAmount: Double?,
+        splitUpiAmount: Double?
+    ) async throws -> Order? {
+        let payment = resolvePaymentRPCParams(
+            paymentMethod: paymentMethod,
+            amountReceived: amountReceived,
+            totalAmount: estimatedTotal,
+            splitCashAmount: splitCashAmount,
+            splitUpiAmount: splitUpiAmount
+        )
+        let rpcItems: [[String: Any]] = cart.map { item in
+            [
+                "menu_item_id": item.menuItemId,
+                "item_name": item.itemName,
+                "variant_name": item.variantName?.nilIfEmpty as Any? ?? NSNull(),
+                "quantity": item.quantity
+            ]
+        }
+        let params: [String: Any] = [
+            "p_order_id": orderId as Any? ?? NSNull(),
+            "p_order_type": orderType.rawValue,
+            "p_customer_name": customerName.nilIfEmpty as Any? ?? NSNull(),
+            "p_customer_phone": customerPhone.nilIfEmpty as Any? ?? NSNull(),
+            "p_discount_type": discountType.rawValue,
+            "p_discount_value": discountValue,
+            "p_payment_method": payment.method as Any? ?? NSNull(),
+            "p_amount_received": payment.received as Any? ?? NSNull(),
+            "p_items": rpcItems
+        ]
+        do {
+            let saved: Order = try await SupabaseClient.shared.rpc(name: "save_pos_order", params: params)
+            await refreshLiveOperationalData()
+            return saved
+        } catch {
+            if isMissingRPCError(error) {
+                return nil
+            }
+            throw error
+        }
+    }
+
     func createCounterOrder(
         orderType: OrderType,
         cart: [CartItem],
@@ -299,6 +381,23 @@ final class POSStore {
             discountValue: discountValue,
             taxRate: taxRate
         )
+        if let atomicOrder = try await saveOrderViaRPC(
+            orderId: nil,
+            orderType: orderType,
+            cart: cart,
+            customerName: customerName,
+            customerPhone: customerPhone,
+            discountType: discountType,
+            discountValue: discountValue,
+            estimatedTotal: totals.totalAmount,
+            paymentMethod: paymentMethod,
+            amountReceived: amountReceived,
+            splitCashAmount: splitCashAmount,
+            splitUpiAmount: splitUpiAmount
+        ) {
+            return atomicOrder
+        }
+
         let customerId = try await upsertCustomerIfNeeded(name: customerName, phone: customerPhone)
         let invoiceNumber = (try? await SupabaseClient.shared.rpc(name: "next_invoice_number") as String)
             ?? "INV-\(Int(Date().timeIntervalSince1970 * 1000))"
@@ -397,6 +496,29 @@ final class POSStore {
         splitCashAmount: Double? = nil,
         splitUpiAmount: Double? = nil
     ) async throws -> Order {
+        let totals = Formatters.computeOrderTotals(
+            itemTotals: cart.map(\.totalPrice),
+            discountType: discountType,
+            discountValue: discountValue,
+            taxRate: taxRate
+        )
+        if let atomicOrder = try await saveOrderViaRPC(
+            orderId: orderId,
+            orderType: .takeaway,
+            cart: cart,
+            customerName: customerName,
+            customerPhone: customerPhone,
+            discountType: discountType,
+            discountValue: discountValue,
+            estimatedTotal: totals.totalAmount,
+            paymentMethod: paymentMethod,
+            amountReceived: amountReceived,
+            splitCashAmount: splitCashAmount,
+            splitUpiAmount: splitUpiAmount
+        ) {
+            return atomicOrder
+        }
+
         let existing: [Order] = try await SupabaseClient.shared.get(
             table: "orders",
             query: [
@@ -408,12 +530,6 @@ final class POSStore {
             throw SupabaseError.postgrest(code: nil, statusCode: 409, message: "This order has already been settled.")
         }
 
-        let totals = Formatters.computeOrderTotals(
-            itemTotals: cart.map(\.totalPrice),
-            discountType: discountType,
-            discountValue: discountValue,
-            taxRate: taxRate
-        )
         let customerId = try await upsertCustomerIfNeeded(name: customerName, phone: customerPhone)
 
         try await SupabaseClient.shared.delete(table: "order_items", query: [URLQueryItem(name: "order_id", value: "eq.\(orderId)")])

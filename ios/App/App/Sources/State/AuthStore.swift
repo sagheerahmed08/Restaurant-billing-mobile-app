@@ -88,14 +88,26 @@ final class AuthStore {
             staffError = nil
         }
         do {
-            let rows: [StaffMember] = try await SupabaseClient.shared.get(
-                table: "staff",
-                query: [
-                    URLQueryItem(name: "select", value: "*"),
-                    URLQueryItem(name: "id", value: "eq.\(userId)"),
-                    URLQueryItem(name: "limit", value: "1")
-                ]
-            )
+            let rows: [StaffMember]
+            do {
+                rows = try await SupabaseClient.shared.get(
+                    table: "staff",
+                    query: [
+                        URLQueryItem(name: "select", value: StaffMember.safeSelectColumns),
+                        URLQueryItem(name: "id", value: "eq.\(userId)"),
+                        URLQueryItem(name: "limit", value: "1")
+                    ]
+                )
+            } catch let SupabaseError.postgrest(code, _, message) where code == "42703" || code == "PGRST204" || message.localizedCaseInsensitiveContains("has_pin") {
+                rows = try await SupabaseClient.shared.get(
+                    table: "staff",
+                    query: [
+                        URLQueryItem(name: "select", value: StaffMember.safeLegacySelectColumns),
+                        URLQueryItem(name: "id", value: "eq.\(userId)"),
+                        URLQueryItem(name: "limit", value: "1")
+                    ]
+                )
+            }
             let fetched = rows.first
             if fetched == nil || fetched?.isActive != true {
                 if fetched?.isActive == false {
@@ -166,13 +178,13 @@ final class AuthStore {
     }
 
     func verifyPin(_ pin: String) async throws -> (ok: Bool, reason: String?, attemptsRemaining: Int?, lockedUntil: String?) {
-        guard let staffId = staff?.id else {
+        guard staff?.id != nil else {
             return (false, "no_staff", nil, nil)
         }
         do {
             let res = try await SupabaseClient.shared.invokeFunction(
                 name: "verify-pin",
-                body: ["staffId": staffId, "pin": pin]
+                body: ["pin": pin]
             )
             if (res["ok"] as? Bool) == true {
                 isPosLocked = false

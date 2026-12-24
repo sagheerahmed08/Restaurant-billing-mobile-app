@@ -51,13 +51,24 @@ const StaffSettings = () => {
   const [settingPasswordFor, setSettingPasswordFor] = useState(null);
   const [staffPassword, setStaffPassword] = useState({ next: '', confirm: '' });
 
+  const SAFE_STAFF_COLUMNS =
+    'id, email, full_name, role, is_active, must_change_password, has_pin, pin_failed_attempts, pin_locked_until, can_edit_invoices, created_at';
+  const SAFE_LEGACY_STAFF_COLUMNS =
+    'id, email, full_name, role, is_active, must_change_password, pin_failed_attempts, pin_locked_until, can_edit_invoices, created_at';
+
   const fetchStaff = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: queryError } = await supabase
+    let { data, error: queryError } = await supabase
       .from('staff')
-      .select('*')
+      .select(SAFE_STAFF_COLUMNS)
       .order('created_at', { ascending: true });
+    if (queryError && (queryError.code === '42703' || queryError.code === 'PGRST204' || /has_pin/i.test(queryError.message || ''))) {
+      ({ data, error: queryError } = await supabase
+        .from('staff')
+        .select(SAFE_LEGACY_STAFF_COLUMNS)
+        .order('created_at', { ascending: true }));
+    }
     // "table missing" isn't a failure worth alarming about — the banner above
     // already explains that the auth migration hasn't been run yet.
     const tableMissing = queryError && /does not exist|schema cache/i.test(queryError.message || '');

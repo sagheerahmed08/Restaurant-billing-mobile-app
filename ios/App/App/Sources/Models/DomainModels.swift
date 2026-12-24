@@ -151,13 +151,16 @@ struct AuthUser: Codable, Hashable {
 }
 
 struct StaffMember: Codable, Identifiable, Hashable {
+    static let safeSelectColumns = "id,email,full_name,role,is_active,must_change_password,has_pin,pin_failed_attempts,pin_locked_until,can_edit_invoices,created_at"
+    static let safeLegacySelectColumns = "id,email,full_name,role,is_active,must_change_password,pin_failed_attempts,pin_locked_until,can_edit_invoices,created_at"
+
     var id: String
     var email: String
     var fullName: String?
     var role: StaffRole?
     var isActive: Bool?
     var mustChangePassword: Bool?
-    var pinHash: String?
+    var hasPinFlag: Bool?
     var pinFailedAttempts: Int?
     var pinLockedUntil: String?
     var canEditInvoices: Bool?
@@ -170,7 +173,7 @@ struct StaffMember: Codable, Identifiable, Hashable {
         case role
         case isActive = "is_active"
         case mustChangePassword = "must_change_password"
-        case pinHash = "pin_hash"
+        case hasPinFlag = "has_pin"
         case pinFailedAttempts = "pin_failed_attempts"
         case pinLockedUntil = "pin_locked_until"
         case canEditInvoices = "can_edit_invoices"
@@ -185,8 +188,7 @@ struct StaffMember: Codable, Identifiable, Hashable {
     }
 
     var hasPin: Bool {
-        guard let pinHash else { return false }
-        return !pinHash.isEmpty
+        hasPinFlag == true
     }
 }
 

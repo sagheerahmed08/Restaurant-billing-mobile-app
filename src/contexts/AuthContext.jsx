@@ -46,6 +46,11 @@ const readCachedStaff = (userId) => {
   return null;
 };
 
+const SAFE_STAFF_COLUMNS =
+  'id, email, full_name, role, is_active, must_change_password, has_pin, pin_failed_attempts, pin_locked_until, can_edit_invoices, created_at';
+const SAFE_LEGACY_STAFF_COLUMNS =
+  'id, email, full_name, role, is_active, must_change_password, pin_failed_attempts, pin_locked_until, can_edit_invoices, created_at';
+
 const writeCachedStaff = (row) => {
   try {
     if (row && row.id && row.is_active && row.role && !row.must_change_password) {
@@ -57,7 +62,7 @@ const writeCachedStaff = (row) => {
         is_active: true,
         must_change_password: false,
         can_edit_invoices: Boolean(row.can_edit_invoices),
-        pin_hash: Boolean(row.pin_hash),
+        has_pin: Boolean(row.has_pin ?? row.pin_hash),
       }));
     } else {
       localStorage.removeItem(STAFF_CACHE_KEY);
@@ -107,11 +112,18 @@ export const AuthProvider = ({ children }) => {
     }
     setStaffError('');
     try {
-      const { data, error } = await withTimeout(
-        supabase.from('staff').select('*').eq('id', userId).maybeSingle(),
+      let { data, error } = await withTimeout(
+        supabase.from('staff').select(SAFE_STAFF_COLUMNS).eq('id', userId).maybeSingle(),
         5000,
         'Can’t reach the server — retry.',
       );
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || /has_pin/i.test(error.message || ''))) {
+        ({ data, error } = await withTimeout(
+          supabase.from('staff').select(SAFE_LEGACY_STAFF_COLUMNS).eq('id', userId).maybeSingle(),
+          5000,
+          'Can’t reach the server — retry.',
+        ));
+      }
 
       if (error) {
         setStaff(null);
@@ -360,7 +372,7 @@ export const AuthProvider = ({ children }) => {
   const isActiveStaff = Boolean(staff?.is_active && staff?.role);
   const role = isActiveStaff ? staff.role : null;
   const mustChangePassword = Boolean(passwordRecovery || staff?.must_change_password);
-  const hasPosPin = Boolean(staff?.pin_hash);
+  const hasPosPin = Boolean(staff?.has_pin ?? staff?.pin_hash);
 
   // Shared-device POS idle auto-lock when configured and a PIN is set.
   useEffect(() => {

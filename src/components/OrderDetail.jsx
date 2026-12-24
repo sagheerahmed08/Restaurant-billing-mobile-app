@@ -121,21 +121,6 @@ const OrderDetail = () => {
   */
   const handleDelete = async () => {
     setDeleting(true);
-    try {
-      await Promise.resolve(
-        supabase.rpc('log_audit_event', {
-          p_event_type: 'invoice.deleted',
-          p_target_id: order.id,
-          p_metadata: {
-            invoice_number: order.invoice_number,
-            total_amount: order.total_amount,
-            status: order.status,
-          },
-        })
-      ).catch(() => {});
-    } catch {
-      // Never block deletion on audit RPC fallback
-    }
     const { error } = await supabase.from('orders').delete().eq('id', order.id);
     setDeleting(false);
     if (error) {

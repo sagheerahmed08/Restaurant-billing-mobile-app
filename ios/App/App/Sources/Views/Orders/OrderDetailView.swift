@@ -362,11 +362,6 @@ struct OrderDetailView: View {
     }
 
     private func deleteInvoice(_ order: Order) async {
-        await authStore.logAudit(
-            eventType: "invoice.deleted",
-            targetId: order.id,
-            metadata: ["invoice_number": order.invoiceNumber ?? "", "total_amount": order.totalAmount]
-        )
         do {
             try await SupabaseClient.shared.delete(
                 table: "orders",
