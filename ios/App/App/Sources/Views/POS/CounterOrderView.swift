@@ -36,12 +36,11 @@ struct CounterOrderView: View {
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var categoryNames: [String] {
-        var names = ["All"] + posStore.categories.map(\.name)
-        let known = Set(posStore.categories.map(\.name))
-        if posStore.menuItems.contains(where: { $0.isAvailable && !known.contains($0.category) }) {
-            names.append("Other")
-        }
-        return names
+        MenuCategory.orderedFilterNames(
+            categories: posStore.categories,
+            items: posStore.menuItems,
+            onlyAvailable: true
+        )
     }
 
     private var filteredItems: [MenuItem] {
@@ -51,8 +50,8 @@ struct CounterOrderView: View {
             let matchesCategory: Bool
             if selectedCategory == "All" {
                 matchesCategory = true
-            } else if selectedCategory == "Other" {
-                matchesCategory = !known.contains(item.category)
+            } else if MenuCategory.isOtherName(selectedCategory) {
+                matchesCategory = MenuCategory.isOtherName(item.category) || !known.contains(item.category)
             } else {
                 matchesCategory = item.category == selectedCategory
             }

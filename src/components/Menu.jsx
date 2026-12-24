@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
 import { useMenu } from '@/hooks/useMenu';
 import MenuItemForm from '@/components/MenuItemForm';
+import { isOtherCategoryName, sortMenuCategories } from '@/lib/menuCategories';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
 import {
@@ -84,26 +85,30 @@ const Menu = () => {
     return true;
   }), [menuItems, availability]);
 
+  const sortedCategories = useMemo(() => sortMenuCategories(categories), [categories]);
+
   const categoryTabs = useMemo(() => {
-    const named = categories.map((cat) => ({
+    const named = sortedCategories.map((cat) => ({
       name: cat.name,
       count: scopedByAvailability.filter((item) => item.category === cat.name).length,
     }));
+    const hasExplicitOther = named.some((c) => isOtherCategoryName(c.name));
     const otherCount = scopedByAvailability.filter(
-      (item) => !categories.some((c) => c.name === item.category)
+      (item) => !sortedCategories.some((c) => c.name === item.category)
     ).length;
     return [
       { name: 'All', count: scopedByAvailability.length },
       ...named,
-      ...(otherCount > 0 ? [{ name: 'Other', count: otherCount }] : []),
+      ...(!hasExplicitOther && otherCount > 0 ? [{ name: 'Other', count: otherCount }] : []),
     ];
-  }, [categories, scopedByAvailability]);
+  }, [sortedCategories, scopedByAvailability]);
 
   const visibleItems = useMemo(() => {
     const term = search.trim().toLowerCase();
     return scopedByAvailability.filter((item) => {
-      if (category === 'Other') {
-        if (categories.some((c) => c.name === item.category)) return false;
+      if (isOtherCategoryName(category)) {
+        const known = sortedCategories.some((c) => c.name === item.category);
+        if (!isOtherCategoryName(item.category) && known) return false;
       } else if (category !== 'All' && item.category !== category) {
         return false;
       }
@@ -111,7 +116,7 @@ const Menu = () => {
       return [item.name, item.description, item.category]
         .filter(Boolean).join(' ').toLowerCase().includes(term);
     });
-  }, [scopedByAvailability, category, categories, search]);
+  }, [scopedByAvailability, category, sortedCategories, search]);
 
   const priceLabel = (item) => {
     const variants = item.menu_item_variants || [];
@@ -281,7 +286,7 @@ const Menu = () => {
         onClose={() => { setIsFormOpen(false); setEditingItem(null); }}
         onSubmit={handleSubmit}
         initialData={editingItem}
-        categories={categories}
+        categories={sortedCategories}
         addCategory={addCategory}
         deleteCategory={deleteCategory}
       />

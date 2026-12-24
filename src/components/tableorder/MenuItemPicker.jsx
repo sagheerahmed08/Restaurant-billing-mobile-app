@@ -9,6 +9,7 @@ import FilterPills from '@/components/shared/FilterPills';
 import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
+import { compareCategoryNames, isOtherCategoryName } from '@/lib/menuCategories';
 
 const UNCATEGORISED = '__other__';
 
@@ -155,12 +156,13 @@ const MenuItemPicker = ({ menuItems, onAdd, settings, fill = false }) => {
   const categoryOptions = useMemo(() => {
     const counts = new Map();
     availableItems.forEach((item) => {
-      const key = item.category || UNCATEGORISED;
+      const raw = String(item.category || '').trim();
+      const key = !raw || isOtherCategoryName(raw) ? UNCATEGORISED : raw;
       counts.set(key, (counts.get(key) || 0) + 1);
     });
     const named = [...counts.entries()]
       .filter(([key]) => key !== UNCATEGORISED)
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => compareCategoryNames(a, b))
       .map(([key, count]) => ({ value: key, label: key, count }));
     const other = counts.get(UNCATEGORISED);
     return [
@@ -174,7 +176,7 @@ const MenuItemPicker = ({ menuItems, onAdd, settings, fill = false }) => {
     const term = searchQuery.trim().toLowerCase();
     return availableItems.filter((item) => {
       if (category === UNCATEGORISED) {
-        if (item.category) return false;
+        if (item.category && !isOtherCategoryName(item.category)) return false;
       } else if (category !== 'all' && item.category !== category) {
         return false;
       }

@@ -38,12 +38,7 @@ struct MenuListView: View {
     private var accentColor: Color { settingsStore.settings.theme.color(for: colorScheme) }
 
     private var categoryNames: [String] {
-        var names = ["All"] + posStore.categories.map(\.name)
-        let known = Set(posStore.categories.map(\.name))
-        if posStore.menuItems.contains(where: { !known.contains($0.category) }) {
-            names.append("Other")
-        }
-        return names
+        MenuCategory.orderedFilterNames(categories: posStore.categories, items: posStore.menuItems)
     }
 
     private var scopedByAvailability: [MenuItem] {
@@ -61,7 +56,9 @@ struct MenuListView: View {
         return scopedByAvailability.filter { item in
             let matchCat: Bool = {
                 if selectedCategory == "All" { return true }
-                if selectedCategory == "Other" { return !known.contains(item.category) }
+                if MenuCategory.isOtherName(selectedCategory) {
+                    return MenuCategory.isOtherName(item.category) || !known.contains(item.category)
+                }
                 return item.category == selectedCategory
             }()
             let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -328,11 +325,12 @@ struct MenuItemFormSheet: View {
                 }
 
                 Section("Category") {
+                    let sortedCategories = MenuCategory.sortedAZOtherLast(posStore.categories)
                     Picker("Category", selection: $category) {
-                        ForEach(posStore.categories) { cat in
+                        ForEach(sortedCategories) { cat in
                             Text(cat.name).tag(cat.name)
                         }
-                        if !category.isEmpty && !posStore.categories.contains(where: { $0.name == category }) {
+                        if !category.isEmpty && !sortedCategories.contains(where: { $0.name == category }) {
                             Text(category).tag(category)
                         }
                     }
@@ -412,7 +410,7 @@ struct MenuItemFormSheet: View {
                     isAvailable = item.isAvailable
                     variants = item.sortedVariants.map { (UUID(), $0.name, String(format: "%.2f", $0.price)) }
                 } else {
-                    category = posStore.categories.first?.name ?? ""
+                    category = MenuCategory.sortedAZOtherLast(posStore.categories).first?.name ?? ""
                 }
             }
         }

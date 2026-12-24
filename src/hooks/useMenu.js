@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
+import { sortMenuCategories } from '@/lib/menuCategories';
 
 const MENU_QUERY_KEY = ['menu'];
 
@@ -22,7 +23,7 @@ const fetchMenuFromDb = async () => {
 
   return {
     menuItems: itemsRes.data || [],
-    categories: categoriesRes.data || [],
+    categories: sortMenuCategories(categoriesRes.data || []),
   };
 };
 

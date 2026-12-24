@@ -400,6 +400,36 @@ struct MenuCategory: Codable, Identifiable, Hashable {
         case sortOrder = "sort_order"
         case createdAt = "created_at"
     }
+
+    static func isOtherName(_ name: String) -> Bool {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare("other") == .orderedSame
+    }
+
+    static func sortedAZOtherLast(_ categories: [MenuCategory]) -> [MenuCategory] {
+        categories.sorted { lhs, rhs in
+            let lOther = isOtherName(lhs.name)
+            let rOther = isOtherName(rhs.name)
+            if lOther != rOther { return !lOther }
+            return lhs.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                .localizedCaseInsensitiveCompare(rhs.name.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedAscending
+        }
+    }
+
+    static func orderedFilterNames(
+        categories: [MenuCategory],
+        items: [MenuItem],
+        onlyAvailable: Bool = false
+    ) -> [String] {
+        let sorted = sortedAZOtherLast(categories)
+        let known = Set(sorted.map(\.name))
+        let hasUncategorized = items.contains { (!onlyAvailable || $0.isAvailable) && !known.contains($0.category) }
+        var names = ["All"] + sorted.map(\.name)
+        if hasUncategorized && !names.contains(where: { isOtherName($0) }) {
+            names.append("Other")
+        }
+        return names
+    }
 }
 
 struct MenuItemVariant: Codable, Identifiable, Hashable {

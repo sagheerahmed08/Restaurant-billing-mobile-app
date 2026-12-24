@@ -60,7 +60,7 @@ final class POSStore {
         }
         if let snapshot = AppCacheService.shared.loadMenuSnapshot() {
             menuItems = snapshot.items
-            categories = snapshot.categories
+            categories = MenuCategory.sortedAZOtherLast(snapshot.categories)
         }
     }
 
@@ -575,9 +575,10 @@ final class POSStore {
                 ]
             )
             let (items, cats) = try await (itemsReq, catsReq)
+            let sortedCats = MenuCategory.sortedAZOtherLast(cats)
             menuItems = items
-            categories = cats
-            AppCacheService.shared.saveMenuSnapshot(items: items, categories: cats)
+            categories = sortedCats
+            AppCacheService.shared.saveMenuSnapshot(items: items, categories: sortedCats)
             AppCacheService.shared.prefetchMenuImages(for: items)
         } catch {}
     }
