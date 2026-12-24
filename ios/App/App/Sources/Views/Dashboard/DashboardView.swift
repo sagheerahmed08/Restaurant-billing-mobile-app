@@ -187,19 +187,20 @@ struct DashboardView: View {
                         .padding(.horizontal, AppSpacing.md)
 
                         if isRegularLandscape {
+                            let rowHeight = max(290, min(420, geo.size.height - 290))
                             HStack(alignment: .top, spacing: 14) {
-                                revenueChartCard(expandChart: true)
+                                revenueChartCard(chartHeight: max(165, rowHeight - 135), fixedHeight: rowHeight)
                                     .frame(maxWidth: .infinity)
-                                recentTransactionsCard(fillHeight: true)
+                                recentTransactionsCard(fixedHeight: rowHeight)
                                     .frame(width: min(480, max(340, geo.size.width * 0.42)))
                             }
-                            .frame(minHeight: 280, maxHeight: .infinity)
+                            .frame(height: rowHeight)
                             .padding(.horizontal, AppSpacing.md)
                         } else {
-                            revenueChartCard(expandChart: false)
+                            revenueChartCard(chartHeight: sizeClass == .regular ? 185 : 130, fixedHeight: nil)
                                 .padding(.horizontal, AppSpacing.md)
 
-                            recentTransactionsCard(fillHeight: sizeClass == .regular)
+                            recentTransactionsCard(fixedHeight: nil)
                                 .padding(.horizontal, AppSpacing.md)
                         }
                     }
@@ -248,8 +249,10 @@ struct DashboardView: View {
         return String(format: "%.1f%% vs yesterday", abs(delta))
     }
 
-    private func revenueChartCard(expandChart: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private func revenueChartCard(chartHeight: CGFloat, fixedHeight: CGFloat?) -> some View {
+        let maxRevenue = hourlyRevenue.map(\.revenue).max() ?? 0
+        let yUpper = max(1.0, maxRevenue * 1.15)
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Revenue Overview")
                     .font(.headline.weight(.bold))
@@ -287,7 +290,7 @@ struct DashboardView: View {
                     x: .value("Hour", hour),
                     y: .value("Revenue", bucket.revenue)
                 )
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(.monotone)
                 .foregroundStyle(
                     LinearGradient(
                         colors: [accentColor.opacity(0.32), accentColor.opacity(0.01)],
@@ -300,10 +303,12 @@ struct DashboardView: View {
                     x: .value("Hour", hour),
                     y: .value("Revenue", bucket.revenue)
                 )
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .foregroundStyle(accentColor)
             }
+            .chartYScale(domain: 0...yUpper)
+            .chartXScale(domain: -0.5...23.5)
             .chartYAxis {
                 AxisMarks(position: .leading) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
@@ -314,7 +319,7 @@ struct DashboardView: View {
                 AxisMarks(values: [0, 6, 12, 18, 23]) { value in
                     AxisValueLabel {
                         if let h = value.as(Int.self) {
-                            Text(formatHour(h))
+                            Text(formatHour(h, compact: sizeClass != .regular))
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
@@ -322,7 +327,7 @@ struct DashboardView: View {
                 }
             }
             .chartXSelection(value: $selectedHour)
-            .frame(minHeight: expandChart ? 180 : (sizeClass == .regular ? 170 : 124), maxHeight: expandChart ? .infinity : nil)
+            .frame(height: chartHeight)
 
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
@@ -352,11 +357,16 @@ struct DashboardView: View {
                 Spacer()
             }
         }
-        .frame(maxHeight: expandChart ? .infinity : nil, alignment: .top)
+        .frame(height: fixedHeight, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
     }
 
-    private func formatHour(_ h: Int) -> String {
+    private func formatHour(_ h: Int, compact: Bool = false) -> String {
+        if compact {
+            if h == 0 { return "12a" }
+            if h == 12 { return "12p" }
+            return h > 12 ? "\(h - 12)p" : "\(h)a"
+        }
         if h == 0 { return "12 AM" }
         if h == 12 { return "12 PM" }
         return h > 12 ? "\(h - 12) PM" : "\(h) AM"
@@ -419,7 +429,7 @@ struct DashboardView: View {
         }
     }
 
-    private func recentTransactionsCard(fillHeight: Bool) -> some View {
+    private func recentTransactionsCard(fixedHeight: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Recent Transactions")
@@ -444,7 +454,6 @@ struct DashboardView: View {
                         .padding(.vertical, 20)
                     Spacer(minLength: 0)
                 }
-                .frame(maxHeight: fillHeight ? .infinity : nil)
             } else {
                 VStack(spacing: 0) {
                     ForEach(recent) { order in
@@ -502,7 +511,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .frame(maxHeight: fillHeight ? .infinity : nil, alignment: .top)
+        .frame(height: fixedHeight, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
     }
 }

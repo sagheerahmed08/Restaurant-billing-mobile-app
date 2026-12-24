@@ -26,24 +26,25 @@ struct SettledBillView: View {
             ScrollView {
                 VStack(spacing: stackSpacing) {
                     if sizeClass == .regular {
-                        Group {
-                            if isRegularLandscape {
-                                HStack(alignment: .top, spacing: 16) {
-                                    celebratoryBanner
-                                        .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
-                                    ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                                }
-                            } else {
-                                VStack(spacing: AppSpacing.md) {
-                                    celebratoryBanner
-                                        .frame(maxWidth: .infinity, minHeight: 280)
-                                    ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                                }
+                        if isRegularLandscape {
+                            let landscapeHeight = max(340, geo.size.height - 130)
+                            HStack(alignment: .top, spacing: 16) {
+                                celebratoryBanner
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: landscapeHeight)
+                                ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: true)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: landscapeHeight, alignment: .top)
+                            }
+                            .frame(height: landscapeHeight)
+                        } else {
+                            VStack(spacing: AppSpacing.md) {
+                                celebratoryBanner
+                                    .frame(maxWidth: .infinity, minHeight: 240)
+                                ReceiptPreviewCard(order: order, shop: settingsStore.settings, fillAvailableHeight: false)
+                                    .frame(maxWidth: .infinity)
                             }
                         }
-                        .frame(maxHeight: .infinity)
                     } else {
                         celebratoryBanner
                             .frame(maxWidth: .infinity)

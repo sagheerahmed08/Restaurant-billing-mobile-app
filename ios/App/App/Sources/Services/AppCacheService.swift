@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import CryptoKit
 import AVFoundation
+import ImageIO
 
 struct MenuSnapshot: Codable {
     var items: [MenuItem]
@@ -29,6 +30,25 @@ private final class ThreadSafeImageMemoryCache: @unchecked Sendable {
 
     func removeAll() {
         cache.removeAllObjects()
+    }
+}
+
+private enum ImageDownsampler {
+    static func thumbnail(from data: Data, maxPixelSize: CGFloat = 360) -> UIImage? {
+        let cfData = data as CFData
+        guard let source = CGImageSourceCreateWithData(cfData, nil) else {
+            return UIImage(data: data)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            return UIImage(cgImage: cgImage)
+        }
+        return UIImage(data: data)
     }
 }
 
@@ -75,7 +95,7 @@ private actor MenuImageDiskLoader {
         let task = Task<UIImage?, Never> {
             let fileURL = dir.appendingPathComponent("\(key).img")
             if let diskData = try? Data(contentsOf: fileURL),
-               let img = UIImage(data: diskData) {
+               let img = ImageDownsampler.thumbnail(from: diskData) {
                 mem.setImage(img, for: key)
                 return img
             }
@@ -83,7 +103,7 @@ private actor MenuImageDiskLoader {
             guard let (data, response) = try? await sess.data(from: url),
                   let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode),
-                  let img = UIImage(data: data) else {
+                  let img = ImageDownsampler.thumbnail(from: data) else {
                 return nil
             }
 
@@ -148,6 +168,7 @@ final class AppCacheService {
     private let memoryCache = ThreadSafeImageMemoryCache()
     private let loader: MenuImageDiskLoader
     private var didPrewarm = false
+    private var statsTask: Task<Void, Never>?
 
     private init() {
         let cachesBase = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -161,7 +182,22 @@ final class AppCacheService {
 
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.purgeInMemoryCaches()
+            }
+        }
         refreshStats()
+    }
+
+    func purgeInMemoryCaches() {
+        memoryCache.removeAll()
+        URLCache.shared.removeAllCachedResponses()
     }
 
     static func configureSharedURLCache() {
@@ -218,7 +254,7 @@ final class AppCacheService {
             return nil
         }
         let img = await loader.loadImage(from: trimmed)
-        refreshStats()
+        scheduleStatsRefresh()
         return img
     }
 
@@ -267,27 +303,43 @@ final class AppCacheService {
 
     // MARK: - Stats & Cleanup
 
+    func scheduleStatsRefresh() {
+        statsTask?.cancel()
+        statsTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            self?.refreshStats()
+        }
+    }
+
     func refreshStats() {
         let root = rootDirectory
         let images = imagesDirectory
-        var totalBytes = Int64(URLCache.shared.currentDiskUsage)
-        var imgCount = 0
+        let httpDiskBytes = Int64(URLCache.shared.currentDiskUsage)
+        Task.detached(priority: .utility) {
+            var totalBytes = httpDiskBytes
+            var imgCount = 0
 
-        let fm = FileManager.default
-        if let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) {
-            for case let fileURL as URL in enumerator {
-                if let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
-                   values.isRegularFile == true {
-                    totalBytes += Int64(values.fileSize ?? 0)
-                    if fileURL.deletingLastPathComponent() == images {
-                        imgCount += 1
+            let fm = FileManager.default
+            if let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) {
+                for case let fileURL as URL in enumerator {
+                    if let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+                       values.isRegularFile == true {
+                        totalBytes += Int64(values.fileSize ?? 0)
+                        if fileURL.deletingLastPathComponent() == images {
+                            imgCount += 1
+                        }
                     }
                 }
             }
-        }
 
-        cachedBytes = totalBytes
-        cachedImagesCount = imgCount
+            let finalBytes = totalBytes
+            let finalCount = imgCount
+            await MainActor.run {
+                AppCacheService.shared.cachedBytes = finalBytes
+                AppCacheService.shared.cachedImagesCount = finalCount
+            }
+        }
     }
 
     func clearMenuAndImageCaches() async {

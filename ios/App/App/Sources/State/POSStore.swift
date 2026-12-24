@@ -24,6 +24,7 @@ final class POSStore {
     var takeawayOpen: [Order] = []
     var takeawayCompletedToday: [Order] = []
     var isQueueLoading = false
+    var lastSyncError: String?
 
     // Live Notifications
     var openAlerts: [Order] = []
@@ -140,8 +141,10 @@ final class POSStore {
             yesterdayRevenue = Formatters.roundMoney(yestOrders.reduce(0) { $0 + $1.totalAmount })
             openTakeawayOrdersCount = openOrders.filter { $0.resolvedOrderType == .takeaway }.count
             openDineInOrdersCount = openOrders.count - openTakeawayOrdersCount
+            lastSyncError = nil
         } catch {
             // Retain existing cached dashboard state on transient network failure
+            lastSyncError = error.localizedDescription
         }
     }
 
@@ -167,7 +170,9 @@ final class POSStore {
             knownAlertIds = incomingIds
             hasSeededInitialAlerts = true
             openAlerts = alerts
-        } catch {}
+        } catch {
+            lastSyncError = error.localizedDescription
+        }
     }
 
     func dismissAlert(_ id: String) {
@@ -223,7 +228,10 @@ final class POSStore {
                 takeawayOpen = active
                 takeawayCompletedToday = completed
             }
-        } catch {}
+            lastSyncError = nil
+        } catch {
+            lastSyncError = error.localizedDescription
+        }
     }
 
     func advanceFulfillmentStage(order: Order) async throws {
@@ -578,9 +586,12 @@ final class POSStore {
             let sortedCats = MenuCategory.sortedAZOtherLast(cats)
             menuItems = items
             categories = sortedCats
+            lastSyncError = nil
             AppCacheService.shared.saveMenuSnapshot(items: items, categories: sortedCats)
             AppCacheService.shared.prefetchMenuImages(for: items)
-        } catch {}
+        } catch {
+            lastSyncError = error.localizedDescription
+        }
     }
 
     func toggleMenuItemAvailability(_ item: MenuItem) async throws {

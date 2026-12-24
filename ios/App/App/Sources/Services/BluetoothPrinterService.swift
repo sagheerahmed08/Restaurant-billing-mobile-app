@@ -21,6 +21,7 @@ final class BluetoothPrinterService: NSObject, CBCentralManagerDelegate, CBPerip
     private var activeCharacteristic: CBCharacteristic?
 
     private var scanTimer: Timer?
+    private var connectTimeoutTimer: Timer?
     private var scanContinuation: CheckedContinuation<[DiscoveredPrinter], Error>?
     private var connectContinuation: CheckedContinuation<Void, Error>?
     private var printContinuation: CheckedContinuation<Void, Error>?
@@ -106,7 +107,26 @@ final class BluetoothPrinterService: NSObject, CBCentralManagerDelegate, CBPerip
             activePeripheral = peripheral
             activeCharacteristic = nil
             peripheral.delegate = self
+            startConnectTimeout(for: peripheral)
             central.connect(peripheral, options: nil)
+        }
+    }
+
+    private func startConnectTimeout(for peripheral: CBPeripheral) {
+        connectTimeoutTimer?.invalidate()
+        connectTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.connectTimeoutTimer = nil
+                guard self.connectContinuation != nil || self.printContinuation != nil else { return }
+                self.centralManager?.cancelPeripheralConnection(peripheral)
+                let err = PrinterError.message("Bluetooth printer connection timed out. Check printer power and range.")
+                self.connectContinuation?.resume(throwing: err)
+                self.connectContinuation = nil
+                self.printContinuation?.resume(throwing: err)
+                self.printContinuation = nil
+                self.pendingPrintData = nil
+            }
         }
     }
 
@@ -152,6 +172,7 @@ final class BluetoothPrinterService: NSObject, CBCentralManagerDelegate, CBPerip
             activePeripheral = peripheral
             activeCharacteristic = nil
             peripheral.delegate = self
+            startConnectTimeout(for: peripheral)
             central.connect(peripheral, options: nil)
         }
     }
@@ -232,6 +253,8 @@ final class BluetoothPrinterService: NSObject, CBCentralManagerDelegate, CBPerip
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         let msg = error?.localizedDescription ?? "Failed to connect to BLE printer."
         Task { @MainActor in
+            connectTimeoutTimer?.invalidate()
+            connectTimeoutTimer = nil
             isConnected = false
             connectContinuation?.resume(throwing: PrinterError.message(msg))
             connectContinuation = nil
@@ -293,6 +316,8 @@ final class BluetoothPrinterService: NSObject, CBCentralManagerDelegate, CBPerip
             }
 
             guard let readyChar = activeCharacteristic else { return }
+            connectTimeoutTimer?.invalidate()
+            connectTimeoutTimer = nil
             isConnected = true
             connectedAddress = peripheral.identifier.uuidString
             connectedName = peripheral.name ?? "BLE Printer"

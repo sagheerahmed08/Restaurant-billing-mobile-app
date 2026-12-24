@@ -72,7 +72,7 @@ final class PlayerContainerUIView: UIView {
     private var looper: AVPlayerLooper?
     private var queuePlayer: AVQueuePlayer?
     private var playerLayer = AVPlayerLayer()
-    private var loadedURL: URL?
+    private var loadedAssetName: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -106,9 +106,9 @@ final class PlayerContainerUIView: UIView {
     }
 
     func configure(assetName: String) {
-        guard assetName != loadedURL?.lastPathComponent,
+        guard assetName != loadedAssetName,
               let asset = BundleMedia.videoAsset(named: assetName) else { return }
-        loadedURL = asset.url
+        loadedAssetName = assetName
 
         queuePlayer?.pause()
         looper = nil

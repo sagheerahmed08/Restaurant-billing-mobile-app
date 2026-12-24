@@ -11,18 +11,29 @@ final class RealtimeService {
 
     private var socketTask: URLSessionWebSocketTask?
     private var heartbeatTimer: Timer?
+    private var reconnectTask: Task<Void, Never>?
     private var debounceOrdersWorkItem: DispatchWorkItem?
     private var currentUserId: String?
     private var currentAccessToken: String?
+    private var reconnectAttempts = 0
+    private var isManuallyDisconnected = false
     private var refCounter = 1
 
     private init() {}
 
     func connect(userId: String, accessToken: String) {
-        disconnect()
+        if currentUserId == userId, currentAccessToken == accessToken, socketTask != nil {
+            return
+        }
+        teardownSocket()
+        isManuallyDisconnected = false
         currentUserId = userId
         currentAccessToken = accessToken
+        openSocket(userId: userId, accessToken: accessToken)
+    }
 
+    private func openSocket(userId: String, accessToken: String) {
+        teardownSocket()
         guard let base = AppConfig.shared.supabaseURL,
               let scheme = base.scheme == "https" ? "wss" : "ws",
               var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
@@ -39,7 +50,7 @@ final class RealtimeService {
         let task = URLSession.shared.webSocketTask(with: wsURL)
         socketTask = task
         task.resume()
-        receiveLoop()
+        receiveLoop(for: task)
 
         joinChannel(topic: "realtime:public:orders", table: "orders", filter: nil, accessToken: accessToken)
         joinChannel(topic: "realtime:public:menu_items", table: "menu_items", filter: nil, accessToken: accessToken)
@@ -75,6 +86,16 @@ final class RealtimeService {
     }
 
     func disconnect() {
+        isManuallyDisconnected = true
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        reconnectAttempts = 0
+        currentUserId = nil
+        currentAccessToken = nil
+        teardownSocket()
+    }
+
+    private func teardownSocket() {
         heartbeatTimer?.invalidate()
         heartbeatTimer = nil
         debounceOrdersWorkItem?.cancel()
@@ -122,27 +143,57 @@ final class RealtimeService {
     }
 
     private func sendJSON(_ object: [String: Any]) {
-        guard let socketTask,
+        guard let task = socketTask,
               let data = try? JSONSerialization.data(withJSONObject: object),
               let str = String(data: data, encoding: .utf8) else {
             return
         }
-        socketTask.send(.string(str)) { _ in }
+        task.send(.string(str)) { [weak self] error in
+            if error != nil {
+                Task { @MainActor [weak self] in
+                    self?.scheduleReconnectIfNeeded(failedTask: task)
+                }
+            }
+        }
     }
 
-    private func receiveLoop() {
-        socketTask?.receive { [weak self] result in
+    private func receiveLoop(for task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.socketTask === task else { return }
                 switch result {
                 case .success(let message):
+                    self.reconnectAttempts = 0
                     if case .string(let text) = message {
                         self.handleIncoming(text)
                     }
-                    self.receiveLoop()
+                    self.receiveLoop(for: task)
                 case .failure:
-                    break
+                    self.scheduleReconnectIfNeeded(failedTask: task)
                 }
+            }
+        }
+    }
+
+    private func scheduleReconnectIfNeeded(failedTask: URLSessionWebSocketTask) {
+        guard !isManuallyDisconnected,
+              socketTask === failedTask,
+              reconnectTask == nil,
+              let userId = currentUserId,
+              let token = currentAccessToken else {
+            return
+        }
+        teardownSocket()
+        let attempt = reconnectAttempts
+        reconnectAttempts += 1
+        let delaySeconds = min(30.0, pow(2.0, Double(min(attempt, 4))))
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delaySeconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self, !self.isManuallyDisconnected else { return }
+                self.reconnectTask = nil
+                self.openSocket(userId: self.currentUserId ?? userId, accessToken: self.currentAccessToken ?? token)
             }
         }
     }

@@ -94,7 +94,7 @@ struct ReportsView: View {
                     }
                     summaryCard(
                         title: "Avg Order Value",
-                        subtitle: "\(newCustomersCount) new customers",
+                        subtitle: "\(newCustomersCount) new customer\(newCustomersCount == 1 ? "" : "s")",
                         icon: "bag",
                         tone: .purple
                     ) {
@@ -237,16 +237,26 @@ struct ReportsView: View {
     }
 
     private var salesTrendCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let maxRev = series.map(\.revenue).max() ?? 0
+        let yUpper = max(1.0, maxRev * 1.15)
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Sales Trend")
                 .font(.headline.bold())
             Chart(series) { b in
                 AreaMark(x: .value("Period", b.label), y: .value("Revenue", b.revenue))
                     .foregroundStyle(LinearGradient(colors: [accentColor.opacity(0.32), .clear], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
                 LineMark(x: .value("Period", b.label), y: .value("Revenue", b.revenue))
                     .foregroundStyle(accentColor)
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
+            }
+            .chartYScale(domain: 0...yUpper)
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: sizeClass == .regular ? 8 : 5)) { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                        .font(.system(size: 10, weight: .medium))
+                }
             }
             .frame(height: 170)
         }
@@ -282,6 +292,12 @@ struct ReportsView: View {
                 BarMark(x: .value("Hour", "\(bucket.hour)"), y: .value("Sales", bucket.value))
                     .foregroundStyle(bucket.hour == peak.peakHour?.hour ? Color.orange : accentColor.opacity(0.72))
                     .cornerRadius(4)
+            }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: sizeClass == .regular ? 9 : 6)) { _ in
+                    AxisValueLabel()
+                        .font(.system(size: 10, weight: .medium))
+                }
             }
             .frame(height: 130)
         }

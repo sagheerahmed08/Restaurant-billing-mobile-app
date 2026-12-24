@@ -24,7 +24,7 @@ struct CounterOrderView: View {
     @State private var isLoadingOrder = false
     @State private var loadError: String?
 
-    // Inline modal state for multi-variant selection (avoids .sheet dismissal bugs)
+    // Presented via .sheet(item:) so it covers the full window including bottomNavDock
     @State private var pendingVariantItem: MenuItem?
     @State private var selectedVariantId: String = ""
     @State private var flashItemId: String?
@@ -104,16 +104,15 @@ struct CounterOrderView: View {
                     orderWorkspace
                 }
             }
-
-            if let variantItem = pendingVariantItem {
-                variantModalOverlay(for: variantItem)
-                    .transition(.opacity)
-                    .zIndex(50)
-            }
         }
         .navigationTitle(step == 1 ? (queuedOrderId == nil ? "New \(orderType.displayName)" : "Edit \(orderType.displayName)") : (step == 2 ? "Payment" : "Bill Settled"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isEmbeddedRoot ? .hidden : .visible, for: .navigationBar)
+        .sheet(item: $pendingVariantItem) { variantItem in
+            variantSelectionSheet(for: variantItem)
+                .presentationDetents([.height(340), .medium])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $showCartSheet) {
             NavigationStack {
                 cartListView
@@ -407,20 +406,10 @@ struct CounterOrderView: View {
         .accessibilityLabel("\(item.name), \(Formatters.formatMoney(item.displayStartingPrice, currency: currency))")
     }
 
-    private func variantModalOverlay(for item: MenuItem) -> some View {
+    private func variantSelectionSheet(for item: MenuItem) -> some View {
         let variants = item.sortedVariants
-        return ZStack {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    pendingVariantItem = nil
-                }
-
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Select Variant for \(item.name)")
-                    .font(.headline.bold())
-                    .foregroundStyle(.primary)
-
+        return NavigationStack {
+            ScrollView {
                 VStack(spacing: 8) {
                     ForEach(variants) { variant in
                         let selected = selectedVariantId == variant.id
@@ -451,7 +440,10 @@ struct CounterOrderView: View {
                         .buttonStyle(.plain)
                     }
                 }
-
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, 8)
+            }
+            .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 10) {
                     Button("Cancel") {
                         pendingVariantItem = nil
@@ -474,19 +466,11 @@ struct CounterOrderView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .padding(.horizontal, AppSpacing.md)
+                .padding(.vertical, 10)
             }
-            .padding(AppSpacing.md)
-            .background(DigiPalette.popover(colorScheme))
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(DigiPalette.border(colorScheme), lineWidth: 1)
-                    .allowsHitTesting(false)
-            )
-            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
-            .frame(maxWidth: 380)
-            .padding(.horizontal, AppSpacing.md)
+            .navigationTitle("Select Variant · \(item.name)")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -586,10 +570,13 @@ struct CounterOrderView: View {
     private var checkoutFooter: some View {
         VStack(spacing: 10) {
             HStack {
-                HStack(spacing: 4) {
-                    Text("Subtotal (")
-                    CountingIntText(target: totalItemCount, suffix: " items)", countFromZeroOnAppear: false, changeDuration: 0.25)
-                }
+                CountingIntText(
+                    target: totalItemCount,
+                    prefix: "Subtotal (",
+                    suffix: totalItemCount == 1 ? " item)" : " items)",
+                    countFromZeroOnAppear: false,
+                    changeDuration: 0.25
+                )
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 Spacer()
