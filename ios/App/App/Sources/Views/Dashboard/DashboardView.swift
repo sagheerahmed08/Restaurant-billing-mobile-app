@@ -46,7 +46,7 @@ struct DashboardView: View {
             GeometryReader { geo in
                 let isRegularLandscape = sizeClass == .regular && geo.size.width > geo.size.height
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: isRegularLandscape ? 12 : 14) {
                     // Header matching DashboardHeader.jsx
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -130,6 +130,8 @@ struct DashboardView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                             Button {
                                 if authStore.can(.menuManage) {
@@ -149,6 +151,8 @@ struct DashboardView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                             Button {
                                 selectedTab = .dineIn
@@ -166,6 +170,8 @@ struct DashboardView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                             Button {
                                 navPath.append(DashboardDestination.orders)
@@ -183,13 +189,18 @@ struct DashboardView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                         .padding(.horizontal, AppSpacing.md)
 
                         if isRegularLandscape {
-                            let rowHeight = max(290, min(420, geo.size.height - 290))
+                            // Fit the header, 4 aligned KPI cards, Revenue + Recent row, Quick Actions,
+                            // and watermark cleanly on one iPad landscape screen above the floating tab bar.
+                            let safeHeight = geo.size.height.isFinite ? geo.size.height : 720
+                            let rowHeight = max(310, min(330, safeHeight - 400))
                             HStack(alignment: .top, spacing: 14) {
-                                revenueChartCard(chartHeight: max(165, rowHeight - 135), fixedHeight: rowHeight)
+                                revenueChartCard(chartHeight: max(135, rowHeight - 172), fixedHeight: rowHeight)
                                     .frame(maxWidth: .infinity)
                                 recentTransactionsCard(fixedHeight: rowHeight)
                                     .frame(width: min(480, max(340, geo.size.width * 0.42)))
@@ -208,11 +219,13 @@ struct DashboardView: View {
                     quickActionsSection
                         .padding(.horizontal, AppSpacing.md)
 
+                    Spacer(minLength: 0)
+
                     PoweredByWatermark()
                         .padding(.bottom, AppSpacing.sm)
                 }
                 .padding(.top, 12)
-                .frame(minHeight: geo.size.height)
+                .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height.isFinite ? geo.size.height : 0))
             }
             .scrollIndicators(.hidden)
             }
@@ -329,6 +342,10 @@ struct DashboardView: View {
             .chartXSelection(value: $selectedHour)
             .frame(height: chartHeight)
 
+            if fixedHeight != nil {
+                Spacer(minLength: 0)
+            }
+
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Image(systemName: "banknote")
@@ -357,8 +374,9 @@ struct DashboardView: View {
                 Spacer()
             }
         }
-        .frame(height: fixedHeight, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
+        .frame(height: fixedHeight)
     }
 
     private func formatHour(_ h: Int, compact: Bool = false) -> String {
@@ -430,7 +448,7 @@ struct DashboardView: View {
     }
 
     private func recentTransactionsCard(fixedHeight: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fixedHeight == nil ? 12 : 6) {
             HStack {
                 Text("Recent Transactions")
                     .font(.headline.weight(.bold))
@@ -499,7 +517,7 @@ struct DashboardView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
-                            .frame(minHeight: 54)
+                            .frame(minHeight: fixedHeight == nil ? 54 : 42)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -508,11 +526,15 @@ struct DashboardView: View {
                             Divider()
                         }
                     }
+                    if fixedHeight != nil {
+                        Spacer(minLength: 0)
+                    }
                 }
             }
         }
-        .frame(height: fixedHeight, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .cardSurface(padding: AppSpacing.md, cornerRadius: 22)
+        .frame(height: fixedHeight)
     }
 }
 
@@ -544,6 +566,8 @@ private struct MetricTile<ValueContent: View>: View {
                     )
             }
 
+            Spacer(minLength: 0)
+
             VStack(alignment: .leading, spacing: 3) {
                 valueContent()
                     .font(.title2.weight(.bold))
@@ -561,10 +585,11 @@ private struct MetricTile<ValueContent: View>: View {
                         .font(.caption2.weight(.medium))
                         .lineLimit(1)
                 }
+                .frame(minHeight: 15)
                 .foregroundStyle(showDeltaArrow && isPositiveDelta ? Color.green : Color.secondary)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
         .cardSurface(padding: 14, cornerRadius: 20)
     }
 }
