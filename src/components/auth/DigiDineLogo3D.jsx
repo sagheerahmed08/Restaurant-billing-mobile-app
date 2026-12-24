@@ -22,7 +22,7 @@ const DigiDineFallback = ({ visible }) => (
   >
     <div className="inline-flex items-center gap-2.5 select-none">
       <span className="text-[32px] sm:text-[36px] font-bold tracking-[-0.04em] leading-none text-[#F8F5F0] drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
-        digidin
+        digidine
       </span>
       <span className="w-7 h-9 rounded-md border border-[#FFF4E5]/40 bg-[#F8F5F0]/95 p-1 flex flex-col justify-between shadow-[0_6px_18px_rgba(0,0,0,0.5)]">
         <span className="h-2 rounded-[2px] bg-[#F5A65B]" />
