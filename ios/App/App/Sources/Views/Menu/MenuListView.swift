@@ -175,7 +175,7 @@ struct MenuListView: View {
                         .padding(.bottom, AppSpacing.sm)
                 }
                 .padding(.top, 12)
-                .frame(minHeight: geo.size.height)
+                .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height.isFinite ? geo.size.height : 0))
             }
             .scrollIndicators(.hidden)
             }
@@ -272,6 +272,7 @@ struct MenuListView: View {
             .accessibilityLabel("More actions for \(item.name)")
         }
         .cardSurface(padding: 12, cornerRadius: 18)
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onTapGesture {
             formMode = .edit(item)
         }

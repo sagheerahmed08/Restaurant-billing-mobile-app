@@ -50,10 +50,12 @@ struct LoginView: View {
 
             BundleMediaImage(name: posterResourceName, ext: "jpg", contentMode: .fill)
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
 
             if !reduceMotion {
                 LoopingVideoPlayerView(resourceName: videoResourceName, posterName: posterResourceName)
                     .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
 
             LinearGradient(
@@ -66,6 +68,7 @@ struct LoginView: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: AppSpacing.lg) {

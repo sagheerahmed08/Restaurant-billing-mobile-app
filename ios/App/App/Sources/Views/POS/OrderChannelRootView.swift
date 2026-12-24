@@ -198,7 +198,7 @@ struct OrderChannelRootView: View {
                     .padding(.bottom, AppSpacing.sm)
             }
             .padding(.top, 12)
-            .frame(minHeight: geo.size.height)
+            .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height.isFinite ? geo.size.height : 0))
         }
         .scrollIndicators(.hidden)
         }

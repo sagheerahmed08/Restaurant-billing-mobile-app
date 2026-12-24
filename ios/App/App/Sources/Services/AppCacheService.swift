@@ -365,16 +365,23 @@ struct CachedMenuImageView<Placeholder: View>: View {
     }
 
     var body: some View {
-        Group {
-            if let uiImage {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                placeholder()
+        // Isolate `.fill` sizing inside `Color.clear.overlay` and clip hit testing
+        // so tall photos never overflow vertically/horizontally to intercept neighboring cards.
+        Color.clear
+            .overlay {
+                if let uiImage {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .allowsHitTesting(false)
+                } else {
+                    placeholder()
+                        .allowsHitTesting(false)
+                }
             }
-        }
-        .task(id: urlString) {
+            .clipped()
+            .contentShape(Rectangle())
+            .task(id: urlString) {
             if let mem = AppCacheService.shared.memoryCachedImage(for: urlString) {
                 uiImage = mem
                 return

@@ -77,6 +77,7 @@ struct MainTabView: View {
                 tabContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
+                    .contentShape(Rectangle())
 
                 bottomNavDock
             }

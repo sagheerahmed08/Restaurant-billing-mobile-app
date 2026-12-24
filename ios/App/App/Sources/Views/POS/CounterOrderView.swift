@@ -304,19 +304,20 @@ struct CounterOrderView: View {
                 GeometryReader { geo in
                     ScrollView {
                         VStack(spacing: 0) {
-                            LazyVGrid(columns: columns, spacing: 12) {
-                                ForEach(filteredItems) { item in
-                                    menuItemCard(item)
-                                }
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(filteredItems) { item in
+                                menuItemCard(item)
+                                    .frame(maxHeight: .infinity, alignment: .top)
                             }
-                            .padding(AppSpacing.md)
-
-                            Spacer(minLength: 0)
-
-                            PoweredByWatermark()
-                                .padding(.bottom, AppSpacing.sm)
                         }
-                        .frame(minHeight: geo.size.height)
+                        .padding(AppSpacing.md)
+
+                        Spacer(minLength: 0)
+
+                        PoweredByWatermark()
+                            .padding(.bottom, AppSpacing.sm)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height.isFinite ? geo.size.height : 0))
                     }
                     .scrollIndicators(.hidden)
                     .refreshable {
@@ -352,6 +353,7 @@ struct CounterOrderView: View {
                     .frame(height: 92)
                     .frame(maxWidth: .infinity)
                     .clipped()
+                    .contentShape(Rectangle())
 
                     if qtyInCart > 0 {
                         Text("\(qtyInCart)")
@@ -363,8 +365,12 @@ struct CounterOrderView: View {
                             .background(accentColor)
                             .clipShape(Capsule())
                             .padding(6)
+                            .allowsHitTesting(false)
                     }
                 }
+                .frame(height: 92)
+                .frame(maxWidth: .infinity)
+                .clipped()
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.name)
@@ -372,6 +378,8 @@ struct CounterOrderView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
+
+                    Spacer(minLength: 0)
 
                     HStack {
                         let suffix = item.sortedVariants.isEmpty ? "" : "+"
@@ -393,8 +401,10 @@ struct CounterOrderView: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(isFlashing ? accentColor.opacity(0.16) : DigiPalette.card(colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(qtyInCart > 0 ? accentColor.opacity(0.55) : DigiPalette.border(colorScheme), lineWidth: qtyInCart > 0 ? 1.5 : 1)
@@ -403,6 +413,7 @@ struct CounterOrderView: View {
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.05), radius: 8, y: 4)
         }
         .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityLabel("\(item.name), \(Formatters.formatMoney(item.displayStartingPrice, currency: currency))")
     }
 
