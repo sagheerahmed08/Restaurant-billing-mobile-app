@@ -2,6 +2,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { notifyCacheStatsChanged } from '@/lib/appCache';
 
 const ShopSettingsContext = createContext();
 
@@ -27,6 +28,7 @@ const readCachedSettings = () => {
 const writeCachedSettings = (next) => {
   try {
     localStorage.setItem(CACHED_SETTINGS_KEY, JSON.stringify(next));
+    notifyCacheStatsChanged();
   } catch {
     // Ignore storage access errors.
   }
@@ -113,99 +115,96 @@ export const ShopSettingsProvider = ({ children }) => {
   // rather than "none exist" — seeding defaults then would just fail noisily.
   const canSeedDefaults = Boolean(user && isActiveStaff);
 
-  useEffect(() => {
+  const fetchSettings = useCallback(async () => {
     if (authLoading) return;
     const uid = user?.id || null;
     const localDark = readLocalDarkMode(uid);
     const localTheme = readLocalTheme(uid);
+    const cached = readCachedSettings();
+    const fallbackWithCache = (includeCached = true) => ({
+      ...defaultSettings,
+      ...(includeCached && cached ? cached : {}),
+      ...(localDark !== null ? { darkMode: localDark } : {}),
+      ...(localTheme ? { theme: localTheme } : {}),
+    });
+
     if (!canSeedDefaults) {
       // RLS blocks anonymous shop_settings reads anyway, so skip the wasted
       // network round trip while logged out and hydrate as soon as user signs in.
-      setSettings({
-        ...defaultSettings,
-        ...(localDark !== null ? { darkMode: localDark } : {}),
-        ...(localTheme ? { theme: localTheme } : {}),
-      });
+      setSettings(fallbackWithCache(false));
       setLoading(false);
       return;
     }
-    const fetchSettings = async () => {
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('shop_settings')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching settings:', error);
+        setSettings(fallbackWithCache());
+      } else if (data) {
+        const next = {
+          shopName: data.shopname || defaultSettings.shopName,
+          address: data.address || defaultSettings.address,
+          phone: data.phone || defaultSettings.phone,
+          email: data.email || defaultSettings.email,
+          ownerEmail: data.owner_email || '',
+          gstNo: data.gstno || defaultSettings.gstNo,
+          currency: data.currency ? (typeof data.currency === 'string' ? JSON.parse(data.currency) : data.currency) : defaultSettings.currency,
+          taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
+          darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
+          customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
+          theme: localTheme || data.theme || defaultSettings.theme,
+          whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
+          whatsappTemplateName: data.whatsapp_template_name || defaultSettings.whatsappTemplateName,
+          // Column arrives only after supabase_pos_migration.sql; fall back so
+          // every method stays available on an un-migrated database.
+          paymentMethods: data.payment_methods && typeof data.payment_methods === 'object'
+            ? { ...defaultSettings.paymentMethods, ...data.payment_methods }
+            : defaultSettings.paymentMethods,
+        };
+        setSettings(next);
+        writeCachedSettings(next);
+      } else if (!canSeedDefaults) {
+        setSettings(fallbackWithCache());
+      } else {
+        const { error: insertError } = await supabase
           .from('shop_settings')
-          .select('*')
-          .limit(1)
-          .maybeSingle();
-
-        if (error) { 
-          console.error('Error fetching settings:', error);
-          setSettings({
-            ...defaultSettings,
-            ...(localDark !== null ? { darkMode: localDark } : {}),
-            ...(localTheme ? { theme: localTheme } : {}),
-          });
-        } else if (data) {
-          const next = {
-            shopName: data.shopname || defaultSettings.shopName,
-            address: data.address || defaultSettings.address,
-            phone: data.phone || defaultSettings.phone,
-            email: data.email || defaultSettings.email,
-            ownerEmail: data.owner_email || '',
-            gstNo: data.gstno || defaultSettings.gstNo,
-            currency: data.currency ? (typeof data.currency === 'string' ? JSON.parse(data.currency) : data.currency) : defaultSettings.currency,
-            taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
-            darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
-            customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
-            theme: localTheme || data.theme || defaultSettings.theme,
-            whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
-            whatsappTemplateName: data.whatsapp_template_name || defaultSettings.whatsappTemplateName,
-            // Column arrives only after supabase_pos_migration.sql; fall back so
-            // every method stays available on an un-migrated database.
-            paymentMethods: data.payment_methods && typeof data.payment_methods === 'object'
-              ? { ...defaultSettings.paymentMethods, ...data.payment_methods }
-              : defaultSettings.paymentMethods,
-          };
-          setSettings(next);
-          writeCachedSettings(next);
-        } else if (!canSeedDefaults) {
-          setSettings({
-            ...defaultSettings,
-            ...(localDark !== null ? { darkMode: localDark } : {}),
-            ...(localTheme ? { theme: localTheme } : {}),
-          });
-        } else {
-          const { error: insertError } = await supabase
-            .from('shop_settings')
-            .insert([{
-              shopname: defaultSettings.shopName,
-              address: defaultSettings.address,
-              phone: defaultSettings.phone,
-              email: defaultSettings.email,
-              gstno: defaultSettings.gstNo,
-              currency: defaultSettings.currency,
-              taxrate: defaultSettings.taxRate,
-              dark_mode: defaultSettings.darkMode,
-              custom_fields: defaultSettings.customFields,
-              theme: defaultSettings.theme,
-              whatsapp_phone_number_id: defaultSettings.whatsappPhoneNumberId,
-              whatsapp_template_name: defaultSettings.whatsappTemplateName,
-             }]);
-          if (insertError) {
-            console.error('Error inserting default settings:', insertError);
-            setSettings(defaultSettings);
-          }
+          .insert([{
+            shopname: defaultSettings.shopName,
+            address: defaultSettings.address,
+            phone: defaultSettings.phone,
+            email: defaultSettings.email,
+            gstno: defaultSettings.gstNo,
+            currency: defaultSettings.currency,
+            taxrate: defaultSettings.taxRate,
+            dark_mode: defaultSettings.darkMode,
+            custom_fields: defaultSettings.customFields,
+            theme: defaultSettings.theme,
+            whatsapp_phone_number_id: defaultSettings.whatsappPhoneNumberId,
+            whatsapp_template_name: defaultSettings.whatsappTemplateName,
+          }]);
+        if (insertError) {
+          console.error('Error inserting default settings:', insertError);
+          setSettings(fallbackWithCache());
         }
-      } catch (err) {
-        console.error("Catastrophic error fetching settings:", err);
-        setSettings(defaultSettings);
-      } finally {
-        setLoading(false);
       }
-    };
-
-    fetchSettings();
+    } catch (err) {
+      console.error('Catastrophic error fetching settings:', err);
+      setSettings(fallbackWithCache());
+    } finally {
+      setLoading(false);
+    }
   }, [authLoading, user?.id, canSeedDefaults]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
 
   const settingsRef = useRef(settings);
   useEffect(() => {
@@ -317,8 +316,8 @@ export const ShopSettingsProvider = ({ children }) => {
   }, [settings.darkMode, settings.theme]);
 
   const value = useMemo(
-    () => ({ settings, updateSetting, loading }),
-    [settings, updateSetting, loading],
+    () => ({ settings, updateSetting, refreshSettings: fetchSettings, loading }),
+    [settings, updateSetting, fetchSettings, loading],
   );
 
   return (

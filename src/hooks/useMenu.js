@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/use-toast';
 import { sortMenuCategories } from '@/lib/menuCategories';
+import { prewarmDishImages, readMenuSnapshot, saveMenuSnapshot } from '@/lib/appCache';
 
 const MENU_QUERY_KEY = ['menu'];
 
@@ -21,10 +22,13 @@ const fetchMenuFromDb = async () => {
   if (itemsRes.error) throw itemsRes.error;
   if (categoriesRes.error) throw categoriesRes.error;
 
-  return {
+  const result = {
     menuItems: itemsRes.data || [],
     categories: sortMenuCategories(categoriesRes.data || []),
   };
+  saveMenuSnapshot({ ...result, savedAt: Date.now() });
+  void prewarmDishImages(result.menuItems).catch(() => {});
+  return result;
 };
 
 export const useMenu = () => {
@@ -34,13 +38,15 @@ export const useMenu = () => {
   const { data, isLoading: loading, error, refetch } = useQuery({
     queryKey: MENU_QUERY_KEY,
     queryFn: fetchMenuFromDb,
+    initialData: () => readMenuSnapshot() ?? undefined,
+    initialDataUpdatedAt: () => readMenuSnapshot()?.savedAt,
   });
 
   useEffect(() => {
-    if (error) {
+    if (error && !data?.menuItems?.length) {
       toast({ title: 'Error', description: 'Failed to load menu: ' + error.message, variant: 'destructive' });
     }
-  }, [error, toast]);
+  }, [error, data?.menuItems?.length, toast]);
 
   const menuItems = data?.menuItems || [];
   const categories = data?.categories || [];

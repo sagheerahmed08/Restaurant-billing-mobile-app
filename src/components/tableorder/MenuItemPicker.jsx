@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import FilterPills from '@/components/shared/FilterPills';
 import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
+import CachedDishImage from '@/components/shared/CachedDishImage';
 import { formatMoney } from '@/lib/format';
 import { tapLight } from '@/lib/haptics';
 import { compareCategoryNames, isOtherCategoryName } from '@/lib/menuCategories';
@@ -21,51 +22,12 @@ const ROW_GAP = 12;
 const GRID_H = CARD_H * 4 + ROW_GAP * 3; // 308px
 
 /*
-  The dish photo. image_url is whatever link was pasted into the menu, so it
-  can be big, slow, broken or hosted somewhere that refuses hotlinking:
-  - the frame has a fixed shape, so cards never jump while photos arrive;
-  - it loads lazily (only cards scrolled near the view) and decodes off the
-    main thread, so a long menu doesn't stall taps;
-  - no referrer is sent, which lets many hotlink-protected hosts serve it;
-  - while loading it shows a quiet placeholder, then fades the photo in;
-  - with no photo, or one that fails, it shows the dish's initial instead.
+  The dish photo uses CachedDishImage so remote photos are persisted in Cache
+  Storage + an in-memory object-URL map and render instantly on revisits.
 */
-const DishPhoto = memo(({ src, name, className = '' }) => {
-  // Callers key this by src, so a new photo gets fresh state.
-  const [state, setState] = useState(src ? 'loading' : 'none');
-  // A cached photo can finish loading before React is listening; catch that
-  // on mount instead of leaving the placeholder up forever.
-  const imgRef = useCallback((el) => {
-    if (el && el.complete) setState(el.naturalWidth > 0 ? 'loaded' : 'error');
-  }, []);
-  const initial = (name || '?').trim().charAt(0).toUpperCase();
-
-  return (
-    <div className={`relative overflow-hidden bg-muted ${className}`} aria-hidden="true">
-      {state !== 'none' && state !== 'error' && (
-        <img
-          ref={imgRef}
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          fetchpriority="low"
-          referrerPolicy="no-referrer"
-          draggable={false}
-          onLoad={() => setState('loaded')}
-          onError={() => setState('error')}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${state === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
-        />
-      )}
-      {state === 'loading' && <div className="absolute inset-0 animate-pulse bg-muted-foreground/10" />}
-      {(state === 'none' || state === 'error') && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/15 to-primary/5">
-          <span className="text-2xl font-bold text-primary/60 select-none">{initial}</span>
-        </div>
-      )}
-    </div>
-  );
-});
+const DishPhoto = memo(({ src, name, className = '' }) => (
+  <CachedDishImage src={src} name={name} className={className} fallbackMode="initial" />
+));
 DishPhoto.displayName = 'DishPhoto';
 
 const priceLabel = (item, currency) => {

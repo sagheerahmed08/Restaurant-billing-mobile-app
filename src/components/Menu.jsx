@@ -4,8 +4,9 @@ import { useLocation } from 'react-router-dom';
 import { AnimatedList, AnimatedListItem } from '@/components/ui/animated-list';
 import {
   Plus, Edit2, Trash2, UtensilsCrossed, MoreVertical,
-  EyeOff, Eye, ImageOff,
+  EyeOff, Eye,
 } from 'lucide-react';
+import CachedDishImage from '@/components/shared/CachedDishImage';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
 import { useMenu } from '@/hooks/useMenu';
@@ -200,19 +201,12 @@ const Menu = () => {
                 item.is_available ? '' : 'opacity-60'
               }`}
             >
-              {item.image_url ? (
-                <img
-                  src={item.image_url}
-                  alt=""
-                  loading="lazy"
-                  className="w-12 h-12 rounded-xl object-cover border border-border shrink-0"
-                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center shrink-0">
-                  <ImageOff className="w-4 h-4 text-muted-foreground" />
-                </div>
-              )}
+              <CachedDishImage
+                src={item.image_url}
+                name={item.name}
+                fallbackMode="icon"
+                className="w-12 h-12 rounded-xl border border-border shrink-0"
+              />
 
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-sm truncate">{item.name}</p>

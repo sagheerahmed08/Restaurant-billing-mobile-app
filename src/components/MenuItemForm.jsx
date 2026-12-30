@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { PlusCircle, Trash2, Image as ImageIcon } from 'lucide-react';
+import { PlusCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import CachedDishImage from '@/components/shared/CachedDishImage';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -187,19 +188,12 @@ const MenuItemForm = ({ isOpen, onClose, onSubmit, initialData, categories, addC
           <div>
             <Label htmlFor="menu-item-image">Image URL (optional)</Label>
             <div className="mt-1 flex items-center gap-2">
-              {formData.image_url ? (
-                <img
-                  src={formData.image_url}
-                  alt=""
-                  className="w-11 h-11 rounded-xl object-cover border border-border shrink-0"
-                  onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                  onLoad={(e) => { e.currentTarget.style.visibility = 'visible'; }}
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center shrink-0">
-                  <ImageIcon className="w-5 h-5 text-muted-foreground" />
-                </div>
-              )}
+              <CachedDishImage
+                src={formData.image_url}
+                name={formData.name}
+                fallbackMode="icon"
+                className="w-11 h-11 rounded-xl border border-border shrink-0"
+              />
               <Input
                 id="menu-item-image"
                 type="url"

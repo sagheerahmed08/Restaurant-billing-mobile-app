@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { LayoutDashboard, Utensils, UtensilsCrossed, CookingPot, Settings as SettingsIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePosRealtimeSync } from '@/hooks/usePosRealtimeSync';
+import { prewarmBundledMedia } from '@/lib/appCache';
 
 // `capability` omitted means every signed-in staff member gets the tab.
 const NAV_ITEMS = [
@@ -18,6 +19,28 @@ const Layout = ({ children }) => {
   const location = useLocation();
   const { can, role } = useAuth();
   usePosRealtimeSync();
+
+  // Warm 3D logos and banner media once after first interactive render so
+  // login/settled screens and cache stats have bundled assets ready offline.
+  useEffect(() => {
+    let idleId = null;
+    const timerId = setTimeout(() => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => {
+          void prewarmBundledMedia().catch(() => {});
+        }, { timeout: 2500 });
+      } else {
+        void prewarmBundledMedia().catch(() => {});
+      }
+    }, 1000);
+
+    return () => {
+      clearTimeout(timerId);
+      if (idleId !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, []);
 
   // A tab that leads straight to "Access Restricted" is worse than no tab, so
   // the row is built from what this role can actually open.

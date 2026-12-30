@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
+import OfflineCacheCard from '@/components/settings/OfflineCacheCard';
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || 'team@digitizes.shop';
 
@@ -138,6 +139,8 @@ const Settings = () => {
           {configureRows.map((item) => <Row key={item.label} item={item} onNavigate={navigate} />)}
         </div>
       </div>
+
+      <OfflineCacheCard />
 
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">Support</p>
