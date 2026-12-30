@@ -49,18 +49,18 @@ const PaymentWorkspace = ({
     <Button
       type="button"
       variant="outline"
-      className="w-full h-12 rounded-xl"
+      className="w-full h-11 rounded-xl text-xs sm:text-sm"
       onClick={onSecondary}
       disabled={busy}
     >
-      <ChefHat className="w-4 h-4 mr-2" />
-      {secondaryLabel}
+      <ChefHat className="w-4 h-4 mr-1.5 shrink-0" />
+      <span className="truncate">{secondaryLabel}</span>
     </Button>
   );
 
   return (
-    <div className="max-w-lg md:max-w-2xl lg:max-w-5xl mx-auto flex flex-col gap-4 lg:h-[calc(100dvh-env(safe-area-inset-top)-7.5rem)] lg:min-h-[30rem]">
-      <header className="flex items-start gap-2 shrink-0">
+    <div className="max-w-lg md:max-w-2xl lg:max-w-5xl mx-auto flex flex-col gap-3 lg:gap-4 lg:h-[calc(100dvh-env(safe-area-inset-top)-7.5rem)] lg:min-h-[30rem]">
+      <header className="flex items-center gap-2 shrink-0">
         <button
           onClick={onBack}
           aria-label="Back to order"
@@ -69,22 +69,22 @@ const PaymentWorkspace = ({
           <ArrowLeft className="w-4.5 h-4.5" />
         </button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight truncate">{title}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate leading-tight">{title}</h1>
           <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
         </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:flex-1 lg:min-h-0">
+      <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:flex-1 lg:min-h-0">
         {/* Bill: who it's for, any discount, and how the total is made up. */}
-        <div className="flex flex-col gap-4 min-w-0 lg:min-h-0">
+        <div className="flex flex-col gap-3 lg:gap-4 min-w-0 lg:min-h-0">
           {/* Customer and discount share one card: both are optional details
               about the bill, and one card saves height for the item list. */}
-          <section className="shrink-0 rounded-2xl bg-card border border-border p-4 space-y-3" aria-label="Customer and discount">
+          <section className="shrink-0 rounded-2xl bg-card border border-border p-3.5 sm:p-4 space-y-2.5" aria-label="Customer and discount">
             <button
               type="button"
               onClick={() => setCustomerOpen((open) => !open)}
               aria-expanded={customerOpen}
-              className="-m-2 p-2 mb-0.5 rounded-xl flex items-center gap-2 w-[calc(100%+1rem)] text-left hover:bg-muted/40 transition-colors"
+              className="-m-1.5 p-1.5 rounded-xl flex items-center gap-2 w-[calc(100%+0.75rem)] text-left hover:bg-muted/40 transition-colors"
             >
               <User className="w-4 h-4 text-primary shrink-0" />
               <span className="text-sm font-bold">Customer &amp; Phone</span>
@@ -97,7 +97,7 @@ const PaymentWorkspace = ({
             </button>
 
             {customerOpen && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <div>
                   <Label htmlFor="customerName" className="text-xs flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-primary" />Customer name <span className="text-muted-foreground font-normal">optional</span></Label>
                   <Input
@@ -105,7 +105,7 @@ const PaymentWorkspace = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Walk-in customer"
-                    className="mt-1.5 h-11 rounded-xl"
+                    className="mt-1 h-10 rounded-xl"
                   />
                 </div>
                 <div>
@@ -116,52 +116,54 @@ const PaymentWorkspace = ({
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="Optional"
                     inputMode="tel"
-                    className="mt-1.5 h-11 rounded-xl"
+                    className="mt-1 h-10 rounded-xl"
                   />
                 </div>
               </div>
             )}
 
-            <div className="pt-2 border-t border-border">
-            <Label className="text-xs flex items-center gap-1.5"><Percent className="w-3.5 h-3.5 text-primary" />Discount</Label>
-            <div className="flex items-center gap-2 mt-1.5">
-              {/* Two pills rather than a select: faster to hit on a touch screen
-                  and it shows both options without opening anything. */}
-              <div className="flex rounded-xl border border-border overflow-hidden shrink-0">
-                {[{ value: 'flat', label: symbol }, { value: 'percent', label: '%' }].map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setDiscountType(option.value)}
-                    aria-pressed={discountType === option.value}
-                    className={`relative isolate w-11 h-11 text-sm font-bold transition-colors bg-card ${
-                      discountType === option.value ? 'text-primary-foreground' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {discountType === option.value && (
-                      <TabHighlight layoutId={discountTabId} className="bg-primary" />
-                    )}
-                    {option.label}
-                  </button>
-                ))}
+            <div className="pt-2 border-t border-border flex items-center justify-between gap-3">
+              <Label className="text-xs font-medium flex items-center gap-1.5 shrink-0">
+                <Percent className="w-3.5 h-3.5 text-primary" />Discount
+              </Label>
+              <div className="flex items-center gap-2 flex-1 max-w-[14rem]">
+                {/* Two pills rather than a select: faster to hit on a touch screen
+                    and it shows both options without opening anything. */}
+                <div className="flex rounded-xl border border-border overflow-hidden shrink-0">
+                  {[{ value: 'flat', label: symbol }, { value: 'percent', label: '%' }].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setDiscountType(option.value)}
+                      aria-pressed={discountType === option.value}
+                      className={`relative isolate w-10 h-10 text-xs font-bold transition-colors bg-card ${
+                        discountType === option.value ? 'text-primary-foreground' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {discountType === option.value && (
+                        <TabHighlight layoutId={discountTabId} className="bg-primary" />
+                      )}
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  placeholder="0"
+                  className="h-10 rounded-xl flex-1 tabular-nums"
+                  aria-label="Discount amount"
+                />
               </div>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
-                placeholder="0"
-                className="h-11 rounded-xl flex-1 tabular-nums"
-                aria-label="Discount amount"
-              />
-            </div>
             </div>
           </section>
 
           <section
-            className={`${billOpen ? 'lg:flex-1' : ''} lg:min-h-0 flex flex-col rounded-2xl bg-card border border-border p-4`}
+            className={`${billOpen ? 'lg:flex-1' : ''} lg:min-h-0 flex flex-col rounded-2xl bg-card border border-border p-3.5 sm:p-4`}
             aria-label="Bill"
           >
             {/* The whole header row is the toggle: a big target, and the
@@ -171,7 +173,7 @@ const PaymentWorkspace = ({
               onClick={() => setBillOpen((open) => !open)}
               aria-expanded={billOpen}
               aria-controls="bill-lines"
-              className="-m-2 p-2 mb-1 rounded-xl flex items-center gap-2 text-left hover:bg-muted/40 transition-colors"
+              className="-m-1.5 p-1.5 mb-0.5 rounded-xl flex items-center gap-2 text-left hover:bg-muted/40 transition-colors"
             >
               <ReceiptText className="w-4 h-4 text-primary" />
               <h2 className="text-sm font-bold">Bill</h2>
@@ -187,9 +189,9 @@ const PaymentWorkspace = ({
             {/* What's being charged for. Scrolls inside the card on a long
                 order, so the totals and the payment column stay level. */}
             {billOpen && (
-            <ul id="bill-lines" className="mt-2 bill-scroll flex-1 min-h-0 max-h-56 lg:max-h-none overflow-y-auto overscroll-contain custom-scrollbar -mx-1 px-1 divide-y divide-border/60">
+            <ul id="bill-lines" className="mt-1.5 bill-scroll flex-1 min-h-0 max-h-28 lg:max-h-none overflow-y-auto overscroll-contain custom-scrollbar -mx-1 px-1 divide-y divide-border/60">
               {items.map((line) => (
-                <li key={line.id} className="flex items-baseline gap-3 py-2 text-sm">
+                <li key={line.id} className="flex items-baseline gap-3 py-1.5 text-sm">
                   <span className="w-8 shrink-0 text-muted-foreground tabular-nums">{line.quantity}×</span>
                   <span className="min-w-0 flex-1 truncate">
                     {line.item_name}
@@ -201,22 +203,22 @@ const PaymentWorkspace = ({
             </ul>
             )}
 
-            <div className={`space-y-2 pt-3 border-t border-border ${billOpen ? 'mt-1' : 'mt-2'}`}>
-            <div className="flex justify-between text-sm">
+            <div className={`space-y-1.5 pt-2 border-t border-border ${billOpen ? 'mt-1' : 'mt-1.5'}`}>
+            <div className="flex justify-between text-xs sm:text-sm">
               <span className="text-muted-foreground">Subtotal</span>
               <span className="tabular-nums">{money(subtotal)}</span>
             </div>
             {discountAmount > 0 && (
-              <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
+              <div className="flex justify-between text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
                 <span>Discount</span>
                 <span className="tabular-nums">-{money(discountAmount)}</span>
               </div>
             )}
-            <div className="flex justify-between text-sm">
+            <div className="flex justify-between text-xs sm:text-sm">
               <span className="text-muted-foreground">Tax ({(taxRate * 100).toFixed(0)}%)</span>
               <span className="tabular-nums">{money(taxAmount)}</span>
             </div>
-            <div className="flex justify-between items-baseline pt-2 border-t border-border">
+            <div className="flex justify-between items-baseline pt-1.5 border-t border-border">
               <span className="font-bold">Total</span>
               <span className="text-lg font-bold tabular-nums">{money(total)}</span>
             </div>
@@ -227,7 +229,7 @@ const PaymentWorkspace = ({
         {/* Payment: pinned beside the bill on a tablet. */}
         <aside className="min-w-0 flex flex-col lg:min-h-0">
           {onConfirmPayment ? (
-            <section className="flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar flex flex-col gap-3 rounded-2xl bg-card border border-border p-4 sm:p-5 shadow-sm">
+            <section className="flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar flex flex-col gap-2.5 rounded-2xl bg-card border border-border p-3.5 sm:p-5 shadow-sm">
               <div className="flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-primary" />
                 <h2 className="text-sm font-bold">Payment</h2>
@@ -236,6 +238,7 @@ const PaymentWorkspace = ({
                 total={total}
                 onConfirm={onConfirmPayment}
                 busy={busy}
+                showAmount={false}
                 footer={sendToKitchen}
                 className="flex-1"
               />

@@ -27,6 +27,7 @@ const PaymentPanel = ({
   busy = false,
   autoFocusCash = false,
   confirmLabel = 'Confirm payment',
+  showAmount = true,
   footer = null,
   className = '',
 }) => {
@@ -86,19 +87,21 @@ const PaymentPanel = ({
   };
 
   return (
-    <form onSubmit={confirm} className={`flex flex-col gap-4 ${className}`}>
-      <div className="text-center py-1">
-        <p className="text-xs font-medium text-muted-foreground">Amount payable</p>
-        <p className="text-4xl font-bold tracking-tight mt-1">
-          <CountUp
-            value={total}
-            duration={0.45}
-            fromZero={false}
-            format={(n) => `${symbol}${n.toFixed(2)}`}
-            className="tabular-nums"
-          />
-        </p>
-      </div>
+    <form onSubmit={confirm} className={`flex flex-col gap-3 ${className}`}>
+      {showAmount && (
+        <div className="text-center py-1">
+          <p className="text-xs font-medium text-muted-foreground">Amount payable</p>
+          <p className="text-4xl font-bold tracking-tight mt-1">
+            <CountUp
+              value={total}
+              duration={0.45}
+              fromZero={false}
+              format={(n) => `${symbol}${n.toFixed(2)}`}
+              className="tabular-nums"
+            />
+          </p>
+        </div>
+      )}
 
       <div role="radiogroup" aria-label="Payment method" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${enabledMethods.length}, minmax(0, 1fr))` }}>
         {enabledMethods.map((option) => {
@@ -111,7 +114,7 @@ const PaymentPanel = ({
               role="radio"
               aria-checked={active}
               onClick={() => setMethod(option.value)}
-              className={`relative isolate flex flex-col items-center justify-center gap-1 min-h-[56px] rounded-xl border transition-colors ${
+              className={`relative isolate flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl border transition-colors ${
                 active ? 'border-transparent text-primary' : 'border-border text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -131,12 +134,10 @@ const PaymentPanel = ({
       {!isCash && !isSplit && (() => {
         const current = enabledMethods.find((m) => m.value === method);
         const MethodIcon = current?.icon;
-        // Fills the space the cash fields leave, so the actions stay put and
-        // the card doesn't show an empty gap.
         return (
-          <div className="flex-1 min-h-[96px] flex flex-col items-center justify-center gap-2 rounded-xl bg-muted/40 border border-dashed border-border px-4 py-4 text-center">
-            {MethodIcon && <MethodIcon className="w-6 h-6 text-primary" />}
-            <p className="text-sm text-muted-foreground">
+          <div className="flex items-center justify-center gap-2 rounded-xl bg-muted/40 border border-dashed border-border px-3 py-2.5 text-center">
+            {MethodIcon && <MethodIcon className="w-4 h-4 text-primary shrink-0" />}
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Collect <span className="font-semibold text-foreground tabular-nums">{symbol}{total.toFixed(2)}</span> by {current?.label || method}, then confirm.
             </p>
           </div>
@@ -288,9 +289,9 @@ const PaymentPanel = ({
       </AnimatePresence>
 
       {/* mt-auto: when the panel is stretched, the actions sit on its bottom edge. */}
-      <div className={footer ? 'grid grid-cols-2 gap-2.5 pt-1 mt-auto' : 'space-y-2 pt-1 mt-auto'}>
+      <div className={footer ? 'grid grid-cols-2 gap-2.5 pt-0.5 mt-auto' : 'space-y-2 pt-0.5 mt-auto'}>
         {footer}
-        <Button type="submit" className="w-full h-12 rounded-xl text-base" disabled={!canConfirm}>
+        <Button type="submit" className="w-full h-11 rounded-xl text-sm sm:text-base font-semibold" disabled={!canConfirm}>
           {busy ? 'Processing…' : confirmLabel}
         </Button>
       </div>
