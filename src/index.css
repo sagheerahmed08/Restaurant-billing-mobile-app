@@ -53,6 +53,7 @@
  
   .dark {
     color-scheme: dark;
+    --boot-bg: #0C1019;
     /* Obsidian / midnight slate canvas with clear elevation steps */
     --background: 222 30% 7%;
     --foreground: 213 32% 96%;
@@ -112,6 +113,10 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
+  html {
+    min-height: 100%;
+    background-color: hsl(var(--background));
+  }
   @supports (-webkit-touch-callout: none) {
     input:not([type='checkbox']):not([type='radio']),
     select,
@@ -120,23 +125,16 @@
     }
   }
   body {
-    @apply bg-background text-foreground;
+    min-height: 100%;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    position: relative;
-  }
-  /* Fixed ambient tints in a dedicated GPU layer instead of background-attachment: fixed,
-     which causes scroll jitter and paint stalls in iOS WKWebView. */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
     background-image:
       radial-gradient(60rem 40rem at 12% -8%, hsl(221 83% 53% / 0.07), transparent 60%),
       radial-gradient(50rem 36rem at 108% 8%, hsl(268 70% 58% / 0.06), transparent 60%);
+    background-repeat: no-repeat;
   }
-  .dark body::before {
+  .dark body {
     background-image:
       radial-gradient(56rem 36rem at 12% -10%, hsl(var(--primary) / 0.12), transparent 62%),
       radial-gradient(48rem 34rem at 106% 8%, hsl(265 75% 58% / 0.08), transparent 60%);
@@ -157,12 +155,15 @@
      would lose to the generated utility anyway. .bg-card.bg-card outranks it
      without depending on stylesheet order. */
   /* Keep scrolling list cards lightweight on mobile WebViews (no per-card
-     backdrop-filter blur pass); reserve heavy blur for floating chrome below. */
+     backdrop-filter blur pass); reserve heavy blur for floating chrome below.
+     Promote each card to its own compositor layer so Android WebView HWUI
+     doesn't drop or alias tiles across dense card grids on the root layer. */
   .bg-card.bg-card {
     background-color: hsl(var(--card) / 0.88);
     box-shadow:
       0 1px 2px hsl(220 40% 20% / 0.04),
       0 8px 24px -12px hsl(220 40% 20% / 0.12);
+    transform: translateZ(0);
   }
   .dark .bg-card.bg-card {
     background-color: hsl(var(--card) / 0.9);

@@ -2,8 +2,10 @@ package com.digibill.app;
 
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 
 import androidx.core.view.WindowCompat;
@@ -31,7 +33,15 @@ public class MainActivity extends BridgeActivity {
 
     private void applySystemBarTheme(final boolean isDark) {
         runOnUiThread(() -> {
-            getWindow().getDecorView().setBackgroundColor(isDark ? DARK_BG_COLOR : LIGHT_BG_COLOR);
+            int bg = isDark ? DARK_BG_COLOR : LIGHT_BG_COLOR;
+            getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+            getWindow().getDecorView().setBackgroundColor(bg);
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().setBackgroundColor(bg);
+                if (getBridge().getWebView().getParent() instanceof View) {
+                    ((View) getBridge().getWebView().getParent()).setBackgroundColor(bg);
+                }
+            }
             WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
             if (controller != null) {

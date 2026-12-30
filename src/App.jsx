@@ -237,16 +237,7 @@ const RequireStaff = ({ children }) => {
     return <PinLockScreen />;
   }
 
-  return (
-    <motion.div
-      key="auth-app"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-    >
-      {children}
-    </motion.div>
-  );
+  return <>{children}</>;
 };
 
 const RequireCapability = ({ children }) => {

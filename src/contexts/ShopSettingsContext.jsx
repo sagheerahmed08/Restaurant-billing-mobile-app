@@ -50,7 +50,11 @@ const readLocalDarkMode = (userId = null) => {
 
 const writeLocalDarkMode = (value, userId = null) => {
   try {
-    localStorage.setItem(scopedKey(LOCAL_DARK_KEY, userId), String(Boolean(value)));
+    const val = String(Boolean(value));
+    if (userId) {
+      localStorage.setItem(scopedKey(LOCAL_DARK_KEY, userId), val);
+    }
+    localStorage.setItem(LOCAL_DARK_KEY, val);
   } catch {
     // Ignore storage errors.
   }
@@ -303,6 +307,11 @@ export const ShopSettingsProvider = ({ children }) => {
     const themeMeta = window.document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       themeMeta.setAttribute('content', settings.darkMode ? '#0C1019' : '#EAF0FD');
+    }
+    try {
+      localStorage.setItem(LOCAL_DARK_KEY, String(Boolean(settings.darkMode)));
+    } catch {
+      // Ignore storage access errors.
     }
     window.AndroidThemeBridge?.setDarkMode?.(Boolean(settings.darkMode));
   }, [settings.darkMode, settings.theme]);
