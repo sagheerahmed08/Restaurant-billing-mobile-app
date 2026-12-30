@@ -136,13 +136,13 @@ class AppErrorBoundary extends React.Component {
 }
 
 const FullscreenNotice = ({ title, description, actions }) => (
-  <div className="min-h-[100dvh] flex items-center justify-center px-5 bg-[#0C101B] text-[#F8F5F0]">
-    <div className="w-full max-w-sm rounded-3xl p-6 border border-[#FFF4E5]/20 bg-[#141A29] text-center space-y-4 shadow-2xl">
+  <div className="fixed inset-0 z-50 flex items-center justify-center px-5 bg-black/45 backdrop-blur-md text-foreground">
+    <div className="w-full max-w-sm rounded-3xl p-6 border border-border/80 bg-popover/85 backdrop-blur-2xl glass-sheen text-center space-y-4 shadow-2xl">
       <div className="w-12 h-12 rounded-2xl bg-[#F5A65B]/15 text-[#F5A65B] flex items-center justify-center mx-auto">
         <AlertTriangle className="w-6 h-6" />
       </div>
       <h1 className="text-lg font-semibold">{title}</h1>
-      <p className="text-sm text-[#F8F5F0]/80">{description}</p>
+      <p className="text-sm text-muted-foreground">{description}</p>
       <div className="flex flex-col gap-2 pt-1">{actions}</div>
     </div>
   </div>
@@ -214,7 +214,7 @@ const RequireStaff = ({ children }) => {
               <RefreshCw className="w-4 h-4 mr-2" />
               Retry
             </Button>
-            <Button variant="outline" onClick={signOut} className="w-full h-11 rounded-xl border-white/20 text-[#F8F5F0]">
+            <Button variant="outline" onClick={signOut} className="w-full h-11 rounded-xl">
               <LogOut className="w-4 h-4 mr-2" />
               Sign out
             </Button>
@@ -230,7 +230,7 @@ const RequireStaff = ({ children }) => {
         title="Your account isn't active"
         description="Your account isn't active — contact the owner to activate your staff access."
         actions={(
-          <Button onClick={signOut} className="w-full h-11 rounded-xl bg-[#F5A65B] text-[#0C101B] font-semibold">
+          <Button onClick={signOut} variant="outline" className="w-full h-11 rounded-xl">
             <LogOut className="w-4 h-4 mr-2" />
             Sign out
           </Button>

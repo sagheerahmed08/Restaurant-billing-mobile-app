@@ -104,39 +104,64 @@ export const AuthProvider = ({ children }) => {
 
   const intentionalSignOutRef = useRef(false);
 
-  const loadStaff = useCallback(async (userId) => {
+  const loadStaff = useCallback(async (userId, { background = false } = {}) => {
     if (!userId) {
       setStaff(null);
       setStaffError('');
       return null;
     }
-    setStaffError('');
-    try {
-      let { data, error } = await withTimeout(
+    if (!background) {
+      setStaffError('');
+    }
+
+    const fetchOnce = async () => {
+      let res = await withTimeout(
         supabase.from('staff').select(SAFE_STAFF_COLUMNS).eq('id', userId).maybeSingle(),
-        5000,
+        10000,
         'Can’t reach the server — retry.',
       );
-      if (error && (error.code === '42703' || error.code === 'PGRST204' || /has_pin/i.test(error.message || ''))) {
-        ({ data, error } = await withTimeout(
+      if (
+        res.error
+        && (res.error.code === '42703' || res.error.code === 'PGRST204' || /has_pin/i.test(res.error.message || ''))
+      ) {
+        res = await withTimeout(
           supabase.from('staff').select(SAFE_LEGACY_STAFF_COLUMNS).eq('id', userId).maybeSingle(),
-          5000,
+          10000,
           'Can’t reach the server — retry.',
-        ));
+        );
+      }
+      return res;
+    };
+
+    const resolveCachedOrError = (message) => {
+      const cached = readCachedStaff(userId);
+      if (cached) {
+        setStaff((prev) => (prev?.id === userId ? prev : cached));
+        setStaffError('');
+        return cached;
+      }
+      setStaff(null);
+      setStaffError(message || 'Can’t reach the server — retry.');
+      return null;
+    };
+
+    try {
+      let { data, error } = await fetchOnce();
+      if (error && !background) {
+        await new Promise((r) => setTimeout(r, 600));
+        ({ data, error } = await fetchOnce());
       }
 
       if (error) {
-        setStaff(null);
-        setStaffError(error.message || 'Can’t reach the server — retry.');
-        return null;
+        return resolveCachedOrError(error.message);
       }
+
       writeCachedStaff(data);
       setStaff(data);
+      setStaffError('');
       return data;
     } catch (err) {
-      setStaff(null);
-      setStaffError(err?.message || 'Can’t reach the server — retry.');
-      return null;
+      return resolveCachedOrError(err?.message);
     }
   }, []);
 
@@ -200,7 +225,7 @@ export const AuthProvider = ({ children }) => {
             setStaff(cachedStaff);
             setAuthProgress(100);
             if (active) setLoading(false);
-            loadStaff(current.user.id).then((fresh) => {
+            loadStaff(current.user.id, { background: true }).then((fresh) => {
               if (active && fresh && !fresh.is_active) {
                 performSignOut('Your account was deactivated — contact the owner.');
               }
@@ -262,7 +287,7 @@ export const AuthProvider = ({ children }) => {
         if (event === 'SIGNED_IN') {
           setSessionNotice('');
         }
-        const loaded = await loadStaff(next.user.id);
+        const loaded = await loadStaff(next.user.id, { background: Boolean(readCachedStaff(next.user.id)) });
         if (event === 'TOKEN_REFRESHED' && loaded && !loaded.is_active) {
           await performSignOut('Your account was deactivated — contact the owner.');
         }
