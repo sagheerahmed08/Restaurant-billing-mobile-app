@@ -101,22 +101,22 @@ struct RestaurantSettingsView: View {
                 .tracking(0.8)
                 .foregroundStyle(.secondary)
 
-            labeledField("Restaurant Name") {
-                TextField("Restaurant Name", text: $shopName)
+            labeledField("Restaurant Name *") {
+                TextField("Restaurant Name (Required)", text: $shopName)
             }
             labeledField("GST / Tax Number") {
                 TextField("Optional GST / Tax ID", text: $gstNo)
             }
             labeledField("Address") {
-                TextField("Address", text: $address, axis: .vertical)
+                TextField("Optional Address", text: $address, axis: .vertical)
                     .lineLimit(2...4)
             }
             labeledField("Phone") {
-                TextField("Phone", text: $phone)
+                TextField("Optional Phone", text: $phone)
                     .keyboardType(.phonePad)
             }
             labeledField("Email") {
-                TextField("Email", text: $email)
+                TextField("Optional Email", text: $email)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
             }
@@ -283,11 +283,16 @@ struct RestaurantSettingsView: View {
             errorMessage = "Restaurant name is required."
             return
         }
+        let cleanAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanGstNo = gstNo.trimmingCharacters(in: .whitespacesAndNewlines)
         let taxPct = max(0, Double(taxPercentText) ?? 0)
         let customDict = Dictionary(uniqueKeysWithValues: customFields.compactMap { pair -> (String, String)? in
             let k = pair.key.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !k.isEmpty else { return nil }
-            return (k, pair.value.trimmingCharacters(in: .whitespacesAndNewlines))
+            let v = pair.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !k.isEmpty, !v.isEmpty else { return nil }
+            return (k, v)
         })
 
         isSaving = true
@@ -298,10 +303,10 @@ struct RestaurantSettingsView: View {
         do {
             try await settingsStore.updateShopProfile(
                 shopName: cleanName,
-                address: address,
-                phone: phone,
-                email: email,
-                gstNo: gstNo,
+                address: cleanAddress,
+                phone: cleanPhone,
+                email: cleanEmail,
+                gstNo: cleanGstNo,
                 currency: selectedCurrency,
                 taxRateDecimal: taxPct / 100.0,
                 whatsappPhoneNumberId: whatsappPhoneId.filter(\.isNumber),

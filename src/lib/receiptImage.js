@@ -76,17 +76,22 @@ export const renderInvoiceCanvas = ({ order = {}, items = [], settings = {} }) =
   const symbol = settings.currency?.symbol || '₹';
   const money = (n) => `${symbol}${Number(n || 0).toFixed(2)}`;
 
-  const shopName = String(settings.shopName || 'digidine').toUpperCase();
-  const addressLines = (settings.address || '')
+  const shopName = (String(settings.shopName || '').trim() || 'digidine').toUpperCase();
+  const addressLines = String(settings.address || '')
     .split(',')
     .map((line) => line.trim())
     .filter(Boolean);
-  const customEntries = Object.entries(settings.customFields || {});
+  const shopPhone = String(settings.phone || '').trim();
+  const shopEmail = String(settings.email || '').trim();
+  const shopGstNo = String(settings.gstNo || '').trim();
+  const customEntries = Object.entries(settings.customFields || {})
+    .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
+    .filter(([k, v]) => Boolean(k && v));
   const shopLines = [
     ...addressLines,
-    ...(settings.phone ? [`Ph: ${settings.phone}`] : []),
-    ...(settings.email ? [settings.email] : []),
-    ...(settings.gstNo ? [`GSTIN: ${settings.gstNo}`] : []),
+    ...(shopPhone ? [`Ph: ${shopPhone}`] : []),
+    ...(shopEmail ? [shopEmail] : []),
+    ...(shopGstNo ? [`GSTIN: ${shopGstNo}`] : []),
     ...customEntries.map(([k, v]) => `${k}: ${v}`),
   ];
 

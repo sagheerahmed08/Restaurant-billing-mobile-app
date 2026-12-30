@@ -42,10 +42,14 @@ const Invoice = React.forwardRef(({
   const narrow = paperSize === '58mm';
   const symbol = settings.currency?.symbol || '₹';
 
-  const shopAddressLines = (settings.address || '')
+  const shopName = String(settings.shopName || '').trim() || 'DigiDine';
+  const shopAddressLines = String(settings.address || '')
     .split(',')
     .map((line) => line.trim())
     .filter(Boolean);
+  const shopPhone = String(settings.phone || '').trim();
+  const shopEmail = String(settings.email || '').trim();
+  const shopGstNo = String(settings.gstNo || '').trim();
 
   const resolvedOrderType = (orderType || (tableName ? 'dine_in' : 'takeaway')) === 'takeaway'
     ? 'Take Away'
@@ -53,7 +57,9 @@ const Invoice = React.forwardRef(({
 
   const formattedDate = formatReceiptDateTime(date);
   const taxPct = (Number(settings.taxRate || 0) * 100).toFixed(0);
-  const customEntries = Object.entries(settings.customFields || {});
+  const customEntries = Object.entries(settings.customFields || {})
+    .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
+    .filter(([k, v]) => Boolean(k && v));
 
   const containerClass = [
     'pos-receipt',
@@ -69,13 +75,13 @@ const Invoice = React.forwardRef(({
       {full && (
         <>
           <div className="pos-header">
-            <h1 className="pos-shop-name">{settings.shopName || 'DigiDine'}</h1>
+            <h1 className="pos-shop-name">{shopName}</h1>
             {shopAddressLines.map((line, index) => (
               <p className="pos-shop-line" key={index}>{line}</p>
             ))}
-            {settings.phone && <p className="pos-shop-line">Ph: {settings.phone}</p>}
-            {settings.email && <p className="pos-shop-line">{settings.email}</p>}
-            {settings.gstNo && <p className="pos-shop-line">GSTIN: {settings.gstNo}</p>}
+            {shopPhone && <p className="pos-shop-line">Ph: {shopPhone}</p>}
+            {shopEmail && <p className="pos-shop-line">{shopEmail}</p>}
+            {shopGstNo && <p className="pos-shop-line">GSTIN: {shopGstNo}</p>}
             {customEntries.map(([key, value]) => (
               <p className="pos-shop-line" key={key}>{key}: {value}</p>
             ))}

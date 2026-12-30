@@ -103,21 +103,28 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
   const divider = '-'.repeat(cols);
   const lines = [];
 
-  const shopName = sanitizeThermalText(settings.shopName || 'DigiDine');
+  const shopName = sanitizeThermalText(String(settings.shopName || '').trim() || 'DigiDine');
   if (shopName) lines.push({ text: shopName.toUpperCase(), align: 'center', bold: true, large: true });
 
-  const addressLines = (settings.address || '').split(', ').map(sanitizeThermalText).filter(Boolean);
+  const addressLines = String(settings.address || '').split(',').map(sanitizeThermalText).filter(Boolean);
   for (const addr of addressLines) {
     for (const wrapped of wrapText(addr, cols)) {
       lines.push({ text: wrapped, align: 'center' });
     }
   }
-  if (settings.phone) lines.push({ text: `Phone: ${sanitizeThermalText(settings.phone)}`, align: 'center' });
-  if (settings.email) lines.push({ text: `Email: ${sanitizeThermalText(settings.email)}`, align: 'center' });
-  if (settings.gstNo) lines.push({ text: `GSTIN: ${sanitizeThermalText(settings.gstNo)}`, align: 'center' });
+  const shopPhone = sanitizeThermalText(settings.phone);
+  const shopEmail = sanitizeThermalText(settings.email);
+  const shopGstNo = sanitizeThermalText(settings.gstNo);
+  if (shopPhone) lines.push({ text: `Phone: ${shopPhone}`, align: 'center' });
+  if (shopEmail) lines.push({ text: `Email: ${shopEmail}`, align: 'center' });
+  if (shopGstNo) lines.push({ text: `GSTIN: ${shopGstNo}`, align: 'center' });
 
   for (const [k, v] of Object.entries(settings.customFields || {})) {
-    lines.push({ text: `${sanitizeThermalText(k)}: ${sanitizeThermalText(v)}`, align: 'center' });
+    const cleanKey = sanitizeThermalText(k);
+    const cleanVal = sanitizeThermalText(v);
+    if (cleanKey && cleanVal) {
+      lines.push({ text: `${cleanKey}: ${cleanVal}`, align: 'center' });
+    }
   }
 
   lines.push({ text: divider });

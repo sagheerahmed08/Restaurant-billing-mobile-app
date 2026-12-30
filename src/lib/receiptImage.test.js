@@ -53,7 +53,11 @@ describe('receiptImage', () => {
       items: [{ item_name: 'Chicken noodles', variant_name: 'half', quantity: 1, unit_price: 100, total_price: 100 }],
       settings: {
         shopName: 'Shawarma Spot',
+        address: '  ',
+        phone: '',
+        email: '',
         gstNo: 'GST123',
+        customFields: { Ignored: '   ', Tag: 'Fresh' },
         currency: { symbol: '₹' },
       },
     });
@@ -62,6 +66,10 @@ describe('receiptImage', () => {
     expect(fakeCanvas.width).toBe(680);
     expect(fakeCanvas.height).toBeGreaterThan(300);
     expect(texts).toContain('SHAWARMA SPOT');
+    expect(texts).toContain('GSTIN: GST123');
+    expect(texts).toContain('Tag: Fresh');
+    expect(texts.some((t) => t.startsWith('Ph:'))).toBe(false);
+    expect(texts.some((t) => t.startsWith('Ignored:'))).toBe(false);
     expect(texts).toContain('INV-1172');
     expect(texts).toContain('Tax (18%)');
     expect(texts).toContain('GRAND TOTAL');

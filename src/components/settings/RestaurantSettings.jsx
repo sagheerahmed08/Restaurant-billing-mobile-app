@@ -74,11 +74,12 @@ const RestaurantSettings = () => {
 
   const [saving, setSaving] = useState(false);
 
-  // These values are printed on every invoice, so don't let them go blank.
+  // Restaurant name is mandatory on every invoice; contact/tax fields are optional.
   const validate = () => {
     const next = {};
     if (!formData.shopName?.trim()) next.shopName = 'Restaurant name is required.';
-    if (formData.email && !/^\S+@\S+\.\S+$/.test(formData.email)) next.email = 'Enter a valid email address.';
+    const trimmedEmail = String(formData.email || '').trim();
+    if (trimmedEmail && !/^\S+@\S+\.\S+$/.test(trimmedEmail)) next.email = 'Enter a valid email address.';
     const waId = String(formData.whatsappPhoneNumberId || '').trim();
     if (waId && !/^\d+$/.test(waId)) next.whatsappPhoneNumberId = 'Phone Number ID must contain digits only.';
     setErrors(next);
@@ -92,12 +93,21 @@ const RestaurantSettings = () => {
       toast({ title: 'Check the form', description: 'Some fields need attention.', variant: 'destructive' });
       return;
     }
+    const cleanCustomFields = Object.fromEntries(
+      Object.entries(formData.customFields && typeof formData.customFields === 'object' ? formData.customFields : {})
+        .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
+        .filter(([k, v]) => Boolean(k && v)),
+    );
     const dataToSave = {
       ...formData,
       shopName: formData.shopName.trim(),
+      gstNo: String(formData.gstNo || '').trim(),
+      address: String(formData.address || '').trim(),
+      phone: String(formData.phone || '').trim(),
+      email: String(formData.email || '').trim(),
       whatsappPhoneNumberId: String(formData.whatsappPhoneNumberId || '').trim(),
       whatsappTemplateName: String(formData.whatsappTemplateName || '').trim(),
-      customFields: formData.customFields && typeof formData.customFields === 'object' ? formData.customFields : {},
+      customFields: cleanCustomFields,
     };
 
     const changedKeys = Object.keys(dataToSave).filter(
@@ -141,26 +151,28 @@ const RestaurantSettings = () => {
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="rounded-2xl bg-card border border-border p-4 space-y-4">
           <div>
-            <Label htmlFor="shopName">Restaurant Name</Label>
-            <Input id="shopName" name="shopName" value={formData.shopName || ''} onChange={handleChange} className="mt-1" />
+            <Label htmlFor="shopName">
+              Restaurant Name <span className="text-destructive">*</span>
+            </Label>
+            <Input id="shopName" name="shopName" required value={formData.shopName || ''} onChange={handleChange} placeholder="Required on every bill" className="mt-1" />
             {errors.shopName && <p className="text-xs text-destructive mt-1">{errors.shopName}</p>}
           </div>
           <div>
             <Label htmlFor="gstNo">GST / Tax Number</Label>
-            <Input id="gstNo" name="gstNo" value={formData.gstNo || ''} onChange={handleChange} className="mt-1" />
+            <Input id="gstNo" name="gstNo" value={formData.gstNo || ''} onChange={handleChange} placeholder="Optional (hidden on bill if blank)" className="mt-1" />
           </div>
           <div>
             <Label htmlFor="address">Address</Label>
-            <Input id="address" name="address" value={formData.address || ''} onChange={handleChange} className="mt-1" />
+            <Input id="address" name="address" value={formData.address || ''} onChange={handleChange} placeholder="Optional (hidden on bill if blank)" className="mt-1" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="phone">Phone Number</Label>
-              <Input id="phone" name="phone" value={formData.phone || ''} onChange={handleChange} className="mt-1" inputMode="tel" />
+              <Input id="phone" name="phone" value={formData.phone || ''} onChange={handleChange} placeholder="Optional" className="mt-1" inputMode="tel" />
             </div>
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" name="email" value={formData.email || ''} onChange={handleChange} className="mt-1" />
+              <Input id="email" type="email" name="email" value={formData.email || ''} onChange={handleChange} placeholder="Optional" className="mt-1" />
               {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
             </div>
           </div>

@@ -85,11 +85,11 @@ const writeLocalTheme = (value, userId = null) => {
 
 const defaultSettings = {
   shopName: 'My Restaurant',
-  address: '123 Main Street, City',
-  phone: '123-456-7890',
-  email: 'info@myrestaurant.com',
+  address: '',
+  phone: '',
+  email: '',
   ownerEmail: '',
-  gstNo: 'GST123456789',
+  gstNo: '',
   currency: { name: 'INR', symbol: '₹' },
   taxRate: 0.05,
   darkMode: false,
@@ -99,6 +99,17 @@ const defaultSettings = {
   whatsappPhoneNumberId: '',
   whatsappTemplateName: 'bill_notification',
   paymentMethods: { cash: true, upi: true, card: true },
+};
+
+const cleanOptionalText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const cleanCustomFields = (raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw)
+      .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
+      .filter(([k, v]) => Boolean(k && v)),
+  );
 };
 
 export const ShopSettingsProvider = ({ children }) => {
@@ -153,20 +164,20 @@ export const ShopSettingsProvider = ({ children }) => {
         setSettings(fallbackWithCache());
       } else if (data) {
         const next = {
-          shopName: data.shopname || defaultSettings.shopName,
-          address: data.address || defaultSettings.address,
-          phone: data.phone || defaultSettings.phone,
-          email: data.email || defaultSettings.email,
-          ownerEmail: data.owner_email || '',
-          gstNo: data.gstno || defaultSettings.gstNo,
+          shopName: cleanOptionalText(data.shopname) || defaultSettings.shopName,
+          address: cleanOptionalText(data.address),
+          phone: cleanOptionalText(data.phone),
+          email: cleanOptionalText(data.email),
+          ownerEmail: cleanOptionalText(data.owner_email),
+          gstNo: cleanOptionalText(data.gstno),
           currency: data.currency ? (typeof data.currency === 'string' ? JSON.parse(data.currency) : data.currency) : defaultSettings.currency,
           taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
           darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
-          customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
+          customFields: cleanCustomFields(data.custom_fields),
           theme: localTheme || data.theme || defaultSettings.theme,
           defaultPage: localDefaultPage,
-          whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
-          whatsappTemplateName: data.whatsapp_template_name || defaultSettings.whatsappTemplateName,
+          whatsappPhoneNumberId: cleanOptionalText(data.whatsapp_phone_number_id),
+          whatsappTemplateName: cleanOptionalText(data.whatsapp_template_name) || defaultSettings.whatsappTemplateName,
           // Column arrives only after supabase_pos_migration.sql; fall back so
           // every method stays available on an un-migrated database.
           paymentMethods: data.payment_methods && typeof data.payment_methods === 'object'

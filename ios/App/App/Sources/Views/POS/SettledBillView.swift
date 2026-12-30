@@ -346,15 +346,34 @@ struct ReceiptPreviewCard: View {
     private var receiptPaperContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(spacing: 2) {
-                Text(shop.shopName)
+                Text(shop.shopName.nilIfEmpty ?? "My Restaurant")
                     .font(.headline.bold())
-                Text(shop.address)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let addr = shop.address.nilIfEmpty {
+                    Text(addr)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let ph = shop.phone.nilIfEmpty {
+                    Text("Tel: \(ph)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                if let em = shop.email.nilIfEmpty {
+                    Text(em)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 if let gst = shop.gstNo.nilIfEmpty {
                     Text("GST: \(gst)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                }
+                ForEach(shop.customFields.keys.sorted(), id: \.self) { key in
+                    if let k = key.nilIfEmpty, let val = shop.customFields[key]?.nilIfEmpty {
+                        Text("\(k): \(val)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .multilineTextAlignment(.center)

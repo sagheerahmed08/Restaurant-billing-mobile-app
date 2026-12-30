@@ -23,7 +23,7 @@ enum ESCPOSBuilder {
         } else {
             single.append(contentsOf: [0x1D, 0x21, 0x01]) // Double H
         }
-        appendLine(&single, Formatters.sanitizeAscii(shop.shopName))
+        appendLine(&single, Formatters.sanitizeAscii(shop.shopName.nilIfEmpty ?? "My Restaurant"))
 
         single.append(contentsOf: [0x1D, 0x21, 0x00]) // Normal size
         single.append(contentsOf: [0x1B, 0x45, 0x00]) // Bold off
@@ -34,12 +34,15 @@ enum ESCPOSBuilder {
         if let ph = shop.phone.nilIfEmpty {
             appendLine(&single, "Tel: \(Formatters.sanitizeAscii(ph))")
         }
+        if let em = shop.email.nilIfEmpty {
+            appendLine(&single, Formatters.sanitizeAscii(em))
+        }
         if let gst = shop.gstNo.nilIfEmpty {
             appendLine(&single, "GST/Tax ID: \(Formatters.sanitizeAscii(gst))")
         }
         for key in shop.customFields.keys.sorted() {
-            if let val = shop.customFields[key]?.nilIfEmpty {
-                appendWrapped(&single, "\(Formatters.sanitizeAscii(key)): \(Formatters.sanitizeAscii(val))", cols: cols)
+            if let k = key.nilIfEmpty, let val = shop.customFields[key]?.nilIfEmpty {
+                appendWrapped(&single, "\(Formatters.sanitizeAscii(k)): \(Formatters.sanitizeAscii(val))", cols: cols)
             }
         }
 
@@ -253,9 +256,10 @@ enum ReceiptHTMLBuilder {
         let singleCopy = """
         <div class="receipt" style="width:\(widthMM)mm;margin:0 auto;padding:8px 4px;font-family:'SF Mono',ui-monospace,Menlo,monospace;font-size:\(baseFontPt)pt;color:#111;">
           <div style="text-align:center;margin-bottom:8px;">
-            <div style="font-size:1.35em;font-weight:800;">\(escapeHTML(shop.shopName))</div>
-            <div>\(escapeHTML(shop.address))</div>
-            <div>Tel: \(escapeHTML(shop.phone))</div>
+            <div style="font-size:1.35em;font-weight:800;">\(escapeHTML(shop.shopName.nilIfEmpty ?? "My Restaurant"))</div>
+            \(shop.address.nilIfEmpty.map { "<div>\(escapeHTML($0))</div>" } ?? "")
+            \(shop.phone.nilIfEmpty.map { "<div>Tel: \(escapeHTML($0))</div>" } ?? "")
+            \(shop.email.nilIfEmpty.map { "<div>\(escapeHTML($0))</div>" } ?? "")
             \(shop.gstNo.nilIfEmpty.map { "<div>GST/Tax ID: \(escapeHTML($0))</div>" } ?? "")
             \(customRows)
           </div>

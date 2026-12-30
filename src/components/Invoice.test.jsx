@@ -5,19 +5,20 @@ import { getReceiptPageStyle } from '@/lib/receiptCss';
 
 let mockPaperSize = '80mm';
 let mockFontScale = 'normal';
+let mockSettings = {
+  shopName: 'Shawarma Spot',
+  address: '123 Fashion Street, Fashion City',
+  phone: '123-456-7890',
+  email: 'info@fashionhub.com',
+  gstNo: 'GST123456789',
+  taxRate: 0.18,
+  currency: { name: 'INR', symbol: '₹' },
+  customFields: {},
+};
 
 vi.mock('@/contexts/ShopSettingsContext', () => ({
   useShopSettings: () => ({
-    settings: {
-      shopName: 'Shawarma Spot',
-      address: '123 Fashion Street, Fashion City',
-      phone: '123-456-7890',
-      email: 'info@fashionhub.com',
-      gstNo: 'GST123456789',
-      taxRate: 0.18,
-      currency: { name: 'INR', symbol: '₹' },
-      customFields: {},
-    },
+    settings: mockSettings,
   }),
 }));
 
@@ -53,6 +54,16 @@ describe('POS Invoice template & receipt CSS', () => {
   beforeEach(() => {
     mockPaperSize = '80mm';
     mockFontScale = 'normal';
+    mockSettings = {
+      shopName: 'Shawarma Spot',
+      address: '123 Fashion Street, Fashion City',
+      phone: '123-456-7890',
+      email: 'info@fashionhub.com',
+      gstNo: 'GST123456789',
+      taxRate: 0.18,
+      currency: { name: 'INR', symbol: '₹' },
+      customFields: {},
+    };
   });
 
   it('renders an 80mm POS receipt table with aligned structure and omits legacy table rows', () => {
@@ -92,5 +103,26 @@ describe('POS Invoice template & receipt CSS', () => {
 
     const cssA4 = getReceiptPageStyle('a4');
     expect(cssA4).toContain('@page { size: A4 portrait; margin: 10mm; }');
+  });
+
+  it('shows only filled restaurant settings and hides blank optional fields on invoices', () => {
+    mockSettings = {
+      shopName: 'Shawarma Spot',
+      address: '   ',
+      phone: '',
+      email: '  ',
+      gstNo: '',
+      taxRate: 0.04,
+      currency: { name: 'INR', symbol: '₹' },
+      customFields: { EmptyNote: '   ', Website: 'shawarmaspot.in' },
+    };
+
+    const html = renderToStaticMarkup(<Invoice {...baseProps} />);
+
+    expect(html).toContain('Shawarma Spot');
+    expect(html).toContain('Website: shawarmaspot.in');
+    expect(html).not.toContain('Ph:');
+    expect(html).not.toContain('GSTIN:');
+    expect(html).not.toContain('EmptyNote:');
   });
 });

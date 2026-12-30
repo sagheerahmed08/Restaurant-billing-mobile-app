@@ -285,11 +285,11 @@ struct ShopSettingsRow: Codable {
 struct ShopSettings: Equatable {
     var id: String?
     var shopName: String = "My Restaurant"
-    var address: String = "123 Main Street, City"
-    var phone: String = "123-456-7890"
-    var email: String = "info@myrestaurant.com"
+    var address: String = ""
+    var phone: String = ""
+    var email: String = ""
     var ownerEmail: String = ""
-    var gstNo: String = "GST123456789"
+    var gstNo: String = ""
     var currency: CurrencyConfig = .inr
     var taxRate: Double = 0.05
     var darkMode: Bool = false
@@ -304,17 +304,21 @@ struct ShopSettings: Equatable {
     init(from row: ShopSettingsRow) {
         self.id = row.id
         self.shopName = row.shopname?.nilIfEmpty ?? "My Restaurant"
-        self.address = row.address ?? "123 Main Street, City"
-        self.phone = row.phone ?? "123-456-7890"
-        self.email = row.email ?? "info@myrestaurant.com"
-        self.ownerEmail = row.ownerEmail ?? ""
-        self.gstNo = row.gstno ?? "GST123456789"
+        self.address = row.address?.nilIfEmpty ?? ""
+        self.phone = row.phone?.nilIfEmpty ?? ""
+        self.email = row.email?.nilIfEmpty ?? ""
+        self.ownerEmail = row.ownerEmail?.nilIfEmpty ?? ""
+        self.gstNo = row.gstno?.nilIfEmpty ?? ""
         self.currency = row.currency ?? .inr
         self.taxRate = row.taxrate ?? 0.05
         self.darkMode = row.darkMode ?? false
-        self.customFields = row.customFields ?? [:]
+        self.customFields = (row.customFields ?? [:]).reduce(into: [:]) { acc, pair in
+            if let k = pair.key.nilIfEmpty, let v = pair.value.nilIfEmpty {
+                acc[k] = v
+            }
+        }
         self.theme = AppAccentTheme(rawValue: row.theme ?? "default") ?? .default
-        self.whatsappPhoneNumberId = row.whatsappPhoneNumberId ?? ""
+        self.whatsappPhoneNumberId = row.whatsappPhoneNumberId?.nilIfEmpty ?? ""
         self.whatsappTemplateName = row.whatsappTemplateName?.nilIfEmpty ?? "bill_notification"
         self.paymentMethods = row.paymentMethods ?? .allEnabled
     }
