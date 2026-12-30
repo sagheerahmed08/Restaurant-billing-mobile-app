@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
-import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
@@ -16,6 +16,7 @@ import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
 import ScrollToTop, { resetViewportScroll } from '@/components/shared/ScrollToTop';
 import AppLoadingScreen from '@/components/shared/AppLoadingScreen';
 import { capabilityForPath } from '@/lib/permissions';
+import { getDefaultPagePath, readLocalDefaultPage } from '@/lib/defaultPage';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
@@ -250,6 +251,47 @@ const RequireStaff = ({ children }) => {
   return <>{children}</>;
 };
 
+const DefaultLandingRedirect = () => {
+  const {
+    loading,
+    session,
+    user,
+    staffError,
+    isActiveStaff,
+    mustChangePassword,
+    posLocked,
+  } = useAuth();
+  const { settings } = useShopSettings();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handledUserRef = useRef(null);
+
+  const canEnter = Boolean(
+    !loading && session && !staffError && isActiveStaff && !mustChangePassword && !posLocked,
+  );
+
+  useEffect(() => {
+    if (!session) {
+      handledUserRef.current = null;
+    }
+  }, [session]);
+
+  useLayoutEffect(() => {
+    if (!canEnter) return;
+    const uid = user?.id || '__signed_in__';
+    if (handledUserRef.current === uid) return;
+    handledUserRef.current = uid;
+
+    const preferred = user?.id ? readLocalDefaultPage(user.id) : settings.defaultPage;
+    const targetPath = getDefaultPagePath(preferred);
+    if (location.pathname === '/' && targetPath !== '/') {
+      navigate(targetPath, { replace: true });
+    }
+  }, [canEnter, user?.id, settings.defaultPage, location.pathname, navigate]);
+
+  return null;
+};
+
 const RequireCapability = ({ children }) => {
   const { pathname } = useLocation();
   const { can, role } = useAuth();
@@ -278,6 +320,7 @@ function App() {
           <ScrollToTop />
           <AndroidBackHandler />
           <RequireStaff>
+            <DefaultLandingRedirect />
             <Layout>
               <RequireCapability>
                 <Suspense fallback={<RouteSkeleton />}>

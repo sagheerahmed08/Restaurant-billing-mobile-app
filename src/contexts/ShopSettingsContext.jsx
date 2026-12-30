@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { notifyCacheStatsChanged } from '@/lib/appCache';
+import { readLocalDefaultPage, writeLocalDefaultPage } from '@/lib/defaultPage';
 
 const ShopSettingsContext = createContext();
 
@@ -94,6 +95,7 @@ const defaultSettings = {
   darkMode: false,
   customFields: {},
   theme: 'default',
+  defaultPage: 'dashboard',
   whatsappPhoneNumberId: '',
   whatsappTemplateName: 'bill_notification',
   paymentMethods: { cash: true, upi: true, card: true },
@@ -120,12 +122,14 @@ export const ShopSettingsProvider = ({ children }) => {
     const uid = user?.id || null;
     const localDark = readLocalDarkMode(uid);
     const localTheme = readLocalTheme(uid);
+    const localDefaultPage = readLocalDefaultPage(uid);
     const cached = readCachedSettings();
     const fallbackWithCache = (includeCached = true) => ({
       ...defaultSettings,
       ...(includeCached && cached ? cached : {}),
       ...(localDark !== null ? { darkMode: localDark } : {}),
       ...(localTheme ? { theme: localTheme } : {}),
+      defaultPage: localDefaultPage,
     });
 
     if (!canSeedDefaults) {
@@ -160,6 +164,7 @@ export const ShopSettingsProvider = ({ children }) => {
           darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
           customFields: data.custom_fields && typeof data.custom_fields === 'object' ? data.custom_fields : defaultSettings.customFields,
           theme: localTheme || data.theme || defaultSettings.theme,
+          defaultPage: localDefaultPage,
           whatsappPhoneNumberId: data.whatsapp_phone_number_id || defaultSettings.whatsappPhoneNumberId,
           whatsappTemplateName: data.whatsapp_template_name || defaultSettings.whatsappTemplateName,
           // Column arrives only after supabase_pos_migration.sql; fall back so
@@ -227,6 +232,13 @@ export const ShopSettingsProvider = ({ children }) => {
     if (key === 'theme') {
       writeLocalTheme(value, uid);
       writeCachedSettings(newSettings);
+      return { ok: true };
+    }
+    if (key === 'defaultPage') {
+      const normalized = writeLocalDefaultPage(value, uid);
+      const updated = { ...prevSettings, defaultPage: normalized };
+      setSettings(updated);
+      writeCachedSettings(updated);
       return { ok: true };
     }
 

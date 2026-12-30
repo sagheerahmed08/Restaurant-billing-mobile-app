@@ -14,8 +14,8 @@ import { useShopSettings } from '@/contexts/ShopSettingsContext';
  * nothing at all until there is something to ask.
  */
 const AndroidBackHandler = () => {
-  const { confirmExit, setConfirmExit, exitApp } = useAndroidBackButton();
   const { settings } = useShopSettings();
+  const { confirmExit, setConfirmExit, exitApp } = useAndroidBackButton(settings.defaultPage);
 
   return (
     <AlertDialog open={confirmExit} onOpenChange={setConfirmExit}>

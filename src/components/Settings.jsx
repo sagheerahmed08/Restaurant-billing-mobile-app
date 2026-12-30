@@ -31,7 +31,7 @@ const CONFIGURE = [
   { to: '/settings/account', icon: KeyRound, label: 'My Account', description: 'Sign-in account and shared-device POS PIN' },
   { to: '/settings/restaurant', icon: Store, label: 'Restaurant Details', description: 'Name, address, tax and invoice fields', capability: 'settings.shop' },
   { to: '/settings/payments', icon: CreditCard, label: 'Payment Methods', description: 'Choose what appears at settlement', capability: 'settings.shop' },
-  { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode and theme colour' },
+  { to: '/settings/appearance', icon: SlidersHorizontal, label: 'App Preferences', description: 'Dark mode, theme colour & start page' },
   { to: '/settings/staff', icon: Users, label: 'Users & Staff', description: 'Roles and access for your team', capability: 'staff.view' },
   { to: '/settings/printer', icon: Printer, label: 'Printer Settings', description: 'Paper size, copies and test print', capability: 'settings.shop' },
 ];

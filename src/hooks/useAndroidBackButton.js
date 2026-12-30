@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { useAuth } from '@/contexts/AuthContext';
+import { getDefaultPagePath } from '@/lib/defaultPage';
 
 /**
  * Android's hardware back button, in the order a person expects it to work:
@@ -24,7 +25,7 @@ const isTextEntry = (el) => !!el && (
   el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
 );
 
-export const useAndroidBackButton = () => {
+export const useAndroidBackButton = (defaultPage = 'dashboard') => {
   const navigate = useNavigate();
   const location = useLocation();
   const auth = useAuth();
@@ -33,12 +34,14 @@ export const useAndroidBackButton = () => {
   const authBlocking = Boolean(
     auth && (auth.loading || !auth.session || auth.staffError || !auth.isActiveStaff || auth.mustChangePassword || auth.posLocked),
   );
+  const homePath = getDefaultPagePath(defaultPage);
 
   // The listener is registered once, so it must read the current route rather
   // than close over the one that existed when it was attached.
   const pathRef = useRef(location.pathname);
   const confirmRef = useRef(false);
   const authBlockingRef = useRef(authBlocking);
+  const homePathRef = useRef(homePath);
   useEffect(() => {
     pathRef.current = location.pathname;
   }, [location.pathname]);
@@ -48,6 +51,9 @@ export const useAndroidBackButton = () => {
   useEffect(() => {
     authBlockingRef.current = authBlocking;
   }, [authBlocking]);
+  useEffect(() => {
+    homePathRef.current = homePath;
+  }, [homePath]);
 
   const handleBack = useCallback(() => {
     // 1. The exit prompt itself. A second back press dismisses it rather than
@@ -74,10 +80,10 @@ export const useAndroidBackButton = () => {
 
     // 4. Ordinary history. Skip navigating behind full-screen auth gates
     //    (Login, PinLockScreen, ResetPassword), where back should confirm exit.
-    const atHome = pathRef.current === '/' || authBlockingRef.current;
+    const atHome = pathRef.current === homePathRef.current || authBlockingRef.current;
     if (!atHome) {
       if (window.history.state?.idx > 0) navigate(-1);
-      else navigate('/');            // deep-linked straight into a sub-page
+      else navigate(homePathRef.current);            // deep-linked straight into a sub-page
       return;
     }
 

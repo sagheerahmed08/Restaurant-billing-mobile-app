@@ -1,12 +1,19 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Moon, Sun, Palette, Check } from 'lucide-react';
+import { Moon, Sun, Palette, Check, LayoutDashboard, Utensils, CookingPot, Compass } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { SwitchIndicator } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/use-toast';
 import { useShopSettings } from '@/contexts/ShopSettingsContext';
+import { DEFAULT_OPENING_PAGES, normalizeDefaultPage } from '@/lib/defaultPage';
 import { tapLight } from '@/lib/haptics';
 import BackButton from '@/components/shared/BackButton';
+
+const PAGE_ICONS = {
+  dashboard: LayoutDashboard,
+  dine_in: Utensils,
+  takeaway: CookingPot,
+};
 
 const THEMES = [
   { name: 'Default', value: 'default', swatch: 'bg-blue-500' },
@@ -40,13 +47,33 @@ const AppearanceSettings = () => {
     toast({ title: 'Theme Changed', description: `${THEMES.find((t) => t.value === value)?.name} applied for your account.` });
   };
 
+  const activeDefaultPage = normalizeDefaultPage(settings.defaultPage);
+
+  const chooseDefaultPage = async (value) => {
+    tapLight();
+    const res = await updateSetting('defaultPage', value);
+    if (res && !res.ok) {
+      toast({
+        title: 'Couldn’t save start page',
+        description: res.error?.message || 'Unable to save default opening page.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const label = DEFAULT_OPENING_PAGES.find((p) => p.value === value)?.label || 'Dashboard';
+    toast({
+      title: 'Default Opening Page Updated',
+      description: `App will open on ${label} for your account on this device.`,
+    });
+  };
+
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/settings" label="Back to settings" />
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">App Preferences</h1>
-          <p className="text-sm text-muted-foreground">Theme and appearance</p>
+          <p className="text-sm text-muted-foreground">Theme, appearance &amp; start page</p>
         </div>
       </div>
 
@@ -118,6 +145,45 @@ const AppearanceSettings = () => {
             );
           })}
         </div>
+      </div>
+
+      <div className="rounded-2xl bg-card border border-border p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <Compass className="w-5 h-5 text-primary" />
+          <Label className="text-base font-semibold">Default Opening Page</Label>
+          <span className="ml-auto text-[11px] font-medium text-muted-foreground">This device</span>
+        </div>
+        <div className="grid gap-2.5">
+          {DEFAULT_OPENING_PAGES.map((page) => {
+            const active = activeDefaultPage === page.value;
+            const Icon = PAGE_ICONS[page.value] || LayoutDashboard;
+            return (
+              <button
+                key={page.value}
+                type="button"
+                onClick={() => chooseDefaultPage(page.value)}
+                aria-pressed={active}
+                className={`w-full flex items-center gap-3 px-3.5 py-3 min-h-[52px] rounded-xl border text-left transition-colors ${
+                  active ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border hover:bg-muted/40'
+                }`}
+              >
+                <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                  active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                }`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-snug">{page.label}</p>
+                  <p className="text-xs text-muted-foreground truncate">{page.description}</p>
+                </div>
+                {active && <Check className="w-4 h-4 text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Opens automatically to the selected screen when you launch or sign in.
+        </p>
       </div>
     </motion.div>
   );
