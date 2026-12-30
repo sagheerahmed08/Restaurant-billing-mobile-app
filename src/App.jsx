@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import ResetPassword from '@/components/auth/ResetPassword';
 import PinLockScreen from '@/components/auth/PinLockScreen';
 import AccessRestricted from '@/components/shared/AccessRestricted';
 import AndroidBackHandler from '@/components/shared/AndroidBackHandler';
+import ScrollToTop, { resetViewportScroll } from '@/components/shared/ScrollToTop';
 import AppLoadingScreen from '@/components/shared/AppLoadingScreen';
 import { capabilityForPath } from '@/lib/permissions';
 import { ShopSettingsProvider, useShopSettings } from '@/contexts/ShopSettingsContext';
@@ -160,12 +161,21 @@ const RequireStaff = ({ children }) => {
     signOut,
   } = useAuth();
   const [loaderDone, setLoaderDone] = useState(false);
+  const canEnterApp = Boolean(
+    !loading && loaderDone && session && !staffError && isActiveStaff && !mustChangePassword && !posLocked,
+  );
 
   useEffect(() => {
     if (loading) {
       setLoaderDone(false);
     }
   }, [loading]);
+
+  useLayoutEffect(() => {
+    if (canEnterApp) {
+      resetViewportScroll();
+    }
+  }, [canEnterApp]);
 
   if (loading || !loaderDone) {
     return (
@@ -265,6 +275,7 @@ function App() {
       <AuthProvider>
         <ShopSettingsProvider>
           <ThemeWrapper>
+          <ScrollToTop />
           <AndroidBackHandler />
           <RequireStaff>
             <Layout>
