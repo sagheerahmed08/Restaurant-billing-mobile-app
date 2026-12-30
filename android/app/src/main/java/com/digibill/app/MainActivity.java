@@ -5,13 +5,18 @@ import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 
+import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+
+import java.io.File;
+import java.io.FileOutputStream;
 
 public class MainActivity extends BridgeActivity {
     private static final int DARK_BG_COLOR = 0xFF0C1019;
@@ -59,6 +64,100 @@ public class MainActivity extends BridgeActivity {
     }
 
     public class ShareBridge {
+        private Intent buildImageShareIntent(Uri contentUri, String caption, String phoneDigits, String packageName) {
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("image/png");
+            sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+            if (caption != null && !caption.isEmpty()) {
+                sendIntent.putExtra(Intent.EXTRA_TEXT, caption);
+            }
+            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (packageName != null) {
+                sendIntent.setPackage(packageName);
+                if (phoneDigits != null && !phoneDigits.isEmpty()) {
+                    sendIntent.putExtra("jid", phoneDigits + "@s.whatsapp.net");
+                }
+            }
+            return sendIntent;
+        }
+
+        @JavascriptInterface
+        public void shareImageToWhatsApp(
+            final String base64Png,
+            final String phoneDigits,
+            final String caption,
+            final String title
+        ) {
+            runOnUiThread(() -> {
+                if (base64Png == null || base64Png.isEmpty()) {
+                    openWhatsAppOrShare(
+                        phoneDigits != null && !phoneDigits.isEmpty()
+                            ? "whatsapp://send?phone=" + phoneDigits + "&text=" + Uri.encode(caption != null ? caption : "")
+                            : "whatsapp://send?text=" + Uri.encode(caption != null ? caption : ""),
+                        caption,
+                        title
+                    );
+                    return;
+                }
+
+                try {
+                    String pureBase64 = base64Png;
+                    int commaIdx = base64Png.indexOf(',');
+                    if (commaIdx >= 0) {
+                        pureBase64 = base64Png.substring(commaIdx + 1);
+                    }
+                    byte[] pngBytes = Base64.decode(pureBase64, Base64.DEFAULT);
+
+                    File dir = new File(getCacheDir(), "shared_invoices");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    String safeName = (title != null && !title.isEmpty() ? title : "invoice")
+                        .replaceAll("[^a-zA-Z0-9_-]", "_");
+                    File outFile = new File(dir, safeName + ".png");
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(pngBytes);
+                        fos.flush();
+                    }
+
+                    Uri contentUri = FileProvider.getUriForFile(
+                        MainActivity.this,
+                        getPackageName() + ".fileprovider",
+                        outFile
+                    );
+
+                    for (String pkg : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+                        Intent waIntent = buildImageShareIntent(contentUri, caption, phoneDigits, pkg);
+                        if (waIntent.resolveActivity(getPackageManager()) != null) {
+                            try {
+                                startActivity(waIntent);
+                                return;
+                            } catch (Exception ignored) {
+                                // Try the next WhatsApp package or system chooser.
+                            }
+                        }
+                    }
+
+                    Intent chooserTarget = buildImageShareIntent(contentUri, caption, null, null);
+                    chooserTarget.putExtra(
+                        Intent.EXTRA_SUBJECT,
+                        title != null && !title.isEmpty() ? title : "Invoice"
+                    );
+                    Intent chooser = Intent.createChooser(chooserTarget, "Share invoice");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
+                } catch (Exception e) {
+                    openWhatsAppOrShare(
+                        phoneDigits != null && !phoneDigits.isEmpty()
+                            ? "whatsapp://send?phone=" + phoneDigits + "&text=" + Uri.encode(caption != null ? caption : "")
+                            : "whatsapp://send?text=" + Uri.encode(caption != null ? caption : ""),
+                        caption,
+                        title
+                    );
+                }
+            });
+        }
+
         @JavascriptInterface
         public void openWhatsAppOrShare(final String url, final String fallbackText, final String title) {
             runOnUiThread(() -> {

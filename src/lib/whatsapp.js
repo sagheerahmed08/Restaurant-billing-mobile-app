@@ -1,10 +1,19 @@
 import { supabase } from '@/lib/supabase';
 import { readEdgeFunctionResult } from '@/lib/edgeFunctionError';
+import { buildInvoicePngDataUrl, buildInvoicePngFile } from '@/lib/receiptImage';
 
 export const normalizeWhatsAppDigits = (phone) => {
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits) return '';
   return digits.length === 10 ? `91${digits}` : digits;
+};
+
+export const buildWhatsAppImageCaption = ({ order = {}, settings = {} }) => {
+  const sym = settings.currency?.symbol || '₹';
+  const shopName = settings.shopName || 'digidine';
+  const billNo = order.invoice_number ? ` · ${order.invoice_number}` : '';
+  const total = `${sym}${Number(order.total_amount || 0).toFixed(2)}`;
+  return `*${shopName}*${billNo} — Total ${total}`;
 };
 
 export const buildWhatsAppReceiptText = ({ order, items = [], settings = {} }) => {
@@ -91,10 +100,41 @@ export const shareWhatsAppBill = async ({ order, items = [], settings = {} }) =>
   }
 
   const text = buildWhatsAppReceiptText({ order, items, settings });
+  const caption = buildWhatsAppImageCaption({ order, settings });
   const digits = normalizeWhatsAppDigits(phone);
+  const title = order.invoice_number || 'Invoice';
+  const pngDataUrl = buildInvoicePngDataUrl({ order, items, settings });
+
+  if (
+    pngDataUrl
+    && typeof window !== 'undefined'
+    && window.AndroidShareBridge
+    && typeof window.AndroidShareBridge.shareImageToWhatsApp === 'function'
+  ) {
+    window.AndroidShareBridge.shareImageToWhatsApp(pngDataUrl, digits, caption, title);
+    return { mode: 'android-image', digits };
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    const file = await buildInvoicePngFile({ order, items, settings });
+    if (file && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title, text: caption });
+      return { mode: 'native-share-image' };
+    }
+  }
+
+  if (pngDataUrl && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const link = document.createElement('a');
+    link.href = pngDataUrl;
+    link.download = `${String(title).replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+    document.body?.appendChild?.(link);
+    link.click?.();
+    link.remove?.();
+  }
+
   const waUrl = digits
-    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
-    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(pngDataUrl ? caption : text)}`
+    : `https://wa.me/?text=${encodeURIComponent(pngDataUrl ? caption : text)}`;
 
   if (
     typeof window !== 'undefined'
@@ -104,22 +144,22 @@ export const shareWhatsAppBill = async ({ order, items = [], settings = {} }) =>
     const nativeUrl = digits
       ? `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`
       : `whatsapp://send?text=${encodeURIComponent(text)}`;
-    window.AndroidShareBridge.openWhatsAppOrShare(nativeUrl, text, order.invoice_number || 'Invoice');
+    window.AndroidShareBridge.openWhatsAppOrShare(nativeUrl, text, title);
     return { mode: 'android-bridge', url: nativeUrl };
   }
 
   if (typeof window !== 'undefined') {
     const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
-    if (popup) return { mode: 'whatsapp', url: waUrl };
+    if (popup) return { mode: pngDataUrl ? 'whatsapp-image-download' : 'whatsapp', url: waUrl };
   }
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-    await navigator.share({ title: order.invoice_number || 'Invoice', text });
+    await navigator.share({ title, text });
     return { mode: 'native-share', url: waUrl };
   }
 
   if (typeof window !== 'undefined') {
     window.location.href = waUrl;
   }
-  return { mode: 'whatsapp', url: waUrl };
+  return { mode: pngDataUrl ? 'whatsapp-image-download' : 'whatsapp', url: waUrl };
 };

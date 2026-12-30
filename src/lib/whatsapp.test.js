@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { invokeMock } = vi.hoisted(() => ({
+const { invokeMock, buildPngUrlMock, buildPngFileMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
+  buildPngUrlMock: vi.fn(() => null),
+  buildPngFileMock: vi.fn(async () => null),
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -10,11 +12,20 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+vi.mock('@/lib/receiptImage', () => ({
+  buildInvoicePngDataUrl: buildPngUrlMock,
+  buildInvoicePngFile: buildPngFileMock,
+}));
+
 import { normalizeWhatsAppDigits, buildWhatsAppReceiptText, shareWhatsAppBill } from './whatsapp';
 
 describe('whatsapp share helpers', () => {
   beforeEach(() => {
     invokeMock.mockReset();
+    buildPngUrlMock.mockReset();
+    buildPngUrlMock.mockReturnValue(null);
+    buildPngFileMock.mockReset();
+    buildPngFileMock.mockResolvedValue(null);
   });
 
   it('normalizes 10-digit numbers with country code 91 and keeps explicit country codes', () => {
@@ -91,6 +102,27 @@ describe('whatsapp share helpers', () => {
       expect.stringContaining('whatsapp://send?phone=917339687386&text='),
       expect.stringContaining('Bill No: INV-3'),
       'INV-3'
+    );
+
+    const imageBridgeSpy = vi.fn();
+    buildPngUrlMock.mockReturnValueOnce('data:image/png;base64,AAAA');
+    vi.stubGlobal('window', {
+      AndroidShareBridge: { shareImageToWhatsApp: imageBridgeSpy, openWhatsAppOrShare: bridgeSpy },
+      open: openSpy,
+      location: { href: '' },
+    });
+
+    const imageRes = await shareWhatsAppBill({
+      order: { invoice_number: 'INV-4', customer_phone: '7339687386', total_amount: 104 },
+      items: [{ item_name: 'Chicken noodles', quantity: 1, total_price: 100 }],
+      settings: { shopName: 'Shawarma Spot', currency: { symbol: '₹' } },
+    });
+    expect(imageRes).toEqual({ mode: 'android-image', digits: '917339687386' });
+    expect(imageBridgeSpy).toHaveBeenCalledWith(
+      'data:image/png;base64,AAAA',
+      '917339687386',
+      '*Shawarma Spot* · INV-4 — Total ₹104.00',
+      'INV-4'
     );
     vi.unstubAllGlobals();
   });
