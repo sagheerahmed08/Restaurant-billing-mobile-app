@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Plus, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SearchInput from '@/components/shared/SearchInput';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import FilterPills from '@/components/shared/FilterPills';
@@ -281,34 +281,72 @@ const MenuItemPicker = ({ menuItems, onAdd, settings, fill = false }) => {
       )}
 
       <Dialog open={!!pendingItem} onOpenChange={(open) => !open && setPendingItem(null)}>
-        <DialogContent className="sm:max-w-[400px] rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>Select Variant for {pendingItem?.name}</DialogTitle>
+        <DialogContent className="sm:max-w-[420px] rounded-2xl gap-5">
+          <DialogHeader className="text-left space-y-1.5">
+            <DialogTitle className="text-lg font-semibold leading-snug">
+              Select Variant for {pendingItem?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Choose a portion or option before adding to this order.
+            </DialogDescription>
           </DialogHeader>
           {pendingItem && (
-            <RadioGroup value={selectedVariantName} onValueChange={setSelectedVariantName} className="space-y-2 py-2">
-              {pendingItem.menu_item_variants.map((v) => (
-                <Label
-                  key={v.name}
-                  htmlFor={`variant-${v.name}`}
-                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors min-h-[44px] ${
-                    selectedVariantName === v.name
-                      ? 'bg-primary/10 border-primary ring-1 ring-primary'
-                      : 'border-border hover:bg-muted/50'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    <RadioGroupItem value={v.name} id={`variant-${v.name}`} className="sr-only" />
-                    <span className="font-medium">{v.name}</span>
-                  </div>
-                  <span className="text-sm tabular-nums">{formatMoney(v.price, settings.currency)}</span>
-                </Label>
-              ))}
+            <RadioGroup
+              value={selectedVariantName}
+              onValueChange={setSelectedVariantName}
+              className="grid gap-3 py-1"
+            >
+              {pendingItem.menu_item_variants.map((v) => {
+                const isSelected = selectedVariantName === v.name;
+                return (
+                  <Label
+                    key={v.name}
+                    htmlFor={`variant-${v.name}`}
+                    className={`flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border cursor-pointer transition-all min-h-[52px] ${
+                      isSelected
+                        ? 'bg-primary/10 border-primary ring-1 ring-primary shadow-sm'
+                        : 'border-border/80 bg-card/50 hover:bg-muted/60 hover:border-border'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <RadioGroupItem value={v.name} id={`variant-${v.name}`} className="sr-only peer" />
+                      <span
+                        aria-hidden="true"
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 ${
+                          isSelected ? 'border-primary bg-primary' : 'border-muted-foreground/50'
+                        }`}
+                      >
+                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground" />}
+                      </span>
+                      <span className="font-semibold text-[15px] leading-snug truncate">{v.name}</span>
+                    </div>
+                    <span className={`text-sm font-semibold tabular-nums shrink-0 ${isSelected ? 'text-primary' : 'text-foreground/90'}`}>
+                      {formatMoney(v.price, settings.currency)}
+                    </span>
+                  </Label>
+                );
+              })}
             </RadioGroup>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingItem(null)}>Cancel</Button>
-            <Button onClick={confirmVariant}>Add to Order</Button>
+          <DialogFooter className="pt-2 gap-3 sm:gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full sm:flex-1 rounded-xl"
+              onClick={() => setPendingItem(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              className="w-full sm:flex-1 rounded-xl"
+              onClick={confirmVariant}
+              disabled={!selectedVariantName}
+            >
+              Add to Order
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
