@@ -105,4 +105,22 @@ describe('escpos thermal receipt formatter', () => {
 
     expect(uint8ToBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
   });
+
+  it('uses custom invoice footer message when provided and omits it when cleared', () => {
+    const withCustom = formatReceiptLines(
+      sampleReceipt,
+      { ...sampleShop, footerMessage: 'Visit us again soon!' },
+      { paperSize: '80mm' },
+    ).map((l) => l.text).join('\n');
+    expect(withCustom).toContain('Visit us again soon!');
+    expect(withCustom).not.toContain('Thank you for dining with us!');
+
+    const withBlank = formatReceiptLines(
+      sampleReceipt,
+      { ...sampleShop, footerMessage: '' },
+      { paperSize: '80mm' },
+    ).map((l) => l.text).join('\n');
+    expect(withBlank).not.toContain('Thank you for dining with us!');
+    expect(withBlank).toContain('Powered by Digitize');
+  });
 });

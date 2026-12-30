@@ -86,7 +86,10 @@ export const renderInvoiceCanvas = ({ order = {}, items = [], settings = {} }) =
   const shopGstNo = String(settings.gstNo || '').trim();
   const customEntries = Object.entries(settings.customFields || {})
     .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
-    .filter(([k, v]) => Boolean(k && v));
+    .filter(([k, v]) => Boolean(k && v && !k.startsWith('__')));
+  const footerMessage = settings.footerMessage === undefined
+    ? 'Thank you for dining with us!'
+    : String(settings.footerMessage || '').trim();
   const shopLines = [
     ...addressLines,
     ...(shopPhone ? [`Ph: ${shopPhone}`] : []),
@@ -265,17 +268,21 @@ export const renderInvoiceCanvas = ({ order = {}, items = [], settings = {} }) =
 
     // Footer
     y += 10;
+    const footerLines = footerMessage ? wrapLines(ctx, footerMessage, contentWidth) : [];
+    for (const line of footerLines) {
+      if (draw) {
+        ctx.fillStyle = '#111111';
+        ctx.font = `600 18px ${MONO_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(line, width / 2, y);
+      }
+      y += 24;
+    }
     if (draw) {
-      ctx.fillStyle = '#111111';
-      ctx.font = `600 18px ${MONO_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText('*** THANK YOU! VISIT AGAIN ***', width / 2, y);
-      y += 26;
       ctx.fillStyle = '#444444';
       ctx.font = `500 17px ${MONO_FONT}`;
+      ctx.textAlign = 'center';
       ctx.fillText('Powered by Digitize', width / 2, y);
-    } else {
-      y += 26;
     }
 
     return y + 32;

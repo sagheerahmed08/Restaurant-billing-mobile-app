@@ -113,7 +113,9 @@ enum ESCPOSBuilder {
         // Center footer
         single.append(contentsOf: [0x1B, 0x61, 0x01])
         appendLine(&single, dash)
-        appendLine(&single, "*** THANK YOU! VISIT AGAIN ***")
+        if let footer = shop.footerMessage.nilIfEmpty {
+            appendWrapped(&single, Formatters.sanitizeAscii(footer), cols: cols)
+        }
         appendLine(&single, "Powered by Digitize")
         appendLine(&single, "")
         appendLine(&single, "")
@@ -293,7 +295,7 @@ enum ReceiptHTMLBuilder {
             \(splitHTML)
           </div>
           <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px dashed #444;">
-            <div>Thank you for dining with us!</div>
+            \(shop.footerMessage.nilIfEmpty.map { "<div>\(escapeHTML($0))</div>" } ?? "")
             <div style="font-size:0.82em;color:#555;margin-top:4px;">Powered by Digitize</div>
           </div>
         </div>

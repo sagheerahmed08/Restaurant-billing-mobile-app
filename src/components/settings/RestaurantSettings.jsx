@@ -105,6 +105,7 @@ const RestaurantSettings = () => {
       address: String(formData.address || '').trim(),
       phone: String(formData.phone || '').trim(),
       email: String(formData.email || '').trim(),
+      footerMessage: String(formData.footerMessage ?? '').trim(),
       whatsappPhoneNumberId: String(formData.whatsappPhoneNumberId || '').trim(),
       whatsappTemplateName: String(formData.whatsappTemplateName || '').trim(),
       customFields: cleanCustomFields,
@@ -118,8 +119,21 @@ const RestaurantSettings = () => {
       return;
     }
 
+    // Both `customFields` and `footerMessage` persist into `custom_fields`, so
+    // flush `customFields` + `footerMessage` sequentially if both changed cleanly.
+    const keysToPersist = (changedKeys.includes('customFields') && changedKeys.includes('footerMessage'))
+      ? changedKeys.filter((k) => k !== 'footerMessage')
+      : changedKeys;
+
     setSaving(true);
-    const results = await Promise.all(changedKeys.map((key) => updateSetting(key, dataToSave[key])));
+    let results;
+    if (changedKeys.includes('customFields') && changedKeys.includes('footerMessage')) {
+      // Ensure both are reflected in context state before persisting custom_fields once.
+      await updateSetting('footerMessage', dataToSave.footerMessage);
+      results = await Promise.all(keysToPersist.map((key) => updateSetting(key, dataToSave[key])));
+    } else {
+      results = await Promise.all(keysToPersist.map((key) => updateSetting(key, dataToSave[key])));
+    }
     setSaving(false);
 
     const failed = results.find((res) => res && !res.ok);
@@ -175,6 +189,17 @@ const RestaurantSettings = () => {
               <Input id="email" type="email" name="email" value={formData.email || ''} onChange={handleChange} placeholder="Optional" className="mt-1" />
               {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
             </div>
+          </div>
+          <div>
+            <Label htmlFor="footerMessage">Invoice Footer Message</Label>
+            <Input
+              id="footerMessage"
+              name="footerMessage"
+              value={formData.footerMessage ?? ''}
+              onChange={handleChange}
+              placeholder="Thank you for dining with us! (leave blank to hide)"
+              className="mt-1"
+            />
           </div>
         </div>
 

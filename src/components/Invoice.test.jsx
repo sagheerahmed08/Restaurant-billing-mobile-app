@@ -77,7 +77,7 @@ describe('POS Invoice template & receipt CSS', () => {
     expect(html).toContain('GRAND TOTAL');
     expect(html).toContain('₹660.80');
     expect(html).toContain('CASH');
-    expect(html).toContain('THANK YOU');
+    expect(html).toContain('Thank you for dining with us!');
     expect(html).toContain('Powered by Digitize');
     expect(html).not.toContain('Return Policy');
     expect(html).not.toContain('Table 1');
@@ -112,6 +112,7 @@ describe('POS Invoice template & receipt CSS', () => {
       phone: '',
       email: '  ',
       gstNo: '',
+      footerMessage: 'See you tomorrow!',
       taxRate: 0.04,
       currency: { name: 'INR', symbol: '₹' },
       customFields: { EmptyNote: '   ', Website: 'shawarmaspot.in' },
@@ -121,6 +122,8 @@ describe('POS Invoice template & receipt CSS', () => {
 
     expect(html).toContain('Shawarma Spot');
     expect(html).toContain('Website: shawarmaspot.in');
+    expect(html).toContain('See you tomorrow!');
+    expect(html).not.toContain('Thank you for dining with us!');
     expect(html).not.toContain('Ph:');
     expect(html).not.toContain('GSTIN:');
     expect(html).not.toContain('EmptyNote:');

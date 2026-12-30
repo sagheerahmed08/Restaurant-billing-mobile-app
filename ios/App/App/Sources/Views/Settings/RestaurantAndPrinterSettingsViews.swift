@@ -10,6 +10,7 @@ struct RestaurantSettingsView: View {
     @State private var address = ""
     @State private var phone = ""
     @State private var email = ""
+    @State private var footerMessage = ShopSettings.defaultFooterMessage
     @State private var selectedCurrency: CurrencyConfig = .inr
     @State private var taxPercentText = "5"
     @State private var whatsappPhoneId = ""
@@ -86,6 +87,7 @@ struct RestaurantSettingsView: View {
             address = s.address
             phone = s.phone
             email = s.email
+            footerMessage = s.footerMessage
             selectedCurrency = s.currency
             taxPercentText = String(format: "%g", s.taxRate * 100)
             whatsappPhoneId = s.whatsappPhoneNumberId
@@ -119,6 +121,9 @@ struct RestaurantSettingsView: View {
                 TextField("Optional Email", text: $email)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
+            }
+            labeledField("Invoice Footer Message") {
+                TextField("Thank you for dining with us! (leave blank to hide)", text: $footerMessage)
             }
         }
         .cardSurface(padding: AppSpacing.md, cornerRadius: 20)
@@ -287,6 +292,7 @@ struct RestaurantSettingsView: View {
         let cleanPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanGstNo = gstNo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanFooter = footerMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         let taxPct = max(0, Double(taxPercentText) ?? 0)
         let customDict = Dictionary(uniqueKeysWithValues: customFields.compactMap { pair -> (String, String)? in
             let k = pair.key.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -311,7 +317,8 @@ struct RestaurantSettingsView: View {
                 taxRateDecimal: taxPct / 100.0,
                 whatsappPhoneNumberId: whatsappPhoneId.filter(\.isNumber),
                 whatsappTemplateName: whatsappTemplate,
-                customFields: customDict
+                customFields: customDict,
+                footerMessage: cleanFooter
             )
             statusMessage = "Restaurant settings saved."
             HapticService.notification(.success)

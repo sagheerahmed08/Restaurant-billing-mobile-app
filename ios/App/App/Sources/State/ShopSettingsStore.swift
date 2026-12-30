@@ -177,8 +177,11 @@ final class ShopSettingsStore {
         taxRateDecimal: Double,
         whatsappPhoneNumberId: String,
         whatsappTemplateName: String,
-        customFields: [String: String]
+        customFields: [String: String],
+        footerMessage: String
     ) async throws {
+        var mergedCustom = customFields.filter { !$0.key.hasPrefix("__") }
+        mergedCustom[ShopSettings.footerFieldKey] = footerMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         let payload: [String: Any] = [
             "shopname": shopName,
             "address": address,
@@ -189,7 +192,7 @@ final class ShopSettingsStore {
             "taxrate": taxRateDecimal,
             "whatsapp_phone_number_id": whatsappPhoneNumberId,
             "whatsapp_template_name": whatsappTemplateName.nilIfEmpty ?? "bill_notification",
-            "custom_fields": customFields
+            "custom_fields": mergedCustom
         ]
         try await patchWholeSettings(payload)
     }
@@ -263,7 +266,9 @@ final class ShopSettingsStore {
     }
 
     private func defaultSeedPayload() -> [String: Any] {
-        [
+        var seededCustom = settings.customFields.filter { !$0.key.hasPrefix("__") }
+        seededCustom[ShopSettings.footerFieldKey] = settings.footerMessage
+        return [
             "shopname": settings.shopName,
             "address": settings.address,
             "phone": settings.phone,
@@ -272,7 +277,7 @@ final class ShopSettingsStore {
             "currency": ["name": settings.currency.name, "symbol": settings.currency.symbol],
             "taxrate": settings.taxRate,
             "dark_mode": settings.darkMode,
-            "custom_fields": settings.customFields,
+            "custom_fields": seededCustom,
             "theme": settings.theme.rawValue,
             "whatsapp_phone_number_id": settings.whatsappPhoneNumberId,
             "whatsapp_template_name": settings.whatsappTemplateName

@@ -122,7 +122,7 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
   for (const [k, v] of Object.entries(settings.customFields || {})) {
     const cleanKey = sanitizeThermalText(k);
     const cleanVal = sanitizeThermalText(v);
-    if (cleanKey && cleanVal) {
+    if (cleanKey && cleanVal && !cleanKey.startsWith('__')) {
       lines.push({ text: `${cleanKey}: ${cleanVal}`, align: 'center' });
     }
   }
@@ -203,8 +203,17 @@ export const formatReceiptLines = (receipt = {}, settings = {}, printer = {}) =>
     lines.push({ text: `Payment Method: ${sanitizeThermalText(receipt.paymentMethod)}` });
   }
 
+  const rawFooter = settings.footerMessage === undefined
+    ? 'Thank you for dining with us!'
+    : String(settings.footerMessage || '').trim();
+  const cleanFooter = sanitizeThermalText(rawFooter);
+
   lines.push({ text: '' });
-  lines.push({ text: 'Thank you for dining with us!', align: 'center' });
+  if (cleanFooter) {
+    for (const line of wrapText(cleanFooter, cols)) {
+      lines.push({ text: line, align: 'center' });
+    }
+  }
   lines.push({ text: 'Powered by Digitize', align: 'center' });
 
   return lines;

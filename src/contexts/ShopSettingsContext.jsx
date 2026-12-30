@@ -83,6 +83,9 @@ const writeLocalTheme = (value, userId = null) => {
   }
 };
 
+const FOOTER_FIELD_KEY = '__footer_message';
+export const DEFAULT_FOOTER_MESSAGE = 'Thank you for dining with us!';
+
 const defaultSettings = {
   shopName: 'My Restaurant',
   address: '',
@@ -94,6 +97,7 @@ const defaultSettings = {
   taxRate: 0.05,
   darkMode: false,
   customFields: {},
+  footerMessage: DEFAULT_FOOTER_MESSAGE,
   theme: 'default',
   defaultPage: 'dashboard',
   whatsappPhoneNumberId: '',
@@ -108,8 +112,23 @@ const cleanCustomFields = (raw) => {
   return Object.fromEntries(
     Object.entries(raw)
       .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
-      .filter(([k, v]) => Boolean(k && v)),
+      .filter(([k, v]) => Boolean(k && v && !k.startsWith('__'))),
   );
+};
+
+const extractFooterMessage = (rawCustomFields) => {
+  if (rawCustomFields && typeof rawCustomFields === 'object' && Object.hasOwn(rawCustomFields, FOOTER_FIELD_KEY)) {
+    return String(rawCustomFields[FOOTER_FIELD_KEY] ?? '').trim();
+  }
+  return DEFAULT_FOOTER_MESSAGE;
+};
+
+const buildDbCustomFields = (visibleFields, footerMessage) => {
+  const cleaned = cleanCustomFields(visibleFields);
+  return {
+    ...cleaned,
+    [FOOTER_FIELD_KEY]: String(footerMessage ?? '').trim(),
+  };
 };
 
 export const ShopSettingsProvider = ({ children }) => {
@@ -174,6 +193,7 @@ export const ShopSettingsProvider = ({ children }) => {
           taxRate: data.taxrate !== null ? data.taxrate : defaultSettings.taxRate,
           darkMode: localDark !== null ? localDark : (data.dark_mode !== null ? data.dark_mode : defaultSettings.darkMode),
           customFields: cleanCustomFields(data.custom_fields),
+          footerMessage: extractFooterMessage(data.custom_fields),
           theme: localTheme || data.theme || defaultSettings.theme,
           defaultPage: localDefaultPage,
           whatsappPhoneNumberId: cleanOptionalText(data.whatsapp_phone_number_id),
@@ -230,6 +250,7 @@ export const ShopSettingsProvider = ({ children }) => {
   const updateSetting = useCallback(async (key, value) => {
     const prevSettings = settingsRef.current;
     const newSettings = { ...prevSettings, [key]: value };
+    settingsRef.current = newSettings;
     setSettings(newSettings);
 
     // Dark mode and theme are persisted per user account so every staff
@@ -248,6 +269,7 @@ export const ShopSettingsProvider = ({ children }) => {
     if (key === 'defaultPage') {
       const normalized = writeLocalDefaultPage(value, uid);
       const updated = { ...prevSettings, defaultPage: normalized };
+      settingsRef.current = updated;
       setSettings(updated);
       writeCachedSettings(updated);
       return { ok: true };
@@ -261,13 +283,16 @@ export const ShopSettingsProvider = ({ children }) => {
       taxRate: 'taxrate',
       darkMode: 'dark_mode',
       customFields: 'custom_fields',
+      footerMessage: 'custom_fields',
       theme: 'theme',
       whatsappPhoneNumberId: 'whatsapp_phone_number_id',
       whatsappTemplateName: 'whatsapp_template_name',
       paymentMethods: 'payment_methods',
     };
     const dbKey = dbKeyMap[key] || key;
-    const dbValue = value;
+    const dbValue = (key === 'customFields' || key === 'footerMessage')
+      ? buildDbCustomFields(newSettings.customFields, newSettings.footerMessage)
+      : value;
 
     try {
       const { data, error: selectError } = await supabase
@@ -294,7 +319,7 @@ export const ShopSettingsProvider = ({ children }) => {
             currency: newSettings.currency,
             taxrate: newSettings.taxRate,
             dark_mode: newSettings.darkMode,
-            custom_fields: newSettings.customFields,
+            custom_fields: buildDbCustomFields(newSettings.customFields, newSettings.footerMessage),
             theme: newSettings.theme,
             whatsapp_phone_number_id: newSettings.whatsappPhoneNumberId,
             whatsapp_template_name: newSettings.whatsappTemplateName,

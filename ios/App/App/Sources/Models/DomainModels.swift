@@ -283,6 +283,9 @@ struct ShopSettingsRow: Codable {
 }
 
 struct ShopSettings: Equatable {
+    static let footerFieldKey = "__footer_message"
+    static let defaultFooterMessage = "Thank you for dining with us!"
+
     var id: String?
     var shopName: String = "My Restaurant"
     var address: String = ""
@@ -294,6 +297,7 @@ struct ShopSettings: Equatable {
     var taxRate: Double = 0.05
     var darkMode: Bool = false
     var customFields: [String: String] = [:]
+    var footerMessage: String = ShopSettings.defaultFooterMessage
     var theme: AppAccentTheme = .default
     var whatsappPhoneNumberId: String = ""
     var whatsappTemplateName: String = "bill_notification"
@@ -312,7 +316,14 @@ struct ShopSettings: Equatable {
         self.currency = row.currency ?? .inr
         self.taxRate = row.taxrate ?? 0.05
         self.darkMode = row.darkMode ?? false
-        self.customFields = (row.customFields ?? [:]).reduce(into: [:]) { acc, pair in
+        let rawCustom = row.customFields ?? [:]
+        if let storedFooter = rawCustom[Self.footerFieldKey] {
+            self.footerMessage = storedFooter.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            self.footerMessage = Self.defaultFooterMessage
+        }
+        self.customFields = rawCustom.reduce(into: [:]) { acc, pair in
+            guard !pair.key.hasPrefix("__") else { return }
             if let k = pair.key.nilIfEmpty, let v = pair.value.nilIfEmpty {
                 acc[k] = v
             }

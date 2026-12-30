@@ -57,6 +57,7 @@ describe('receiptImage', () => {
         phone: '',
         email: '',
         gstNo: 'GST123',
+        footerMessage: 'Come back soon!',
         customFields: { Ignored: '   ', Tag: 'Fresh' },
         currency: { symbol: '₹' },
       },
@@ -68,6 +69,7 @@ describe('receiptImage', () => {
     expect(texts).toContain('SHAWARMA SPOT');
     expect(texts).toContain('GSTIN: GST123');
     expect(texts).toContain('Tag: Fresh');
+    expect(texts).toContain('Come back soon!');
     expect(texts.some((t) => t.startsWith('Ph:'))).toBe(false);
     expect(texts.some((t) => t.startsWith('Ignored:'))).toBe(false);
     expect(texts).toContain('INV-1172');

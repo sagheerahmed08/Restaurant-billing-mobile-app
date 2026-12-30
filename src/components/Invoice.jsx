@@ -59,7 +59,10 @@ const Invoice = React.forwardRef(({
   const taxPct = (Number(settings.taxRate || 0) * 100).toFixed(0);
   const customEntries = Object.entries(settings.customFields || {})
     .map(([k, v]) => [String(k || '').trim(), String(v ?? '').trim()])
-    .filter(([k, v]) => Boolean(k && v));
+    .filter(([k, v]) => Boolean(k && v && !k.startsWith('__')));
+  const footerMessage = settings.footerMessage === undefined
+    ? 'Thank you for dining with us!'
+    : String(settings.footerMessage || '').trim();
 
   const containerClass = [
     'pos-receipt',
@@ -203,7 +206,7 @@ const Invoice = React.forwardRef(({
       )}
 
       <div className="pos-footer">
-        {full && <p className="pos-footer-thanks">*** THANK YOU! VISIT AGAIN ***</p>}
+        {full && footerMessage && <p className="pos-footer-thanks">{footerMessage}</p>}
         <p className="pos-footer-brand">Powered by Digitize</p>
       </div>
     </div>
