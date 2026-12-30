@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSocket;
+import android.bluetooth.BluetoothStatusCodes;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -73,7 +74,11 @@ public class BluetoothPrinterPlugin extends Plugin {
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final long DISCOVERY_TIMEOUT_MS = 5000L;
     private static final int SPP_CHUNK_BYTES = 1024;
-    private static final int BLE_CHUNK_BYTES = 20;
+    private static final int DEFAULT_BLE_CHUNK_BYTES = 20;
+    private static final int REQUESTED_BLE_MTU = 247;
+    private static final int MAX_BLE_CHUNK_BYTES = 244;
+    private static final long BLE_MTU_TIMEOUT_MS = 1500L;
+    private static final long BLE_WRITE_TIMEOUT_MS = 3000L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -82,6 +87,10 @@ public class BluetoothPrinterPlugin extends Plugin {
     private BluetoothSocket activeSocket;
     private BluetoothGatt activeGatt;
     private BluetoothGattCharacteristic activeBleChar;
+    private volatile int activeBleChunkBytes = DEFAULT_BLE_CHUNK_BYTES;
+    private volatile CountDownLatch activeMtuLatch;
+    private volatile CountDownLatch activeBleWriteLatch;
+    private volatile int activeBleWriteStatus = BluetoothGatt.GATT_FAILURE;
     private String connectedAddress;
     private String connectedName;
     private String pendingAction;
@@ -443,12 +452,14 @@ public class BluetoothPrinterPlugin extends Plugin {
         final CountDownLatch latch = new CountDownLatch(1);
         final BluetoothGattCharacteristic[] foundChar = new BluetoothGattCharacteristic[1];
         final String[] errorMsg = new String[1];
+        activeBleChunkBytes = DEFAULT_BLE_CHUNK_BYTES;
 
         BluetoothGatt gatt = device.connectGatt(getContext(), false, new BluetoothGattCallback() {
             @Override
             public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     errorMsg[0] = "BLE connection failed (status " + status + ").";
+                    failPendingBleOperations(BluetoothGatt.GATT_FAILURE);
                     latch.countDown();
                     return;
                 }
@@ -456,7 +467,26 @@ public class BluetoothPrinterPlugin extends Plugin {
                     g.discoverServices();
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     errorMsg[0] = "BLE printer disconnected.";
+                    failPendingBleOperations(BluetoothGatt.GATT_FAILURE);
+                    if (g == activeGatt) {
+                        activeGatt = null;
+                        activeBleChar = null;
+                        connectedAddress = null;
+                        connectedName = null;
+                        try { g.close(); } catch (Exception ignored) {}
+                    }
                     latch.countDown();
+                }
+            }
+
+            @Override
+            public void onMtuChanged(BluetoothGatt g, int mtu, int status) {
+                if (status == BluetoothGatt.GATT_SUCCESS && mtu > 23) {
+                    activeBleChunkBytes = clampBleChunkSize(mtu);
+                }
+                CountDownLatch mtuLatch = activeMtuLatch;
+                if (mtuLatch != null) {
+                    mtuLatch.countDown();
                 }
             }
 
@@ -490,6 +520,15 @@ public class BluetoothPrinterPlugin extends Plugin {
                 }
                 latch.countDown();
             }
+
+            @Override
+            public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic ch, int status) {
+                activeBleWriteStatus = status;
+                CountDownLatch writeLatch = activeBleWriteLatch;
+                if (writeLatch != null) {
+                    writeLatch.countDown();
+                }
+            }
         });
 
         boolean completed = latch.await(8, TimeUnit.SECONDS);
@@ -500,10 +539,35 @@ public class BluetoothPrinterPlugin extends Plugin {
             throw new IOException(errorMsg[0] != null ? errorMsg[0] : "Timed out connecting to BLE printer.");
         }
 
+        // Negotiate higher ATT MTU when supported so receipts stream in larger chunks;
+        // falls back cleanly to 20-byte chunks if the printer ignores requestMtu.
+        CountDownLatch mtuLatch = new CountDownLatch(1);
+        activeMtuLatch = mtuLatch;
+        try {
+            if (gatt.requestMtu(REQUESTED_BLE_MTU)) {
+                mtuLatch.await(BLE_MTU_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            }
+        } finally {
+            activeMtuLatch = null;
+        }
+
         activeGatt = gatt;
         activeBleChar = foundChar[0];
         connectedAddress = device.getAddress();
         connectedName = devName;
+    }
+
+    static int clampBleChunkSize(int negotiatedMtu) {
+        if (negotiatedMtu <= 23) return DEFAULT_BLE_CHUNK_BYTES;
+        return Math.max(DEFAULT_BLE_CHUNK_BYTES, Math.min(MAX_BLE_CHUNK_BYTES, negotiatedMtu - 3));
+    }
+
+    private void failPendingBleOperations(int status) {
+        activeBleWriteStatus = status;
+        CountDownLatch mtuLatch = activeMtuLatch;
+        if (mtuLatch != null) mtuLatch.countDown();
+        CountDownLatch writeLatch = activeBleWriteLatch;
+        if (writeLatch != null) writeLatch.countDown();
     }
 
     @SuppressLint("MissingPermission")
@@ -526,18 +590,42 @@ public class BluetoothPrinterPlugin extends Plugin {
                     ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
                 activeBleChar.setWriteType(writeType);
+                int chunkSize = Math.max(DEFAULT_BLE_CHUNK_BYTES, activeBleChunkBytes);
 
-                for (int offset = 0; offset < bytes.length; offset += BLE_CHUNK_BYTES) {
-                    int len = Math.min(BLE_CHUNK_BYTES, bytes.length - offset);
+                for (int offset = 0; offset < bytes.length; offset += chunkSize) {
+                    int len = Math.min(chunkSize, bytes.length - offset);
                     byte[] chunk = new byte[len];
                     System.arraycopy(bytes, offset, chunk, 0, len);
+
+                    CountDownLatch writeLatch = new CountDownLatch(1);
+                    activeBleWriteStatus = BluetoothGatt.GATT_FAILURE;
+                    activeBleWriteLatch = writeLatch;
+
+                    boolean initiated;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        activeGatt.writeCharacteristic(activeBleChar, chunk, writeType);
+                        initiated = activeGatt.writeCharacteristic(activeBleChar, chunk, writeType)
+                            == BluetoothStatusCodes.SUCCESS;
                     } else {
                         activeBleChar.setValue(chunk);
-                        activeGatt.writeCharacteristic(activeBleChar);
+                        initiated = activeGatt.writeCharacteristic(activeBleChar);
                     }
-                    Thread.sleep(25);
+
+                    if (!initiated) {
+                        activeBleWriteLatch = null;
+                        throw new IOException("BLE printer rejected packet at offset " + offset + ".");
+                    }
+
+                    boolean acked = writeLatch.await(BLE_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    activeBleWriteLatch = null;
+                    if (!acked) {
+                        throw new IOException("Timed out waiting for BLE printer acknowledgment.");
+                    }
+                    if (activeBleWriteStatus != BluetoothGatt.GATT_SUCCESS) {
+                        throw new IOException("BLE write failed (status " + activeBleWriteStatus + ").");
+                    }
+                    if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE && offset + len < bytes.length) {
+                        Thread.sleep(4);
+                    }
                 }
                 return;
             }
@@ -547,6 +635,8 @@ public class BluetoothPrinterPlugin extends Plugin {
 
     @SuppressLint("MissingPermission")
     private void closeConnection() {
+        failPendingBleOperations(BluetoothGatt.GATT_FAILURE);
+        activeBleChunkBytes = DEFAULT_BLE_CHUNK_BYTES;
         synchronized (connectionLock) {
             if (activeSocket != null) {
                 try { activeSocket.close(); } catch (IOException ignored) {}
