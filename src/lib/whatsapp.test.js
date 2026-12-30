@@ -73,6 +73,25 @@ describe('whatsapp share helpers', () => {
       '_blank',
       'noopener,noreferrer'
     );
+
+    const bridgeSpy = vi.fn();
+    vi.stubGlobal('window', {
+      AndroidShareBridge: { openWhatsAppOrShare: bridgeSpy },
+      open: openSpy,
+      location: { href: '' },
+    });
+
+    const androidRes = await shareWhatsAppBill({
+      order: { invoice_number: 'INV-3', customer_phone: '7339687386', total_amount: 100 },
+      items: [],
+      settings: { shopName: 'Shop', whatsappPhoneNumberId: '' },
+    });
+    expect(androidRes.mode).toBe('android-bridge');
+    expect(bridgeSpy).toHaveBeenCalledWith(
+      expect.stringContaining('whatsapp://send?phone=917339687386&text='),
+      expect.stringContaining('Bill No: INV-3'),
+      'INV-3'
+    );
     vi.unstubAllGlobals();
   });
 });

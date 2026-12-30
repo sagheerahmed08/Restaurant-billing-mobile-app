@@ -1,6 +1,8 @@
 package com.digibill.app;
 
+import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 
@@ -24,6 +26,7 @@ public class MainActivity extends BridgeActivity {
 
         getBridge().getWebView().addJavascriptInterface(new PrintBridge(this), "AndroidPrintBridge");
         getBridge().getWebView().addJavascriptInterface(new ThemeBridge(), "AndroidThemeBridge");
+        getBridge().getWebView().addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     }
 
     private void applySystemBarTheme(final boolean isDark) {
@@ -42,6 +45,33 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setDarkMode(final boolean isDark) {
             applySystemBarTheme(isDark);
+        }
+    }
+
+    public class ShareBridge {
+        @JavascriptInterface
+        public void openWhatsAppOrShare(final String url, final String fallbackText, final String title) {
+            runOnUiThread(() -> {
+                if (url != null && !url.isEmpty()) {
+                    try {
+                        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        if (viewIntent.resolveActivity(getPackageManager()) != null) {
+                            startActivity(viewIntent);
+                            return;
+                        }
+                    } catch (Exception ignored) {
+                        // Fall through to system share chooser.
+                    }
+                }
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType("text/plain");
+                sendIntent.putExtra(Intent.EXTRA_SUBJECT, title != null && !title.isEmpty() ? title : "Invoice");
+                sendIntent.putExtra(Intent.EXTRA_TEXT, fallbackText != null ? fallbackText : "");
+                Intent chooser = Intent.createChooser(sendIntent, "Share invoice");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+            });
         }
     }
 }

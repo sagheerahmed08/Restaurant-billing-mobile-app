@@ -96,6 +96,18 @@ export const shareWhatsAppBill = async ({ order, items = [], settings = {} }) =>
     ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
     : `https://wa.me/?text=${encodeURIComponent(text)}`;
 
+  if (
+    typeof window !== 'undefined'
+    && window.AndroidShareBridge
+    && typeof window.AndroidShareBridge.openWhatsAppOrShare === 'function'
+  ) {
+    const nativeUrl = digits
+      ? `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`
+      : `whatsapp://send?text=${encodeURIComponent(text)}`;
+    window.AndroidShareBridge.openWhatsAppOrShare(nativeUrl, text, order.invoice_number || 'Invoice');
+    return { mode: 'android-bridge', url: nativeUrl };
+  }
+
   if (typeof window !== 'undefined') {
     const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (popup) return { mode: 'whatsapp', url: waUrl };
