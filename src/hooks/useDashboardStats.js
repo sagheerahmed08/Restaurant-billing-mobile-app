@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { readDashboardSnapshot, saveDashboardSnapshot } from '@/lib/appCache';
 
 export const DASHBOARD_STATS_KEY = ['dashboardStats'];
 
@@ -44,19 +45,23 @@ export const fetchDashboardStatsFromDb = async () => {
   const openTakeawayCount = openOrders.filter((o) => o.order_type === 'takeaway').length;
   const openDineInCount = openOrders.length - openTakeawayCount;
 
-  return {
+  const result = {
     todaysOrders: todayRes.data || [],
     yesterdayRevenue: (yesterdayRes.data || []).reduce((sum, o) => sum + o.total_amount, 0),
     openOrdersCount: openOrders.length,
     openDineInCount,
     openTakeawayCount,
   };
+  saveDashboardSnapshot({ ...result, savedAt: Date.now() });
+  return result;
 };
 
 export const useDashboardStats = () => {
   const { data, isLoading: loading, error: queryError, refetch } = useQuery({
     queryKey: DASHBOARD_STATS_KEY,
     queryFn: fetchDashboardStatsFromDb,
+    initialData: () => readDashboardSnapshot() ?? undefined,
+    initialDataUpdatedAt: () => readDashboardSnapshot()?.savedAt,
   });
 
   const fetchStats = useCallback(() => refetch(), [refetch]);

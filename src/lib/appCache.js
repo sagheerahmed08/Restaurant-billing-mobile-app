@@ -1,4 +1,5 @@
 const MENU_CACHE_KEY = 'digibill.menu_snapshot.v1';
+const DASHBOARD_CACHE_KEY = 'digibill.dashboard_snapshot.v1';
 const IMAGE_META_KEY = 'digibill.image_cache_meta.v1';
 const MEDIA_META_KEY = 'digibill.media_cache_meta.v1';
 const SETTINGS_CACHE_KEY = 'digibill_shop_settings';
@@ -140,6 +141,41 @@ export const saveMenuSnapshot = (snapshot) => {
 export const clearMenuSnapshot = () => {
   removeStorageKey(MENU_CACHE_KEY);
   notifyCacheStatsChanged();
+};
+
+// --- Dashboard Stats Snapshot (scoped to local calendar day) ---
+
+const localDayStamp = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export const readDashboardSnapshot = () => {
+  const parsed = readJsonStorage(DASHBOARD_CACHE_KEY, null);
+  if (!parsed || parsed.day !== localDayStamp() || !Array.isArray(parsed.todaysOrders)) {
+    return null;
+  }
+  return {
+    todaysOrders: parsed.todaysOrders,
+    yesterdayRevenue: Number(parsed.yesterdayRevenue) || 0,
+    openOrdersCount: Number(parsed.openOrdersCount) || 0,
+    openDineInCount: Number(parsed.openDineInCount) || 0,
+    openTakeawayCount: Number(parsed.openTakeawayCount) || 0,
+    savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
+  };
+};
+
+export const saveDashboardSnapshot = (snapshot) => {
+  if (!snapshot || !Array.isArray(snapshot.todaysOrders)) return false;
+  return writeJsonStorage(DASHBOARD_CACHE_KEY, {
+    ...snapshot,
+    day: localDayStamp(),
+    savedAt: typeof snapshot.savedAt === 'number' ? snapshot.savedAt : Date.now(),
+  });
+};
+
+export const clearDashboardSnapshot = () => {
+  removeStorageKey(DASHBOARD_CACHE_KEY);
 };
 
 // --- Image Cache (Cache Storage + bounded Object URL memory cache) ---
@@ -482,6 +518,7 @@ export const getCacheStats = () => {
 
 export const clearAllAppCaches = async () => {
   clearMenuSnapshot();
+  clearDashboardSnapshot();
   await Promise.all([
     clearImageCache(),
     clearMediaCache(),

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { supabase } from '@/lib/supabase';
 
 const DISMISSED_KEY = 'digibill.dismissedNotifications';
@@ -98,12 +100,36 @@ export const useNotifications = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     fetchState();
     const channel = supabase
       .channel('notifications_channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, fetchState)
       .subscribe();
-    return () => supabase.removeChannel(channel);
+
+    const onResume = () => {
+      if (!document.hidden && !cancelled) fetchState();
+    };
+    window.addEventListener('online', onResume);
+    document.addEventListener('visibilitychange', onResume);
+
+    let removeAppListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive && !cancelled) fetchState();
+      }).then((handle) => {
+        if (cancelled) handle.remove();
+        else removeAppListener = () => handle.remove();
+      }).catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+      removeAppListener?.();
+      supabase.removeChannel(channel);
+    };
   }, [fetchState]);
 
   const all = useMemo(() => {

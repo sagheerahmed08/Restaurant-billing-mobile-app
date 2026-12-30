@@ -13,7 +13,7 @@ const buttonVariants = cva(
 				destructive:
           'btn-luminous bg-gradient-to-b from-destructive to-destructive/90 text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-6px_hsl(var(--destructive)/0.5)] hover:-translate-y-[1px] hover:brightness-105 active:translate-y-0',
 				outline:
-          'border border-border/80 bg-card/75 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_8px_-2px_rgba(0,0,0,0.06)] hover:bg-accent/85 hover:border-primary/40 hover:text-accent-foreground',
+          'border border-border/80 bg-card/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_8px_-2px_rgba(0,0,0,0.06)] hover:bg-accent/85 hover:border-primary/40 hover:text-accent-foreground',
 				secondary:
           'bg-secondary/90 text-secondary-foreground border border-border/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_6px_-2px_rgba(0,0,0,0.06)] hover:bg-secondary hover:border-border',
 				ghost: 'hover:bg-accent/75 hover:text-accent-foreground',

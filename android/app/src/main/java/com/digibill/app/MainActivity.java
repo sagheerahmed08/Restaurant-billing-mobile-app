@@ -64,7 +64,34 @@ public class MainActivity extends BridgeActivity {
     }
 
     public class ShareBridge {
-        private Intent buildImageShareIntent(Uri contentUri, String caption, String phoneDigits, String packageName) {
+        private boolean isAllowedShareUrl(String url) {
+            if (url == null || url.isEmpty()) return false;
+            try {
+                String scheme = Uri.parse(url).getScheme();
+                return "whatsapp".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        private String sanitizePhoneDigits(String phoneDigits) {
+            if (phoneDigits == null) return "";
+            return phoneDigits.replaceAll("[^0-9]", "");
+        }
+
+        private void pruneStaleSharedInvoices(File dir) {
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            long cutoffMs = System.currentTimeMillis() - 24L * 60L * 60L * 1000L;
+            for (File f : files) {
+                if (f.isFile() && f.lastModified() < cutoffMs) {
+                    // Best-effort cleanup of stale invoice PNGs
+                    f.delete();
+                }
+            }
+        }
+
+        private Intent buildImageShareIntent(Uri contentUri, String caption, String cleanDigits, String packageName) {
             Intent sendIntent = new Intent(Intent.ACTION_SEND);
             sendIntent.setType("image/png");
             sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
@@ -74,8 +101,8 @@ public class MainActivity extends BridgeActivity {
             sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             if (packageName != null) {
                 sendIntent.setPackage(packageName);
-                if (phoneDigits != null && !phoneDigits.isEmpty()) {
-                    sendIntent.putExtra("jid", phoneDigits + "@s.whatsapp.net");
+                if (cleanDigits != null && !cleanDigits.isEmpty()) {
+                    sendIntent.putExtra("jid", cleanDigits + "@s.whatsapp.net");
                 }
             }
             return sendIntent;
@@ -88,46 +115,49 @@ public class MainActivity extends BridgeActivity {
             final String caption,
             final String title
         ) {
-            runOnUiThread(() -> {
-                if (base64Png == null || base64Png.isEmpty()) {
-                    openWhatsAppOrShare(
-                        phoneDigits != null && !phoneDigits.isEmpty()
-                            ? "whatsapp://send?phone=" + phoneDigits + "&text=" + Uri.encode(caption != null ? caption : "")
-                            : "whatsapp://send?text=" + Uri.encode(caption != null ? caption : ""),
-                        caption,
-                        title
-                    );
-                    return;
+            final String cleanDigits = sanitizePhoneDigits(phoneDigits);
+            final String fallbackUrl = !cleanDigits.isEmpty()
+                ? "whatsapp://send?phone=" + cleanDigits + "&text=" + Uri.encode(caption != null ? caption : "")
+                : "whatsapp://send?text=" + Uri.encode(caption != null ? caption : "");
+
+            if (base64Png == null || base64Png.isEmpty()) {
+                openWhatsAppOrShare(fallbackUrl, caption, title);
+                return;
+            }
+
+            try {
+                // Perform Base64 decoding and file I/O on the WebView bridge background thread
+                // rather than blocking the UI thread.
+                String pureBase64 = base64Png;
+                int commaIdx = base64Png.indexOf(',');
+                if (commaIdx >= 0) {
+                    pureBase64 = base64Png.substring(commaIdx + 1);
+                }
+                byte[] pngBytes = Base64.decode(pureBase64, Base64.DEFAULT);
+
+                File dir = new File(getCacheDir(), "shared_invoices");
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                pruneStaleSharedInvoices(dir);
+
+                String safeName = (title != null && !title.isEmpty() ? title : "invoice")
+                    .replaceAll("[^a-zA-Z0-9_-]", "_");
+                File outFile = new File(dir, safeName + ".png");
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(pngBytes);
+                    fos.flush();
                 }
 
-                try {
-                    String pureBase64 = base64Png;
-                    int commaIdx = base64Png.indexOf(',');
-                    if (commaIdx >= 0) {
-                        pureBase64 = base64Png.substring(commaIdx + 1);
-                    }
-                    byte[] pngBytes = Base64.decode(pureBase64, Base64.DEFAULT);
+                final Uri contentUri = FileProvider.getUriForFile(
+                    MainActivity.this,
+                    getPackageName() + ".fileprovider",
+                    outFile
+                );
 
-                    File dir = new File(getCacheDir(), "shared_invoices");
-                    if (!dir.exists()) {
-                        dir.mkdirs();
-                    }
-                    String safeName = (title != null && !title.isEmpty() ? title : "invoice")
-                        .replaceAll("[^a-zA-Z0-9_-]", "_");
-                    File outFile = new File(dir, safeName + ".png");
-                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                        fos.write(pngBytes);
-                        fos.flush();
-                    }
-
-                    Uri contentUri = FileProvider.getUriForFile(
-                        MainActivity.this,
-                        getPackageName() + ".fileprovider",
-                        outFile
-                    );
-
+                runOnUiThread(() -> {
                     for (String pkg : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
-                        Intent waIntent = buildImageShareIntent(contentUri, caption, phoneDigits, pkg);
+                        Intent waIntent = buildImageShareIntent(contentUri, caption, cleanDigits, pkg);
                         if (waIntent.resolveActivity(getPackageManager()) != null) {
                             try {
                                 startActivity(waIntent);
@@ -146,22 +176,16 @@ public class MainActivity extends BridgeActivity {
                     Intent chooser = Intent.createChooser(chooserTarget, "Share invoice");
                     chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(chooser);
-                } catch (Exception e) {
-                    openWhatsAppOrShare(
-                        phoneDigits != null && !phoneDigits.isEmpty()
-                            ? "whatsapp://send?phone=" + phoneDigits + "&text=" + Uri.encode(caption != null ? caption : "")
-                            : "whatsapp://send?text=" + Uri.encode(caption != null ? caption : ""),
-                        caption,
-                        title
-                    );
-                }
-            });
+                });
+            } catch (Exception e) {
+                openWhatsAppOrShare(fallbackUrl, caption, title);
+            }
         }
 
         @JavascriptInterface
         public void openWhatsAppOrShare(final String url, final String fallbackText, final String title) {
             runOnUiThread(() -> {
-                if (url != null && !url.isEmpty()) {
+                if (isAllowedShareUrl(url)) {
                     try {
                         Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                         viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

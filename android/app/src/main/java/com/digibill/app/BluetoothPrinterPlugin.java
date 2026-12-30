@@ -262,7 +262,7 @@ public class BluetoothPrinterPlugin extends Plugin {
         filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                getContext().registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+                getContext().registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
             } else {
                 getContext().registerReceiver(receiver, filter);
             }

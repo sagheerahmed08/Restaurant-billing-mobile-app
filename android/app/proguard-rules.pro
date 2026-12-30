@@ -5,12 +5,19 @@
 # For more details, see
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve WebView JavaScript bridges and Capacitor native plugin methods if R8/minify is enabled.
+-keepclassmembers class com.digibill.app.PrintBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.digibill.app.MainActivity$ThemeBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.digibill.app.MainActivity$ShareBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod <methods>;
+}
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.

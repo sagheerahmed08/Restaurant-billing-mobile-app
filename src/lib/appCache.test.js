@@ -10,7 +10,9 @@ import {
   peekCachedImageUrl,
   prewarmBundledMedia,
   prewarmDishImages,
+  readDashboardSnapshot,
   readMenuSnapshot,
+  saveDashboardSnapshot,
   saveMenuSnapshot,
 } from './appCache';
 
@@ -185,5 +187,38 @@ describe('appCache', () => {
     expect(statsAfterClear.mediaCount).toBe(0);
     expect(statsAfterClear.mediaPrewarmed).toBe(false);
     expect(statsAfterClear.totalBytes).toBe(0);
+  });
+
+  it('persists dashboard snapshots only for the matching calendar day and clears them cleanly', async () => {
+    saveDashboardSnapshot({
+      todaysOrders: [{ id: 'ord-1', total_amount: 312 }],
+      yesterdayRevenue: 500,
+      openOrdersCount: 1,
+      openDineInCount: 1,
+      openTakeawayCount: 0,
+      savedAt: 1700000000000,
+    });
+
+    const cached = readDashboardSnapshot();
+    expect(cached).not.toBeNull();
+    expect(cached.todaysOrders).toHaveLength(1);
+    expect(cached.yesterdayRevenue).toBe(500);
+
+    // Simulate stale snapshot from another day
+    storage.setItem('digibill.dashboard_snapshot.v1', JSON.stringify({
+      todaysOrders: [{ id: 'old-1', total_amount: 100 }],
+      day: '1999-01-01',
+    }));
+    expect(readDashboardSnapshot()).toBeNull();
+
+    saveDashboardSnapshot({
+      todaysOrders: [{ id: 'ord-2', total_amount: 420 }],
+      yesterdayRevenue: 100,
+      openOrdersCount: 0,
+      openDineInCount: 0,
+      openTakeawayCount: 0,
+    });
+    await clearAllAppCaches();
+    expect(readDashboardSnapshot()).toBeNull();
   });
 });
